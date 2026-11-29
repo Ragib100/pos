@@ -17,14 +17,16 @@ Each page has a small header (route, who sees it, task, milestone, requirements)
 
 "On load" means when the page opens. "Client only" means no API call.
 
-**Route groups.** `/login`, `/select-context` and `/account` are shared. `/platform/**` is for platform admins. `/pos/**` is the cashier terminal (FE1). `/admin/**` is the shop owner and manager back office (FE2).
+**Route groups.** `/login`, `/select-context` and `/account` are shared. `/platform/**` is for platform admins. `/pos/**` is the cashier terminal (F1 tasks, Ariful). `/admin/**` is the shop owner and manager back office (F2 tasks, Ariful).
 
 ## 2. Rules for all pages
 
 **Session and guards**
 - On first load after login the app calls `auth.me` and keeps the result in memory (refetch when the window regains focus).
 - No session or `AUTH_SESSION_ENDED` → go to `/login`, and return to the same page after login. A bill in progress stays in the browser.
+- `user.must_change_password` → go to `/account` and show only the change-password form until it is changed (D-063).
 - Session without a context (`context` is null) → go to `/select-context`.
+- `TERMS_NOT_ACCEPTED`, or `context.shop.terms_accepted` false → owners go to `/terms` (PG-76); other members see "Waiting for the shop owner to accept the terms" (D-067).
 - A platform admin goes to `/platform/shops`. Everyone else goes to the landing page of their role: terminal roles (permission `sale.create`) to `/pos`, others to `/admin/dashboard`.
 - Menu items and buttons are hidden when the permission is missing in `auth.me`. This is only for convenience; the server enforces permissions.
 
@@ -39,6 +41,9 @@ Each page has a small header (route, who sees it, task, milestone, requirements)
 - Show `error.message`. For `VALIDATION_ERROR`, show each message beside its field from `details`.
 - `APPROVAL_REQUIRED` opens the approval dialog (PG-39), then the same call is repeated with `approval_id`.
 - `THROTTLED` shows a "try again shortly" message. A 5xx error shows the `request_id` so support can find it.
+
+**Tests**
+- Every page gets unit tests (Vitest and React Testing Library) for its components and logic, and a Playwright integration test of its main flow against the mock API (D-030).
 
 **Lists and forms**
 - Lists use cursor paging with a "Load more" button. Filters live in the URL query string so a page can be bookmarked.
@@ -55,7 +60,7 @@ Who: public · Task F2-01 · M1 · NFR-05, 06
 
 | Part | Input | Output | API call |
 |---|---|---|---|
-| Sign-in form | Phone or email, password | Error text for wrong details or a locked account | `auth.login` on submit (header `X-Client-Type: web`) |
+| Sign-in form | Phone or email, password | Error text for wrong details, or a locked account with the time it unlocks | `auth.login` on submit (header `X-Client-Type: web`) |
 | After sign-in | none | Platform admin goes to `/platform/shops`. One membership with one branch goes straight on (calls `auth.context`, then the landing page). Otherwise `/select-context`. | `auth.context` only in the single-choice case |
 | Forgot password note | none | "Ask your shop owner to reset your password" (no self-service reset while SMS and email are deferred) | none |
 
@@ -73,7 +78,7 @@ Who: owner or manager at the terminal · Task F1-01 · M1
 
 | Part | Input | Output | API call |
 |---|---|---|---|
-| Device code field | The device code shown once when the register was created | After checking: shop, branch and register names to confirm | `auth.device_check` on submit (header `X-Device-Id`) |
+| Device code field | The device code shown once when the register was created (the server keeps only its hash) | After checking: shop, branch and register names to confirm | `auth.device_check` on submit (header `X-Device-Id`) |
 | Confirm button | Click | The Next.js proxy stores the code on this device; goes to `/pos/pin` | none (stored by the proxy) |
 | Current device panel | "Remove this device" | Shows the registered register, if set up | `auth.device_check` on load |
 
@@ -119,6 +124,8 @@ Who: platform admin · Task F2-01 · M1 · FR-T-03
 | Filter bar | Search text, status, shop type | Table of shops: name, type, status, owners, branches | `platform.shops.list` on load and when filters change |
 | Shop type filter options | none | Type names | `platform.shop_types.list` on load |
 | Row actions | Suspend (asks for a reason), Reactivate | Status updates in the row | `platform.shops.suspend`, `platform.shops.reactivate` on confirm |
+| Unlock account | A user's phone number | "Unlocked" | `platform.users.unlock` on submit |
+| Reset a user's password | Phone number and reason (after checking the person's identity by phone) | The **temporary password, shown once** | `platform.users.reset_password` on submit |
 | New shop button | Click | Goes to PG-08 | none |
 
 ### PG-08 · New shop · `/platform/shops/new`
@@ -163,7 +170,7 @@ Who: owner · Task F2-01 (modules F2-13) · M1 · FR-ST-02 to 04, FR-CFG-02, FR-
 
 | Part | Input | Output | API call |
 |---|---|---|---|
-| Settings form | Rounding rule, service charge percent, return days, negative-stock policy, idle lock minutes, loyalty rule, digit style, bill number format | Current values | `settings.get` on load; `settings.update` on save |
+| Settings form | VAT regime (standard, reduced without input credit, turnover tax, exempt) and turnover tax percent (D-060), weighing-scale barcode format (prefix, item digits, weight or price, value digits; D-046), service charge percent (default 0), return days, negative-stock policy, idle lock minutes, loyalty rule, digit style, expiry warning days. VAT rounding and the bill number format are fixed (D-026, D-037) and shown as read-only text. | Current values | `settings.get` on load; `settings.update` on save |
 | Module switches | Turn on or off: batch and expiry, variants, weighted items, combos, credit sales, loyalty | Current switches; menus change after save | `settings.modules_update` on save; then `auth.me` reload |
 | Links | Click | Tax rates (PG-20), payment methods (PG-48), receipt format (PG-44) | none |
 
@@ -175,7 +182,7 @@ Who: owner · Task F2-01 · M1 · FR-B-01, FR-T-06
 | Branch table | none | Branches with code, name, status | `branches.list` on load |
 | Branch dialog | Code, name, address, phone, BIN, status | Saved row | `branches.create` or `branches.update` on save |
 | Register panel (for the selected branch) | none | Registers of that branch | `registers.list` (with `branch_id`) when a branch is selected |
-| Add register | Name | The **device code, shown once** with a copy button | `registers.create` on submit |
+| Add register | Code (unique in the branch, used in bill numbers), name | The **device code, shown once** with a copy button | `registers.create` on submit |
 | Edit register | Name, status | Updated row | `registers.update` on save |
 | Replace device code | Click and confirm | A new code shown once; the old code stops working | `registers.rotate_device` on confirm |
 
@@ -189,7 +196,7 @@ Who: owner · Task F2-01 · M1 · section 3.3 of the requirements
 | Delete role | Click and confirm | Error if it is a system role or has members | `roles.delete` on confirm |
 
 ### PG-15 · Members · `/admin/members`
-Who: owner · Task F2-01 · M1 · FR-T-01, 02, 09
+Who: owner (a manager with `member.unlock_pin` sees only the Unlock PIN action) · Task F2-01 · M1 · FR-T-01, 02, 09
 
 | Part | Input | Output | API call |
 |---|---|---|---|
@@ -198,6 +205,7 @@ Who: owner · Task F2-01 · M1 · FR-T-01, 02, 09
 | Edit member | Role, branches, status (active or suspended) | Updated row | `members.get` on open; `members.update` on save |
 | Remove member | Click and confirm | Error `LAST_OWNER` if this is the last owner | `members.delete` on confirm |
 | Set PIN | New PIN | Success message | `members.set_pin` on submit |
+| Unlock PIN | Click (shown when the member's PIN is locked) | PIN works again | `members.unlock_pin` on click |
 | Reset password | Click and confirm | The **temporary password, shown once** | `members.reset_password` on confirm |
 
 ### PG-16 · Audit log · `/admin/audit-log`
@@ -210,7 +218,7 @@ Who: owner · Task F2-01 · M1 · FR-ST-05, NFR-17
 
 ---
 
-## 6. Catalog (FE2, M2)
+## 6. Catalog (F2 tasks, M2)
 
 ### PG-17 · Categories · `/admin/catalog/categories`
 Who: manager, owner · Task F2-02 · M2 · FR-PR-01
@@ -244,8 +252,8 @@ Who: owner · Task F2-02 · M2 · FR-ST-02
 
 | Part | Input | Output | API call |
 |---|---|---|---|
-| Tax table | Status filter | Rates with "price includes tax" | `tax_rates.list` on load |
-| Tax dialog | Name, rate percent, price includes tax, status | Saved row | `tax_rates.create` or `tax_rates.update` on save |
+| Tax table | Status and tax type filters | Rates with tax type, VAT rate, supplementary duty and "price includes tax" | `tax_rates.list` on load |
+| Tax dialog | Name, tax type (standard, reduced, zero, exempt), VAT rate percent, supplementary duty percent, price includes tax (MRP), status | Saved row | `tax_rates.create` or `tax_rates.update` on save |
 | Delete | Click and confirm | Rate is deactivated | `tax_rates.delete` on confirm |
 
 ### PG-21 · Custom product fields · `/admin/catalog/attributes`
@@ -278,7 +286,7 @@ Who: manager, owner · Task F2-02 (preset forms F2-13) · M2 · FR-PR-01 to 07, 
 | Custom fields block | Values for the shop's custom fields (the form is built from the definitions) | Fields such as generic name or fabric | `attribute_definitions.list` on load |
 | Basics | Name, Bangla name, description, category, brand, base unit, tax rate, type (simple, variable, combo, service), status | Validation messages | saved with `products.create` (new) or `products.update` (edit) |
 | Tracking switches | Sold by weight, track stock, track batches, has expiry, allow negative stock | Switches shown only for enabled modules | included in the save above |
-| Variants table | SKU, variant name, option values (size, colour), cost price, sale price. New product: all rows are sent together. | Variant rows with barcodes | `products.create` (new); `variants.create` for a new row and `variants.update` for an edited row (edit) |
+| Variants table | SKU, variant name, option values (size, colour), cost price, sale price, scale item code (weighted items, D-046). New product: all rows are sent together. | Variant rows with barcodes | `products.create` (new); `variants.create` for a new row and `variants.update` for an edited row (edit) |
 | Barcodes | Type a barcode, or click "Generate" | Barcodes under the variant | `variants.barcodes_add`, `barcodes.generate`, `barcodes.delete` on click |
 | Units and conversions (grocery) | Unit, "how many base units", pack price | Pack sizes of the variant | `variants.conversions_add`, `conversions.update`, `conversions.delete` on save or delete |
 | Combo items (type combo) | Component product search, quantity | Components list | `variants.list` (search by name) while typing; `variants.combo_items_put` on save |
@@ -292,7 +300,7 @@ Who: manager, owner · Task F2-02 · M2 · FR-PR-04
 |---|---|---|---|
 | Step 1: template | Choose CSV or Excel | A template file | `products.import_template` on click |
 | Step 2: check file | Upload the filled file | Rows ok and a table of errors by row and field | `products.import` (mode `dry_run`) on upload |
-| Step 3: apply | Click "Import" (enabled when no errors) | Progress bar, then the summary | `products.import` (mode `apply`) on click; `jobs.get` every 2 seconds until done |
+| Step 3: apply | Click "Import" (enabled when no errors; files up to 5,000 rows) | A busy indicator, then the summary (created, updated, errors) | `products.import` (mode `apply`) on click; the result comes back in the same response (D-035) |
 
 ### PG-25 · Barcode labels · `/admin/catalog/labels`
 Who: manager · Task F2-06 · M6 · FR-PR-03
@@ -305,7 +313,7 @@ Who: manager · Task F2-06 · M6 · FR-PR-03
 
 ---
 
-## 7. Inventory (FE2, M3)
+## 7. Inventory (F2 tasks, M3)
 
 ### PG-26 · Stock levels · `/admin/stock`
 Who: manager, owner, stock keeper · Task F2-03 · M3 · FR-I-01, 02, 03
@@ -384,7 +392,7 @@ Who: manager, owner · Task F2-07 · M7 · FR-RP-06
 
 ---
 
-## 8. Shifts and approvals (FE1 and FE2, M4)
+## 8. Shifts and approvals (F1 and F2 tasks, M4)
 
 ### PG-34 · Open shift · `/pos/shift/open`
 Who: cashier · Task F1-04 · M4 · FR-SH-01, FR-T-07
@@ -409,7 +417,7 @@ Who: cashier · Task F1-04 · M4 · FR-SH-03
 | Part | Input | Output | API call |
 |---|---|---|---|
 | Shift summary | none | Sales, payments by method, returns, cash in and out | `shifts.summary` on load |
-| Count form | Counted cash, note | After confirming: expected cash, counted cash, difference | `shifts.close` on submit |
+| Count form | Counted cash, note | After confirming: expected cash, counted cash, difference. `PAYMENT_PENDING` lists payments to resolve first (D-042). | `shifts.close` on submit |
 | Z-report | Print button | The frozen Z-report, printed on the receipt printer | `shifts.z_report` on click, then client print |
 | After close | "Sign out" | Back to `/pos/pin` | `auth.logout` on click |
 
@@ -442,7 +450,7 @@ Who: opens on any page that needs approval · Task F2-04 · M4 · section 3.3 of
 
 ---
 
-## 9. Cashier terminal: selling (FE1, M5)
+## 9. Cashier terminal: selling (F1 tasks, M5)
 
 ### PG-40 · Sales screen · `/pos`
 Who: cashier (permission `sale.create`) · Task F1-05 (hardware F1-06) · M5 · FR-S-01 to 06, 12, 13, FR-P-01 to 04, NFR-01, NFR-04, NFR-16
@@ -453,19 +461,19 @@ The main screen. Every keyboard shortcut works without a mouse (FR-S-12).
 |---|---|---|---|
 | Status bar | none | Shop, branch, register, cashier, shift chip, number of held bills | `shifts.current` on load; `sales.list` (`status=held`, `mine=true`) on load and after hold or recall; alerts bell from M12 |
 | Offers banner (M11) | none | Offers active now | `promotions.active` on load |
-| Search and scan box | Typed text, or a barcode scanner (ends with Enter), or a shortcut key to focus | A result list; a barcode match adds the item straight away | `variants.lookup` with `barcode` on Enter, or with `q` while typing (250 ms pause); includes `customer_id` when a customer is attached |
+| Search and scan box | Typed text, or a barcode scanner (ends with Enter; a weighing-scale label adds the item with its weight, D-046), or a shortcut key to focus | A result list; a barcode match adds the item straight away | `variants.lookup` with `barcode` on Enter, or with `q` while typing (250 ms pause); includes `customer_id` when a customer is attached |
 | Weight and unit prompt | Weight (typed or from the scale) for weighted items; unit choice for items sold in packs | The quantity, with decimals where the unit allows | none (units come from the `variants.lookup` result) |
 | Stock and batch hint | Choose a batch (default: first expiring) | Stock on hand and batches with expiry; a warning when the quantity is more than stock | `stock.lookup` when an item is added to the cart |
 | Cart table | Change quantity, change unit, remove a line, open the line discount | Lines with price, discount, tax and line total | `sales.preview` after every cart change (debounced) |
-| Totals panel | none | Subtotal, discount, tax, service charge, rounding and grand total, plus warnings | from the latest `sales.preview` |
+| Totals panel | none | Subtotal, discount, supplementary duty, VAT (rounded once per bill; none for turnover-tax and exempt shops), service charge and grand total, plus warnings |
+| Tax invoice details | Buyer name, address and BIN (optional, for VAT-registered buyers) | The receipt prints as a Mushak 6.3 tax invoice with the buyer's details (D-060) | sent in `sales.create` or `sales.update_held` | from the latest `sales.preview` |
 | Customer attach (M8) | Phone number search | Name, loyalty points, due balance; "create new" with name and phone | `customers.lookup` while typing; `customers.create` for a new customer |
 | Discount dialog | Percent or amount, value, line or whole bill; price override only with `sale.price_override` | Applied discount. A discount above the role's limit (`max_discount_percent` from `auth.me`) opens PG-39 and keeps the `approval_id`. | `sales.preview` after applying |
 | Coupon box (M11) | Coupon code | "Valid, estimated discount" or the reason it is not valid | `coupons.validate` on submit |
 | Hold button | Click or shortcut | The cart clears and "held" is confirmed | `sales.create` (`status=held`) on click |
 | Recall list | Pick a held bill | The held bill's lines load into the cart; "Discard" removes it | `sales.list` (`status=held`, `mine=true`) on open; `sales.get` on pick; `sales.discard_held` on discard |
-| Pay dialog | Payment lines: method, amount, cash tendered, transaction ID (card, MFS), gift card code, loyalty points, credit | Remaining balance, and the change to give back for cash | `payment_methods.list` (`is_active=true`) on load; `gift_cards.by_code` when a code is entered |
+| Pay dialog | Payment lines: method, amount, cash tendered, transaction ID and a "confirmed" tick (card, MFS; the cashier checks the slip or MFS message, D-042), gift card code, loyalty points, credit. A payment that cannot be confirmed is removed and paid another way. | Remaining balance, and the change to give back for cash | `payment_methods.list` (`is_active=true`) on load; `gift_cards.by_code` when a code is entered |
 | Complete sale | Confirm in the pay dialog | Bill number and totals; the screen resets for the next sale. Errors: out of stock, payment not complete, credit limit, shift not open. | `sales.create` (`status=completed`) on confirm; for a recalled bill `sales.update_held` (if edited) then `sales.complete` |
-| Pending payment | Mark a card or MFS payment verified or failed | Payment status | `payments.update` on click |
 | Receipt and drawer | none | The receipt prints and the cash drawer opens | `receipts.get` after the sale, client print and drawer, then `receipts.printed` |
 | Draft protection | none | A bill in progress and its request ID survive a refresh or power cut and are cleared after the sale completes | none (browser storage) |
 | Menu | Cash in/out, Close shift, Today's sales, Returns, Customers, Expenses, Receive stock, Hardware | Go to PG-35, PG-36, PG-41, PG-55, PG-54, PG-68, PG-63, PG-43 | none |
@@ -479,7 +487,7 @@ Who: cashier · Task F1-05 · M5 · FR-S-11, FR-S-13
 | Bill detail | Click a row | Lines, payments, totals | `sales.get` on click |
 | Reprint | Click | The receipt marked as a duplicate copy | `receipts.get` on click, client print, then `receipts.printed` |
 | Void | Reason and manager PIN (only while the shift is open) | The bill shows as voided; stock and payments are reversed | `sales.void` on submit (approval dialog PG-39 first) |
-| Fix payment | Mark a pending payment verified or failed | Updated payment | `payments.update` on click |
+| Mark payment failed | Reason and manager PIN, for a card or MFS payment found bad | The payment shows as failed (customer due or shift loss) | `payments.update` on submit (approval dialog PG-39 first) |
 
 ### PG-42 · Shift summary · `/pos/summary`
 Who: cashier · Task F1-07 · M7 · FR-SH-03
@@ -504,17 +512,17 @@ Who: owner, manager at the terminal · Task F2-06 (device logic F1-06) · M6 · 
 | Storage | none | Settings are kept on this device only | none |
 
 ### PG-44 · Receipt format · `/admin/settings/receipt`
-Who: owner · Task F2-06 · M6 · FR-S-09, 10
+Who: owner · Task F2-06 · M6 · FR-S-09, 10 (English, D-040)
 
 | Part | Input | Output | API call |
 |---|---|---|---|
 | Level selector | Shop default, or a branch | The template in effect and where it comes from | `receipt_templates.get` on load and on change; `branches.list` for the selector |
-| Format form | Paper width, language (Bangla, English, both), header text, footer text, QR on or off, layout | A live preview using sample data | `receipt_templates.put` on save |
+| Format form | Paper width, header text, footer text, QR on or off, layout. Language is English for now (D-040); Bangla appears later. | A live preview using sample data | `receipt_templates.put` on save |
 | Logo | Choose a picture | The logo in the preview | `receipt_templates.logo` on upload |
 
 ---
 
-## 11. Reports, version 1, and sales back office (FE2, M5 and M7)
+## 11. Reports, version 1, and sales back office (F2 tasks, M5 and M7)
 
 ### PG-45 · Dashboard · `/admin/dashboard`
 Who: manager, owner · Task F2-07 · M7 · FR-RP-01
@@ -543,6 +551,7 @@ Who: manager, owner (permission `sale.view_all`) · Task F2-05 · M5 · FR-S-11
 | Bill page | Open a bill | Lines, payments, promotions, customer, shift | `sales.get` on load |
 | Reprint | Click | Receipt marked as a duplicate | `receipts.get`, client print, `receipts.printed` |
 | Void | Reason and manager PIN (shift must be open) | Bill shows as voided | `sales.void` on submit (approval dialog PG-39 first) |
+| Mark payment failed | Reason and manager PIN, for a card or MFS payment found bad | The payment shows as failed (customer due or shift loss) | `payments.update` on submit (approval dialog PG-39 first) |
 
 ### PG-48 · Payment methods · `/admin/settings/payment-methods`
 Who: owner · Task F2-05 · M5 · FR-P-01
@@ -575,6 +584,7 @@ Who: manager, owner · Task F2-08 · M8 · FR-C-02, 03, FR-P-05
 | Ledger tab | Date range | Credit sales, payments, adjustments with running balance | `customers.ledger` when the tab opens or the range changes |
 | Loyalty tab | "Adjust points": points change, reason | Points history and balance | `customers.loyalty` when the tab opens; `customers.loyalty_adjust` on submit |
 | Dues tab | "Collect due": amount, payment method, transaction ID | Past collections; new balance | `due_collections.list` when the tab opens; `payment_methods.list` for the method; `due_collections.create` on submit (needs an open shift) |
+| Delete customer | Reason, confirm (only when due and store credit are zero) | The customer shows as "Deleted customer"; their sales stay | `customers.anonymize` on confirm (D-054) |
 
 ### PG-51 · Customer groups and prices · `/admin/customer-groups`
 Who: manager, owner · Task F2-08 · M8 · FR-C-04
@@ -624,9 +634,9 @@ Who: cashier (permission `return.create`) · Task F1-09 · M9 · FR-R-01, 02, 04
 |---|---|---|---|
 | Find the bill | Bill number, or customer phone | The matching bills | `sales.list` (`bill_no` or `customer_id`) on submit; `customers.lookup` for the phone |
 | Returnable lines | Quantity to return and condition (good or damaged) per line | Sold, already returned and returnable quantities; return-window status | `sales.returnable` when a bill is chosen |
-| Refund type | Cash back, store credit, or exchange; refund method for cash back | Refund total | `payment_methods.list` on load |
+| Refund type | Cash back, store credit, or exchange; cash back is always paid in cash at launch, even for card or MFS sales (D-051) | Refund total | `payment_methods.list` on load |
 | Exchange items | Add new items like on the sales screen | Price difference to pay or refund | `variants.lookup` while adding; `sales.preview` after each change |
-| Confirm | Click; manager PIN if asked (outside the window or over the limit) | Return number and refund total | `returns.create` on confirm (approval dialog PG-39 on `APPROVAL_REQUIRED`) |
+| Confirm | Click; manager PIN if asked (outside the window or over the limit) | Return number, credit note number when the sale had a buyer BIN (D-060), and refund total | `returns.create` on confirm (approval dialog PG-39 on `APPROVAL_REQUIRED`) |
 | Refund slip | Print button | The slip on the receipt printer | `returns.slip` on click, then client print |
 
 ### PG-56 · Returns · `/admin/returns`
@@ -659,7 +669,7 @@ Who: manager, owner · Task F2-10 · M10 · FR-PU-01, 05
 |---|---|---|---|
 | Header | none | Supplier details and the amount owed | `suppliers.get` on load |
 | Ledger tab | Date range | Receipts, returns, payments with running balance | `suppliers.ledger` when the tab opens |
-| Payments tab | "Pay supplier": amount, method, reference | Payment history; new balance | `supplier_payments.list` when the tab opens; `payment_methods.list` for the method; `supplier_payments.create` on submit |
+| Payments tab | "Pay supplier": amount, method, reference, "paid from the drawer" (needs an open shift; counts in its expected cash) | Payment history; new balance | `supplier_payments.list` when the tab opens; `payment_methods.list` for the method; `supplier_payments.create` on submit |
 | Orders and receipts tabs | none | This supplier's orders and goods receipts | `purchase_orders.list` and `goods_receipts.list` (with `supplier_id`) when the tabs open |
 
 ### PG-59 · Purchase orders · `/admin/purchase-orders`
@@ -687,7 +697,7 @@ Who: manager, stock keeper · Task F2-10 · M10 · FR-PU-03, 06, FR-PR-06
 |---|---|---|---|
 | Source | Supplier, and optionally an open purchase order | Order lines pre-filled and what is still to receive | `suppliers.list` on load; `purchase_orders.list` (open orders for the supplier); `purchase_orders.get` when an order is chosen |
 | Receipt lines | Product search (for direct receipts), quantity received (full or partial), unit, cost, batch number and expiry (for batch-tracked items) | Line totals, subtotal | `variants.lookup` (search) while typing |
-| Totals | Supplier invoice number, discount, purchase VAT | Subtotal, discount, VAT, total | none |
+| Totals | Supplier invoice number, discount, supplementary duty, purchase VAT | Subtotal, discount, SD, VAT, total | none |
 | Post button | Click | The receipt; stock and the supplier balance update | `goods_receipts.create` on submit (new `client_request_id`) |
 | Receipt list | Supplier, dates | Past receipts; detail view | `goods_receipts.list` on load; `goods_receipts.get` when opened |
 
@@ -801,8 +811,9 @@ Who: owner (permission `report.vat`) · Task F2-12 · M12 · FR-RP-08
 
 | Part | Input | Output | API call |
 |---|---|---|---|
-| Filter bar | Month, branch | Sales VAT by rate (taxable amount and tax), purchase VAT, net VAT payable, number of bills | `reports.vat` on load and on change |
-| Export | Format | A file download for preparing the NBR form | `reports.export` (with `name=vat`) on click |
+| Filter bar | Month, branch | The shop's VAT regime; sales by tax type and rate (taxable, SD, VAT), purchase VAT, input credit (standard regime), net VAT payable, or turnover and turnover tax (turnover-tax regime); number of bills | `reports.vat` (`register=summary`) on load and on change |
+| Registers tabs | Sales register, purchase register | One row per bill (Mushak 6.2) or per goods receipt with supplier BIN (Mushak 6.1) | `reports.vat` (`register=sales` or `purchases`) when a tab opens |
+| Export | Format | A file download for Mushak 9.1 and the registers (D-060) | `reports.export` (with `name=vat`) on click |
 
 ### PG-74 · Expiry report · `/admin/reports/expiry`
 Who: manager, owner · Task F2-12 · M12 · FR-RP-06
@@ -826,6 +837,16 @@ Who: owner (permission `data.export`) · Task F2-14 · M14 · NFR-07
 | Download | Click when ready | An archive of this shop's data only | none (uses `result_url` from `jobs.get`) |
 
 ---
+
+## 17a. Terms
+
+### PG-76 · Terms and privacy · `/terms`
+Who: shop owner · Task F2-01 · M1 · D-067
+
+| Part | Input | Output | API call |
+|---|---|---|---|
+| Terms text | Read | The current terms of service and privacy policy (English and Bangla) | none (bundled with the app, with its version) |
+| Accept button | Tick "I accept" and click | Goes on to the landing page | `shop.accept_terms` on click |
 
 ## 18. Module visibility (shop-type behaviour)
 
@@ -884,13 +905,17 @@ Every operation in `API.md` and the pages that call it. Generated from the page 
 | `platform.shops.suspend` | PG-07, PG-09 |
 | `platform.shops.reactivate` | PG-07, PG-09 |
 | `platform.shops.add_owner` | PG-09 |
+| `platform.users.unlock` | PG-07 |
+| `platform.users.reset_password` | PG-07 |
 | `shop.get` | PG-11 |
+| `shop.accept_terms` | PG-76 |
 | `shop.update` | PG-11 |
 | `settings.get` | PG-12 |
 | `settings.update` | PG-12 |
 | `settings.modules_update` | PG-12 |
 | `registers.rotate_device` | PG-13 |
 | `members.set_pin` | PG-15 |
+| `members.unlock_pin` | PG-15 |
 | `members.reset_password` | PG-15 |
 | `branches.list` | PG-13, PG-15, PG-23, PG-26, PG-28, PG-31, PG-37, PG-44, PG-45, PG-46, PG-64, PG-67 |
 | `branches.create` | PG-13 |
@@ -953,7 +978,7 @@ Every operation in `API.md` and the pages that call it. Generated from the page 
 | `products.import_template` | PG-24 |
 | `products.import` | PG-24 |
 | `products.export` | PG-22 |
-| `jobs.get` | PG-24, PG-75 |
+| `jobs.get` | PG-75 |
 | `adjustment_reasons.list` | PG-29 |
 | `adjustment_reasons.create` | PG-29 |
 | `adjustment_reasons.update` | PG-29 |
@@ -997,7 +1022,7 @@ Every operation in `API.md` and the pages that call it. Generated from the page 
 | `sales.list` | PG-38, PG-40, PG-41, PG-47, PG-55 |
 | `sales.get` | PG-40, PG-41, PG-47 |
 | `sales.void` | PG-41, PG-47 |
-| `payments.update` | PG-40, PG-41 |
+| `payments.update` | PG-41, PG-47 |
 | `receipts.get` | PG-40, PG-41, PG-47 |
 | `receipts.printed` | PG-40, PG-41, PG-47 |
 | `receipt_templates.get` | PG-43, PG-44 |
@@ -1022,6 +1047,7 @@ Every operation in `API.md` and the pages that call it. Generated from the page 
 | `gift_cards.update` | PG-52 |
 | `customer_groups.prices_get` | PG-51 |
 | `customer_groups.prices_put` | PG-51 |
+| `customers.anonymize` | PG-50 |
 | `customers.lookup` | PG-40, PG-54, PG-55 |
 | `customers.sales` | PG-50 |
 | `customers.ledger` | PG-50 |

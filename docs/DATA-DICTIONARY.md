@@ -1,6 +1,6 @@
 # POS System: Data Dictionary (v0.1 draft)
 
-Companion to `ER-DIAGRAM.md`. For each of the **72 tables** it explains **why the table exists** and describes **every column**.
+Companion to `ER-DIAGRAM.md`. For each of the **73 tables** it explains **why the table exists** and describes **every column**.
 
 ## How to read this document
 
@@ -8,6 +8,7 @@ Companion to `ER-DIAGRAM.md`. For each of the **72 tables** it explains **why th
 - **PK** = primary key, **FK** = foreign key, **UK** = unique (usually together with `shop_id`).
 - "(nullable)" means the column may be empty. Everything else is required.
 - Every **shop-scoped** table has `shop_id` and is protected by Row-Level Security.
+- Tables are grouped by business domain. Which Django app owns each table is in `ARCHITECTURE.md`, section 2 (for example `customer_groups` is in the customers domain here but owned by `catalog`, D-034).
 - Mutable tables also carry `created_at` and `updated_at` (`timestamptz`). They are listed only where they matter, to keep the tables short.
 
 ### Conventions
@@ -34,7 +35,7 @@ Companion to `ER-DIAGRAM.md`. For each of the **72 tables** it explains **why th
 | 6 | Purchasing (9) | `suppliers`, `purchase_orders`, `purchase_order_items`, `goods_receipts`, `goods_receipt_items`, `purchase_returns`, `purchase_return_items`, `supplier_payments`, `supplier_ledger` |
 | 7 | Shifts, cash, expenses (5) | `shifts`, `cash_movements`, `expense_categories`, `expenses`, `z_reports` |
 | 8 | Promotions and coupons (4) | `promotions`, `promotion_targets`, `coupons`, `coupon_redemptions` |
-| 9 | Audit and support (7) | `audit_logs`, `approvals`, `receipt_templates`, `number_sequences`, `notification_logs`, `notifications`, `app_settings_history` |
+| 9 | Audit and support (8) | `audit_logs`, `approvals`, `receipt_templates`, `number_sequences`, `notification_logs`, `notifications`, `app_settings_history`, `background_jobs` |
 
 ---
 
@@ -51,8 +52,10 @@ Companion to `ER-DIAGRAM.md`. For each of the **72 tables** it explains **why th
 | email | text UK | Optional email for login and recovery (nullable) |
 | password_hash | text | Hashed password (never plain text) |
 | is_platform_admin | boolean | True for system super admins who manage all shops |
-| failed_login_count | int | Wrong-password counter for lockout |
+| failed_login_count | int | Wrong-password counter; 5 wrong passwords lock the account (D-043) |
+| lockout_count | int | Lockouts in a row; each doubles the lock time, up to 24 hours. Reset on a successful login. |
 | locked_until | timestamptz | Account locked until this time (nullable) |
+| must_change_password | boolean | True after a temporary password; the user must set a new one before doing anything else (D-063) |
 | status | text | `active` or `disabled` |
 | created_at | timestamptz | Account creation time |
 
@@ -84,8 +87,12 @@ Companion to `ER-DIAGRAM.md`. For each of the **72 tables** it explains **why th
 | timezone | text | Shop's time zone for day boundaries and reports |
 | default_language | text | `bn` or `en` for UI and receipts |
 | enabled_modules | jsonb | Feature flags: batch_expiry, variants, weighted, combos, credit_sales, loyalty |
-| settings | jsonb | Rounding, return days, stock policy, loyalty rule and similar rules |
+| settings | jsonb | Shop rules: `return_days`, `stock_policy` (`block`, `warn_allow`, `allow`), `idle_lock_minutes`, `service_charge_percent`, `loyalty_rule`, `digits`, `expiry_warning_days`, `scale_barcode` (D-046), `vat_regime` (`standard`, `reduced_no_credit`, `turnover_tax`, `exempt`) and `turnover_tax_percent` (D-060). Defaults: `service_charge_percent` 0 (D-047), loyalty 1 point per 100 taka and 1 point = 1 taka (D-050). No rounding setting (D-037). |
 | status | text | `active` or `suspended` |
+| terms_version | text | Version of the terms and privacy policy the shop accepted (nullable until accepted, D-067) |
+| terms_accepted_at | timestamptz | When an owner accepted them (nullable) |
+| terms_accepted_by | uuid FK | Owner who accepted (nullable) |
+| is_demo | boolean | True for demo shops made by the seed command (development, CI, staging only); never true in production (D-058) |
 | created_at | timestamptz | Creation time |
 
 ## 1.4 `branches`
@@ -103,15 +110,16 @@ Companion to `ER-DIAGRAM.md`. For each of the **72 tables** it explains **why th
 | status | text | `active` or `inactive` |
 
 ## 1.5 `registers`
-**Why:** A POS terminal in a branch. Each has one cash drawer, so cash accountability and bill numbering work per register, and PIN login can be limited to known devices.
+**Why:** A POS terminal in a branch. Each has one cash drawer, so cash accountability and bill numbering work per register, and PIN login can be limited to known devices. Looked up by device token before a shop context exists, through a `SECURITY DEFINER` function (D-031).
 
 | Column | Type | Description |
 |---|---|---|
 | id | uuid PK | Register identifier |
 | shop_id | uuid FK | Owning shop |
 | branch_id | uuid FK | Branch where the terminal sits |
+| code | text | Short register code, unique within the branch; part of the bill number (D-026) |
 | name | text | Friendly name, e.g. "Counter 1" |
-| device_identifier | text UK | Unique ID of the registered device (checked at PIN login) |
+| device_token_hash | text UK | SHA-256 hash of the device code shown once at creation or rotation (D-033). The code itself is never stored. |
 | status | text | `active` or `inactive` |
 
 ## 1.6 `roles`
@@ -142,6 +150,7 @@ Companion to `ER-DIAGRAM.md`. For each of the **72 tables** it explains **why th
 |---|---|---|
 | role_id | uuid PK, FK | The role |
 | permission_id | uuid PK, FK | The permission granted |
+| shop_id | uuid FK | Shop of the role (kept on the row so RLS applies) |
 | requires_approval | boolean | If true, the action needs a manager PIN even for this role |
 
 ## 1.9 `memberships`
@@ -155,7 +164,7 @@ Companion to `ER-DIAGRAM.md`. For each of the **72 tables** it explains **why th
 | role_id | uuid FK | Role of this user in this shop |
 | all_branches | boolean | True = can access every branch of the shop |
 | pin_hash | text | Hashed 4-6 digit quick-login PIN, specific to this shop (nullable) |
-| failed_pin_count | int | Wrong-PIN counter for lockout |
+| failed_pin_count | int | Wrong-PIN counter; 5 wrong PINs lock the PIN for 5 minutes (D-043) |
 | pin_locked_until | timestamptz | PIN locked until this time (nullable) |
 | status | text | `active`, `suspended` or `removed` |
 | joined_at | timestamptz | When the user joined the shop |
@@ -180,7 +189,8 @@ Companion to `ER-DIAGRAM.md`. For each of the **72 tables** it explains **why th
 | branch_id | uuid FK | Branch selected (nullable until chosen) |
 | register_id | uuid FK | Register in use (nullable until chosen) |
 | token_hash | text UK | SHA-256 hash of the opaque session token (the token itself is never stored) |
-| last_seen_at | timestamptz | Last request time |
+| client_type | text | `terminal`, `web`, `platform` or `mobile`; selects the lifetime and idle limits (D-043) |
+| last_seen_at | timestamptz | Last request time, used for the idle expiry (D-043) |
 | ip_address | text | Client IP at login (nullable) |
 | user_agent | text | Client device/browser (nullable) |
 | expires_at | timestamptz | Session expiry |
@@ -232,8 +242,10 @@ Companion to `ER-DIAGRAM.md`. For each of the **72 tables** it explains **why th
 | id | uuid PK | Tax rate identifier |
 | shop_id | uuid FK | Owning shop |
 | name | text | Label, e.g. "VAT 15%" |
-| rate_percent | numeric | Tax percentage |
-| is_inclusive | boolean | True if prices already include this tax |
+| tax_type | text | `standard`, `reduced`, `zero` or `exempt` (D-060) |
+| rate_percent | numeric | VAT percentage (0 for zero-rated and exempt) |
+| sd_percent | numeric | Supplementary duty percentage, charged before VAT (default 0, D-060) |
+| is_inclusive | boolean | True if prices already include this tax (MRP goods) |
 | status | text | `active` or `inactive` |
 
 ## 2.5 `attribute_definitions`
@@ -273,7 +285,7 @@ Companion to `ER-DIAGRAM.md`. For each of the **72 tables** it explains **why th
 | has_expiry | boolean | Whether items carry expiry dates |
 | allow_negative_stock | boolean | Allow selling below zero stock |
 | attributes | jsonb | Values for the shop's `attribute_definitions` |
-| image_url | text | Product image (nullable) |
+| image_path | text | Storage path of the product image (nullable). The API returns a signed URL (D-036). |
 | status | text | `active` or `inactive` |
 | created_at | timestamptz | Creation time |
 
@@ -286,6 +298,7 @@ Companion to `ER-DIAGRAM.md`. For each of the **72 tables** it explains **why th
 | shop_id | uuid FK | Owning shop |
 | product_id | uuid FK | Parent product |
 | sku | text | Stock code, unique within the shop |
+| scale_plu | text | Item code used in weighing-scale barcodes, unique within the shop (nullable, weighted items only, D-046) |
 | name | text | Variant label, e.g. "Red / XL" (nullable for simple products) |
 | option_values | jsonb | Option choices such as size and colour (nullable) |
 | cost_price | numeric | Default purchase cost |
@@ -368,7 +381,7 @@ Companion to `ER-DIAGRAM.md`. For each of the **72 tables** it explains **why th
 | variant_id | uuid FK | Variant |
 | batch_id | uuid FK | Batch (nullable for non-batch items) |
 | quantity_on_hand | numeric | Current quantity |
-| avg_cost | numeric | Weighted-average cost for valuation |
+| avg_cost | numeric | Weighted-average cost for valuation. Below zero stock it keeps the last value; a receipt at zero or below sets it to the receipt cost (D-048). |
 
 ## 3.3 `stock_movements`
 **Why:** The **append-only ledger** of every stock change. It is the source of truth: it explains any quantity, supports audits and lets `stock_levels` be rebuilt.
@@ -399,7 +412,7 @@ Companion to `ER-DIAGRAM.md`. For each of the **72 tables** it explains **why th
 | name_bn | text | Bangla label (nullable) |
 
 ## 3.5 `stock_adjustments`
-**Why:** A document for manual stock corrections, with a reason and an approver, so changes are controlled and traceable.
+**Why:** A document for manual stock corrections and opening stock, with a reason and an approver, so changes are controlled and traceable.
 
 | Column | Type | Description |
 |---|---|---|
@@ -407,7 +420,9 @@ Companion to `ER-DIAGRAM.md`. For each of the **72 tables** it explains **why th
 | shop_id | uuid FK | Owning shop |
 | branch_id | uuid FK | Branch being adjusted |
 | adjustment_no | text | Human-readable adjustment number, unique within the shop |
-| reason_id | uuid FK | Why the adjustment was made |
+| adjustment_type | text | `adjustment` or `opening` (opening stock, D-032) |
+| client_request_id | text | Idempotency key, unique within the shop (nullable for drafts made in the back office) |
+| reason_id | uuid FK | Why the adjustment was made (nullable for opening stock) |
 | status | text | `draft` or `posted` |
 | note | text | Extra explanation (nullable) |
 | created_by | uuid FK | User who made it |
@@ -497,23 +512,27 @@ Companion to `ER-DIAGRAM.md`. For each of the **72 tables** it explains **why th
 | shift_id | uuid FK | Shift during which it was sold |
 | cashier_id | uuid FK | User who made the sale |
 | customer_id | uuid FK | Customer (nullable for walk-in) |
-| bill_no | text | Printed bill number, unique per shop and branch |
+| bill_no | text | Printed bill number `<branch code>-<register code>-<number>`, unique per shop and branch (D-026) |
 | client_request_id | text | Idempotency key sent by the client, unique within the shop. Prevents duplicate submissions on retry |
 | status | text | `held`, `completed`, `voided`, `partially_returned`, `returned` |
 | subtotal | numeric | Sum of line totals before bill-level discount |
 | discount_total | numeric | Total discount given |
-| tax_total | numeric | Total VAT, rounded once per bill to a whole taka (D-026) |
+| sd_total | numeric | Total supplementary duty, two decimals, not rounded (D-060) |
+| tax_total | numeric | Total VAT, rounded once per bill to a whole taka (D-026); 0 for `turnover_tax` and `exempt` shops (D-060) |
 | service_charge | numeric | Service charge, if any |
-| rounding_adjustment | numeric | Rounding applied to the total |
 | grand_total | numeric | Final amount payable |
 | paid_total | numeric | Amount received |
 | change_given | numeric | Cash change returned |
 | due_amount | numeric | Unpaid amount on credit sales |
 | coupon_id | uuid FK | Coupon used (nullable) |
+| buyer_name | text | Buyer name for a Mushak 6.3 tax invoice (nullable, D-060) |
+| buyer_address | text | Buyer address for the tax invoice (nullable) |
+| buyer_bin | text | Buyer's BIN, for sales to VAT-registered buyers (nullable) |
 | print_count | int | Times receipt printed (reprints marked as duplicate) |
 | note | text | Cashier note (nullable) |
 | sold_at | timestamptz | Sale time |
 | voided_by | uuid FK | User who voided it (nullable) |
+| voided_at | timestamptz | Void time (nullable) |
 | void_reason | text | Reason for void (nullable) |
 
 ## 4.2 `sale_items`
@@ -530,12 +549,17 @@ Companion to `ER-DIAGRAM.md`. For each of the **72 tables** it explains **why th
 | name_bn_snapshot | text | Bangla name at time of sale (nullable) |
 | sku_snapshot | text | SKU at time of sale |
 | unit_id | uuid FK | Unit sold in |
-| quantity | numeric | Quantity sold |
+| quantity | numeric | Quantity sold, in `unit_id` |
+| unit_factor | numeric | Base units per unit sold, copied at sale time (D-039) |
+| base_quantity | numeric | `quantity × unit_factor`, the quantity taken from stock |
 | unit_price | numeric | Price per unit charged |
 | cost_snapshot | numeric | Cost per unit at that time (for profit) |
 | discount_amount | numeric | Discount on this line |
+| tax_type | text | Tax type at the time of sale (`standard`, `reduced`, `zero`, `exempt`) |
+| sd_percent | numeric | Supplementary duty rate applied |
+| sd_amount | numeric | Supplementary duty on this line, two decimals |
 | tax_rate_percent | numeric | Tax rate applied |
-| tax_amount | numeric | VAT on this line, kept to two decimals (rounding happens once on the bill) |
+| tax_amount | numeric | VAT on this line, on the amount plus SD, kept to two decimals (rounding happens once on the bill) |
 | line_total | numeric | Final line amount |
 
 ## 4.3 `sale_promotions`
@@ -579,7 +603,10 @@ Companion to `ER-DIAGRAM.md`. For each of the **72 tables** it explains **why th
 | amount | numeric | Amount applied |
 | tendered | numeric | Cash handed over by the customer (nullable) |
 | transaction_ref | text | Card/MFS transaction ID (nullable) |
-| verification_status | text | `none`, `pending`, `verified`, `failed` |
+| verification_status | text | `none` (cash and other methods), `verified` (card or MFS confirmed by the cashier), `failed` (found bad later, with approval), `pending` (reserved for API verification later), D-042 |
+| failed_by | uuid FK | Manager who approved marking it failed (nullable) |
+| failed_at | timestamptz | When it was marked failed (nullable) |
+| failure_reason | text | Why it failed (nullable) |
 | paid_at | timestamptz | Payment time |
 
 ## 4.6 `sale_returns`
@@ -591,6 +618,7 @@ Companion to `ER-DIAGRAM.md`. For each of the **72 tables** it explains **why th
 | shop_id | uuid FK | Owning shop |
 | branch_id | uuid FK | Branch where the return happened |
 | return_no | text | Return/refund slip number, unique per shop and branch |
+| credit_note_no | text | Mushak 6.7 credit note number, issued when the original sale has a `buyer_bin` (nullable, D-060) |
 | sale_id | uuid FK | Original sale |
 | shift_id | uuid FK | Shift that processed it |
 | processed_by | uuid FK | Cashier who processed it |
@@ -598,6 +626,7 @@ Companion to `ER-DIAGRAM.md`. For each of the **72 tables** it explains **why th
 | refund_type | text | `cash_back`, `store_credit` or `exchange` |
 | exchange_sale_id | uuid FK | New sale created for an exchange (nullable) |
 | refund_total | numeric | Total refund value |
+| client_request_id | text | Idempotency key, unique within the shop (D-032) |
 | reason | text | Reason for return (nullable) |
 | created_at | timestamptz | Return time |
 
@@ -650,7 +679,7 @@ Companion to `ER-DIAGRAM.md`. For each of the **72 tables** it explains **why th
 | shop_id | uuid FK | Owning shop |
 | customer_group_id | uuid FK | Group (nullable) |
 | name | text | Customer name |
-| phone | text | Mobile number, unique within the shop |
+| phone | text | Mobile number, unique within the shop (empty only for deleted customers, D-054) |
 | email | text | Email (nullable) |
 | address | text | Address (nullable) |
 | birthday | date | For birthday offers (nullable) |
@@ -658,7 +687,7 @@ Companion to `ER-DIAGRAM.md`. For each of the **72 tables** it explains **why th
 | due_balance | numeric | Cached amount currently owed |
 | store_credit_balance | numeric | Cached store credit available |
 | loyalty_points | int | Cached points balance |
-| status | text | `active` or `inactive` |
+| status | text | `active`, `inactive` or `deleted` (anonymized, D-054) |
 | created_at | timestamptz | Creation time |
 
 ## 5.4 `customer_ledger`
@@ -669,10 +698,12 @@ Companion to `ER-DIAGRAM.md`. For each of the **72 tables** it explains **why th
 | id | uuid PK | Entry identifier |
 | shop_id | uuid FK | Owning shop |
 | customer_id | uuid FK | Customer |
-| entry_type | text | `credit_sale`, `due_payment`, `return_credit`, `adjustment`, `store_credit_used` |
+| balance_type | text | `due` or `store_credit`: which cached balance the entry changes (D-039) |
+| entry_type | text | `credit_sale`, `due_payment`, `return_credit`, `adjustment`, `store_credit_used`, `failed_payment` (D-042) |
 | amount | numeric | Signed amount |
-| balance_after | numeric | Running balance after this entry |
+| balance_after | numeric | Running balance of `balance_type` after this entry |
 | sale_id | uuid FK | Related sale (nullable) |
+| sale_return_id | uuid FK | Related return (nullable) |
 | due_collection_id | uuid FK | Related due payment (nullable) |
 | created_at | timestamptz | Entry time |
 
@@ -689,6 +720,7 @@ Companion to `ER-DIAGRAM.md`. For each of the **72 tables** it explains **why th
 | payment_method_id | uuid FK | How they paid |
 | amount | numeric | Amount received |
 | transaction_ref | text | Card/MFS reference (nullable) |
+| client_request_id | text | Idempotency key, unique within the shop (D-032) |
 | received_by | uuid FK | User who received it |
 | received_at | timestamptz | Receipt time |
 
@@ -701,7 +733,8 @@ Companion to `ER-DIAGRAM.md`. For each of the **72 tables** it explains **why th
 | shop_id | uuid FK | Owning shop |
 | customer_id | uuid FK | Customer |
 | sale_id | uuid FK | Related sale (nullable) |
-| entry_type | text | `earn`, `redeem`, `adjust`, `expire` |
+| sale_return_id | uuid FK | Related return, for reversed points (nullable) |
+| entry_type | text | `earn`, `redeem`, `adjust`, `expire` (reserved: points do not expire at launch, D-050) |
 | points_delta | int | Signed points change |
 | balance_after | int | Balance after this entry |
 | created_at | timestamptz | Entry time |
@@ -729,8 +762,10 @@ Companion to `ER-DIAGRAM.md`. For each of the **72 tables** it explains **why th
 | shop_id | uuid FK | Owning shop |
 | gift_card_id | uuid FK | The card |
 | sale_id | uuid FK | Related sale (nullable) |
+| sale_return_id | uuid FK | Related return (nullable) |
 | entry_type | text | `issue`, `redeem`, `refund` |
 | amount_delta | numeric | Signed balance change |
+| balance_after | numeric | Card balance after this entry |
 | created_at | timestamptz | Entry time |
 
 ---
@@ -785,7 +820,7 @@ Companion to `ER-DIAGRAM.md`. For each of the **72 tables** it explains **why th
 | unit_cost | numeric | Agreed cost per unit |
 
 ## 6.4 `goods_receipts`
-**Why:** Records goods actually received (against an order or directly). Posting it adds stock, updates cost and increases what is owed to the supplier.
+**Why:** Records goods actually received (against an order or directly). It is posted when created (one transaction adds stock, updates cost and increases what is owed to the supplier) and is never edited; mistakes are corrected with a purchase return.
 
 | Column | Type | Description |
 |---|---|---|
@@ -794,12 +829,14 @@ Companion to `ER-DIAGRAM.md`. For each of the **72 tables** it explains **why th
 | branch_id | uuid FK | Branch that received the goods |
 | supplier_id | uuid FK | Supplier |
 | purchase_order_id | uuid FK | Related order (nullable for direct receipts) |
-| receipt_no | text | Receipt number |
+| receipt_no | text | Receipt number, unique within the shop |
+| client_request_id | text | Idempotency key, unique within the shop (D-032) |
 | supplier_invoice_no | text | Supplier's invoice number (nullable) |
 | subtotal | numeric | Sum of lines before discount and VAT |
 | discount_total | numeric | Discount given by the supplier |
-| vat_total | numeric | Purchase VAT paid, used for VAT reports |
-| total | numeric | Receipt value (subtotal - discount + VAT) |
+| sd_total | numeric | Supplementary duty on the purchase (D-060) |
+| vat_total | numeric | Purchase VAT paid, used for VAT reports (deducted as input credit only in the `standard` regime, D-060) |
+| total | numeric | Receipt value (subtotal - discount + SD + VAT) |
 | received_by | uuid FK | User who received it |
 | received_at | timestamptz | Receipt time |
 
@@ -829,9 +866,10 @@ Companion to `ER-DIAGRAM.md`. For each of the **72 tables** it explains **why th
 | branch_id | uuid FK | Branch returning the goods |
 | supplier_id | uuid FK | Supplier |
 | goods_receipt_id | uuid FK | Receipt being returned against (nullable) |
-| return_no | text | Return number |
+| return_no | text | Return number, unique within the shop |
 | total | numeric | Value of goods returned |
 | reason | text | Reason (nullable) |
+| created_by | uuid FK | User who made the return |
 | created_at | timestamptz | Return time |
 
 ## 6.7 `purchase_return_items`
@@ -856,9 +894,11 @@ Companion to `ER-DIAGRAM.md`. For each of the **72 tables** it explains **why th
 | shop_id | uuid FK | Owning shop |
 | supplier_id | uuid FK | Supplier paid |
 | branch_id | uuid FK | Branch that paid |
+| shift_id | uuid FK | Shift whose drawer paid it, for cash paid from the drawer (nullable, D-038) |
 | payment_method_id | uuid FK | How it was paid |
 | amount | numeric | Amount paid |
 | reference | text | Cheque/transfer reference (nullable) |
+| client_request_id | text | Idempotency key, unique within the shop (D-032) |
 | paid_by | uuid FK | User who made the payment |
 | paid_at | timestamptz | Payment time |
 
@@ -875,6 +915,7 @@ Companion to `ER-DIAGRAM.md`. For each of the **72 tables** it explains **why th
 | balance_after | numeric | Running balance after the entry |
 | goods_receipt_id | uuid FK | Related receipt (nullable) |
 | supplier_payment_id | uuid FK | Related payment (nullable) |
+| purchase_return_id | uuid FK | Related purchase return (nullable) |
 | created_at | timestamptz | Entry time |
 
 ---
@@ -892,9 +933,10 @@ Companion to `ER-DIAGRAM.md`. For each of the **72 tables** it explains **why th
 | register_id | uuid FK | Register used |
 | user_id | uuid FK | Cashier |
 | membership_id | uuid FK | The cashier's membership in this shop |
+| client_request_id | text | Idempotency key of `shifts.open`, unique within the shop (D-032) |
 | status | text | `open` or `closed` |
 | opening_cash | numeric | Cash in the drawer at start |
-| expected_cash | numeric | System-calculated cash at close |
+| expected_cash | numeric | System-calculated cash at close (formula in D-038) |
 | counted_cash | numeric | Cash the cashier physically counted (nullable until close) |
 | cash_difference | numeric | Counted minus expected (shortage or excess) |
 | close_note | text | Cashier note at close (nullable) |
@@ -902,7 +944,7 @@ Companion to `ER-DIAGRAM.md`. For each of the **72 tables** it explains **why th
 | closed_at | timestamptz | Shift end (nullable) |
 
 ## 7.2 `cash_movements`
-**Why:** Cash added to or taken from the drawer outside of sales (petty expense, owner deposit) so the closing count reconciles.
+**Why:** Cash added to or taken from the drawer outside of sales, refunds, due collections, drawer expenses and drawer supplier payments (for example a float top-up or an owner withdrawal), so the closing count reconciles. A drawer expense is recorded only in `expenses` (D-038).
 
 | Column | Type | Description |
 |---|---|---|
@@ -935,7 +977,7 @@ Companion to `ER-DIAGRAM.md`. For each of the **72 tables** it explains **why th
 | shop_id | uuid FK | Owning shop |
 | branch_id | uuid FK | Branch that incurred it |
 | expense_category_id | uuid FK | Category |
-| shift_id | uuid FK | Shift if paid from the drawer (nullable) |
+| shift_id | uuid FK | Shift if paid from the drawer (nullable); counts in expected cash (D-038) |
 | payment_method_id | uuid FK | How it was paid |
 | amount | numeric | Amount |
 | expense_date | date | Date of expense |
@@ -950,7 +992,7 @@ Companion to `ER-DIAGRAM.md`. For each of the **72 tables** it explains **why th
 | id | uuid PK | Report identifier |
 | shop_id | uuid FK | Owning shop |
 | shift_id | uuid UK, FK | The shift (one report per shift) |
-| summary | jsonb | Snapshot of the shift totals |
+| summary | jsonb | Frozen snapshot of the shift totals; keys listed in D-038 |
 | generated_at | timestamptz | When it was generated |
 
 ---
@@ -1025,7 +1067,7 @@ Companion to `ER-DIAGRAM.md`. For each of the **72 tables** it explains **why th
 | Column | Type | Description |
 |---|---|---|
 | id | uuid PK | Log identifier |
-| shop_id | uuid FK | Shop (nullable for platform-level actions) |
+| shop_id | uuid FK | Shop (nullable for platform-level actions; those rows are visible only to platform admins, D-031) |
 | branch_id | uuid FK | Branch (nullable) |
 | actor_user_id | uuid FK | User who acted |
 | action | text | Action name, e.g. `price.update`, `sale.void` |
@@ -1038,20 +1080,22 @@ Companion to `ER-DIAGRAM.md`. For each of the **72 tables** it explains **why th
 | created_at | timestamptz | When it happened |
 
 ## 9.2 `approvals`
-**Why:** Records manager overrides (discount above limit, void, return) with who asked and who approved.
+**Why:** Records manager overrides with who asked and who approved. A row is written only when the manager's PIN is correct; it is single-use and short-lived, and the real operation consumes it. Wrong PINs count towards the manager's PIN lockout. Owned by `accounts` (D-034).
 
 | Column | Type | Description |
 |---|---|---|
 | id | uuid PK | Approval identifier |
 | shop_id | uuid FK | Owning shop |
 | branch_id | uuid FK | Branch |
-| requested_by | uuid FK | Cashier asking for approval |
-| approved_by | uuid FK | Manager who approved/rejected |
-| action | text | `discount_over_limit`, `void_sale`, `return` |
-| entity_type | text | Kind of record concerned |
-| entity_id | uuid | ID of the record concerned |
-| status | text | `approved` or `rejected` |
-| created_at | timestamptz | Decision time |
+| requested_by | uuid FK | User asking for approval |
+| approved_by | uuid FK | Manager who entered the PIN |
+| action | text | `discount_over_limit`, `void_sale`, `return`, `return_window`, `credit_limit`, `stock_adjustment`, `stock_count`, `cash_out`, `payment_failed` |
+| entity_type | text | Kind of record concerned (nullable) |
+| entity_id | uuid | ID of the record concerned (nullable) |
+| note | text | Reason given (nullable) |
+| expires_at | timestamptz | The approval cannot be used after this time |
+| used_at | timestamptz | When an operation consumed it (nullable until used) |
+| created_at | timestamptz | Approval time |
 
 ## 9.3 `receipt_templates`
 **Why:** Controls how receipts look (paper width, language, header/footer, logo, QR) per shop or branch.
@@ -1062,15 +1106,15 @@ Companion to `ER-DIAGRAM.md`. For each of the **72 tables** it explains **why th
 | shop_id | uuid FK | Owning shop |
 | branch_id | uuid FK | Branch override (nullable = shop default) |
 | paper_width | text | `58` or `80` mm |
-| language | text | `bn`, `en` or `both` |
+| language | text | `en` for now; `bn` and `both` reserved for Bangla printing later (D-040) |
 | header_text | text | Top text (shop info, slogan) |
 | footer_text | text | Bottom text (thank-you, return policy) |
-| logo_url | text | Logo image (nullable) |
+| logo_path | text | Storage path of the logo (nullable, D-036) |
 | show_qr | boolean | Print a QR code |
 | layout | jsonb | Extra layout options |
 
 ## 9.4 `number_sequences`
-**Why:** Generates gap-tolerant, readable document numbers (bills, orders, transfers) per branch or register without clashes.
+**Why:** Generates gap-free, readable document numbers (bills, orders, transfers) per branch or register without clashes. The number is taken in the document's own transaction with the row locked, so a failed transaction uses no number (D-049).
 
 | Column | Type | Description |
 |---|---|---|
@@ -1078,7 +1122,7 @@ Companion to `ER-DIAGRAM.md`. For each of the **72 tables** it explains **why th
 | shop_id | uuid FK | Owning shop |
 | branch_id | uuid FK | Branch the sequence belongs to |
 | register_id | uuid FK | Register (nullable for branch-wide sequences) |
-| sequence_type | text | `bill`, `return`, `po`, `receipt`, `transfer`, `adjustment` |
+| sequence_type | text | `bill`, `return`, `credit_note`, `po`, `receipt`, `transfer`, `adjustment` |
 | prefix | text | Text added before the number |
 | last_value | bigint | Last number issued |
 
@@ -1118,7 +1162,7 @@ Companion to `ER-DIAGRAM.md`. For each of the **72 tables** it explains **why th
 | created_at | timestamptz | When the alert was raised |
 
 ## 9.7 `app_settings_history`
-**Why:** Keeps a before/after record of changes to shop settings (tax, rounding, return days). It is the simplest candidate to drop since `audit_logs` could cover it.
+**Why:** Keeps a before/after record of changes to shop settings (return days, stock policy, service charge). Kept (D-068): `settings.update` writes it, and `audit_logs` records who made the change.
 
 | Column | Type | Description |
 |---|---|---|
@@ -1130,11 +1174,29 @@ Companion to `ER-DIAGRAM.md`. For each of the **72 tables** it explains **why th
 | changed_by | uuid FK | User who changed it |
 | changed_at | timestamptz | Change time |
 
+## 9.8 `background_jobs`
+**Why:** Tracks long-running work (shop export, large product imports) run by Celery from M12, so the client can poll progress and download the result. Shop-scoped, so a shop sees only its own jobs (D-035). Owned by `accounts`.
+
+| Column | Type | Description |
+|---|---|---|
+| id | uuid PK | Job identifier |
+| shop_id | uuid FK | Owning shop |
+| job_type | text | `shop_export`, `product_import` |
+| status | text | `queued`, `running`, `done`, `failed` |
+| progress | int | Percent done, 0 to 100 |
+| params | jsonb | Input options (for example what to export) |
+| result_path | text | Storage path of the result file (nullable, D-036) |
+| errors | jsonb | Error list (nullable) |
+| requested_by | uuid FK | User who started it |
+| created_at | timestamptz | When it was queued |
+| finished_at | timestamptz | When it ended (nullable) |
+
 ---
 
 ## Summary
 
-- **72 tables:** 5 global (`users`, `permissions`, `shop_types`, `shops`, `auth_sessions`) and 67 shop-scoped with RLS.
+- **73 tables:** 5 global (`users`, `permissions`, `shop_types`, `shops`, `auth_sessions`) and 68 shop-scoped with RLS (`notification_logs` is designed but not created in the first migration).
 - **Ledger tables** (never edited, only appended): `stock_movements`, `customer_ledger`, `supplier_ledger`, `loyalty_transactions`, `gift_card_transactions`, `audit_logs`.
-- **Cached balances** (rebuildable from ledgers): `stock_levels.quantity_on_hand`, `customers.due_balance / store_credit_balance / loyalty_points`, `suppliers.payable_balance`.
+- **Cached balances** (rebuildable from ledgers): `stock_levels.quantity_on_hand`, `customers.due_balance / store_credit_balance / loyalty_points`, `suppliers.payable_balance`, `gift_cards.balance`.
+- **Idempotency keys** (`client_request_id`, unique per shop, D-032): `sales`, `shifts`, `sale_returns`, `goods_receipts`, `due_collections`, `supplier_payments`, `stock_adjustments`.
 - **Immutable after completion:** `sales` and its items, `shifts` and `z_reports` once closed.
