@@ -3,13 +3,14 @@
 Multi-shop, multi-branch point-of-sale backend for Bangladesh retail (grocery, pharmacy, clothing, generic). One backend serves every shop type. Shop types differ only by configuration, never by code branches. Launch requires all four presets (generic, grocery, pharmacy, clothing) to work end to end, so never design or test for a single shop type.
 
 **Stack:**
-- Backend: Python, Django, Django ORM
+- Backend: Python 3.14, Django 5.2 LTS, Django ORM (versions in D-044)
 - API: Django REST Framework, with drf-spectacular (OpenAPI docs) and django-filter (filtering)
-- Database: PostgreSQL, via psycopg 3
+- Database: PostgreSQL 17, via psycopg 3
 - Background jobs: Celery with Redis (add when the first background job is needed, not before)
-- Tests: Django's built-in test runner (pytest-django is optional, not adopted)
-- Frontend: Next.js. It proxies API calls to Django, so the browser only talks to the Next.js origin (no CORS for the web app). UI: shadcn/ui with Tailwind CSS; terminal screens use the touch-sized variants (D-023).
+- Tests: unit and integration tests (D-030). Backend: Django's built-in test runner (pytest-django not adopted). Frontend: Vitest with React Testing Library (unit), Playwright against the mock API (integration).
+- Frontend: Next.js on Node.js 24 LTS. It proxies API calls to Django, so the browser only talks to the Next.js origin (no CORS for the web app). UI: shadcn/ui with Tailwind CSS; terminal screens use the touch-sized variants (D-023).
 - API authentication: server-side sessions on `auth_sessions` (see Authentication below). Not JWT.
+- Hosting (D-056): frontend on Vercel; backend (Django, PostgreSQL, later Celery and Redis) in Docker Compose on one cloud VM per environment, published only through Cloudflare Tunnel; files and backups on Cloudflare R2.
 
 ## Read before you design or change anything
 
@@ -34,8 +35,8 @@ If code and docs disagree, stop and ask. If you change a design (table, column, 
 
 ## Architecture
 
-- **Modular monolith.** One Django project, one deployable. Each domain is a Django app under `backend/apps/`: `accounts` (users, shops, branches, roles, shifts), `catalog`, `inventory`, `sales`, `customers`, `purchasing`, `promotions`, `audit`, and a read-only `reports` app. Table ownership per app is in `docs/ARCHITECTURE.md`.
-- Apps talk to each other through their `services.py` (writes) and `selectors.py` (reads) only. Do not write to another app's models directly. Do not import another app's views or serializers.
+- **Modular monolith.** One Django project, one deployable. Each domain is a Django app under `backend/apps/`: `accounts` (users, shops, branches, roles, approvals, shifts), `catalog` (including customer-group prices), `inventory`, `sales`, `customers`, `purchasing`, `promotions`, `audit`, and a read-only `reports` app. Table ownership and layers per app are in `docs/ARCHITECTURE.md` (D-034).
+- Apps talk to each other through their `services.py` (writes) and `selectors.py` (reads) only, and only downwards through the layers: `audit` < `accounts` < `catalog` < `inventory`, `customers`, `promotions` < `sales`, `purchasing` < `reports`. Any app may call `audit.services`. Do not write to another app's models directly. Do not import another app's views or serializers.
 - One shared PostgreSQL database and schema. Tenant isolation uses a `shop_id` column plus Row-Level Security (RLS).
 - No microservices. Notifications, reporting and background jobs may be split out later, not now.
 
@@ -52,10 +53,10 @@ loadtest/   load tests
 scripts/    helper scripts
 docs/       all documentation (see docs/README.md)
 .claude/    Claude Code settings, rules, skills, subagents
-Makefile    make env, up, down, migrate, test, schema, seed (created by task B1-00)
+Makefile    make env, up, down, migrate, test, test-unit, test-integration, lint, schema, seed (created by task B1-00)
 ```
 
-Maintainers (one per module, table in `docs/ARCHITECTURE.md`): BE1 maintains accounts, sales, promotions, audit and infra. BE2 maintains catalog, inventory, customers, purchasing, reports and contracts. FE1 maintains the terminal screens. FE2 maintains the admin screens and the shared UI components. Anyone may change a module through a pull request, but its maintainer must review it.
+Team and maintainers (D-057; table in `docs/ARCHITECTURE.md`): **Ragib** (lane BE1, `docs/tasks/BE1.md`) maintains accounts, sales, promotions, audit and infra. **Rashed** (lane BE2, `docs/tasks/BE2.md`) maintains catalog, inventory, customers, purchasing, reports and contracts. **Ariful** (lane FE, `docs/tasks/FE.md`, task IDs F1-nn terminal and F2-nn admin) maintains all of `frontend/` and the local print service. Anyone may change a module through a pull request, but its maintainer must review it.
 
 Frontend and backend are independent applications in one repository: separate dependencies, build, tests and deployment. They meet only through `contracts/`. All database migrations live in `backend/`; nothing else changes the schema. Because they deploy separately, API changes must be backward compatible or use a new path version (`docs/CONTRACTS.md`).
 
@@ -64,18 +65,18 @@ Frontend and backend are independent applications in one repository: separate de
 These come from the design. Never break them without asking first.
 
 1. **Every shop-owned table has `shop_id`** and RLS enabled and forced. Branch-scoped tables also have `branch_id`. Only `users`, `permissions`, `shop_types`, `shops` and `auth_sessions` are global.
-2. **The tenant comes from the verified session/membership, never from a client-supplied `shop_id`.** Per request, inside a transaction, set the allowed shops with `set_config('app.shop_ids', ..., true)`.
+2. **The tenant comes from the verified session/membership, never from a client-supplied `shop_id`.** Per request, inside a transaction, set the allowed shops with `set_config('app.shop_ids', ..., true)`. Lookups before a context exists (login, device check, PIN login) use the `SECURITY DEFINER` functions of D-031, never a bypass in app code.
 3. **The app connects as a limited role** that is not a superuser and not the table owner. Migrations run as a separate privileged role.
 4. **Money is `DecimalField(max_digits=14, decimal_places=2)`. Quantity is `max_digits=14, decimal_places=3`.** Never use floats for either.
 5. **Stock and balances are append-only ledgers** (`stock_movements`, `customer_ledger`, `supplier_ledger`, `loyalty_transactions`, `gift_card_transactions`). Never update or delete ledger rows. Cached balances (`stock_levels`, customer and supplier balances) are changed in the same transaction as the ledger entry.
 6. **A completed sale is immutable.** Fix mistakes with a void or a return, never by editing lines. A void is allowed only while the sale's shift is open, needs manager approval and a reason, writes reversing entries and deletes nothing. After the shift closes, use a return.
 7. **Sale lines snapshot** name, price, cost and tax rate at the time of sale.
-8. **Primary keys are generated by the server.** Sales carry a `client_request_id`, unique per shop (`UNIQUE (shop_id, client_request_id)`), so a retried request creates the sale only once. Do not accept client-chosen primary keys.
+8. **Primary keys are generated by the server.** Every stock or money document (`sales`, `shifts`, `sale_returns`, `goods_receipts`, `due_collections`, `supplier_payments`, `stock_adjustments`) carries a `client_request_id`, unique per shop (`UNIQUE (shop_id, client_request_id)`), so a retried request creates it only once (D-032). Do not accept client-chosen primary keys.
 9. **One open shift per user and one open shift per register** (partial unique indexes). Moving to another branch or shop means a new shift.
 10. **A shop must always keep at least one active owner.**
 11. **Shop types are configuration** (`shop_types` presets, `shops.enabled_modules`, `attribute_definitions`, JSONB `products.attributes`). Do not add shop-type `if` branches in business code.
 12. **The sellable unit is the product variant.** Sales, stock and prices reference `variant_id`.
-13. **VAT is rounded once per bill, half up to a whole taka**: add the VAT of all lines, then a fraction below 0.5 rounds down, otherwise up, through one shared function. Refunds and voids reuse the VAT recorded on the original sale and never re-round (D-026).
+13. **VAT is rounded once per bill, half up to a whole taka**: add the VAT of all lines, then a fraction below 0.5 rounds down, otherwise up, through one shared function. Refunds and voids reuse the VAT recorded on the original sale and never re-round (D-026). There is no other rounding and no rounding setting (D-037). Supplementary duty is charged per line before VAT and is not rounded; whether VAT is charged and purchase VAT deducted depends on the shop's `vat_regime` (D-060).
 
 ## Django conventions
 
@@ -92,6 +93,7 @@ These come from the design. Never break them without asking first.
 
 ## API conventions (DRF)
 
+- Code tools (D-062): ruff (lint and format) and mypy on `services.py` and `selectors.py`; frontend in strict TypeScript with ESLint, Prettier, TanStack Query and next-intl. `make lint` must pass.
 - Use DRF serializers and viewsets. Keep business logic in each app's `services.py`, not in views or serializers.
 - Money and quantity fields stay `DecimalField` and are serialized as strings. Do not switch them to floats.
 - Filtering uses django-filter `FilterSet` classes. Keep filter and serializer querysets scoped to the current shop.
@@ -102,20 +104,27 @@ These come from the design. Never break them without asking first.
 
 ## Authentication (see `docs/DECISIONS.md`, D-020)
 
-- Sessions are opaque random tokens. Store only the SHA-256 hash in `auth_sessions.token_hash`. Never store or log the raw token.
+- Sessions are opaque random tokens. Store only the SHA-256 hash in `auth_sessions.token_hash`. Never store or log the raw token. The same applies to register device codes (`registers.device_token_hash`, D-033).
 - Use a custom DRF authentication class. It reads the token (cookie or `Authorization: Bearer`), looks up the session and rejects it if revoked, expired, or if the user, membership or shop is not active. Then it sets the shop context for RLS.
 - A new session has no shop context. It may only list the user's shops and select a context. Selecting a context sets membership, branch and register and rotates the token.
 - Web: httpOnly, Secure, SameSite cookie set through the Next.js proxy, with CSRF protection on unsafe methods. Never put the token in localStorage.
 - Revoke by setting `revoked_at`. Removing a membership, suspending a shop or disabling a user must make their sessions fail on the next request.
 - Throttle login and PIN endpoints. Do not cache sessions at first (it delays revocation).
+- Session lifetimes and lockouts follow D-043 (terminal 12 h, admin web 12 h with 2 h idle, platform 8 h with 30 min idle; 5 wrong passwords lock 15 min, 5 wrong PINs lock 5 min).
 - `auth_sessions` is a global table with no shop-based RLS.
 
 ## Deferred: do not build, do not delete the design
 
 - **Offline selling and sync.** Out of scope until after launch (D-028). Do not build it or prepare for it. Idempotent submissions stay, for retry safety only.
 - **SMS and email sending.** Not now. `notification_logs` stays in the design but is **not created in the first migration**. In-app `notifications` for staff are in scope.
-- **Restaurant mode, fiscal device (EFD/SDC) integration, e-commerce sync.** Not defined yet.
+- **Restaurant mode, fiscal device (EFD/SDC) integration (not required for launch, D-041), e-commerce sync.** Not defined yet.
+- **Bangla receipt printing.** Receipts print in English text for now (D-040). Bangla stays in the interface, data and search.
 - **Two-factor authentication** was removed from the design.
+
+## Demo data
+
+- `make seed` creates demo shops for every preset (`shops.is_demo = true`) in development, CI and staging. It must refuse to run in production. Production holds only real shops created by a platform admin, and real shop data is never copied out of production (D-058).
+- Real-printer tests happen only in final testing (M14); until then printing is checked with the print service's emulator (D-059).
 
 ## Commands
 
@@ -125,7 +134,9 @@ Run from `backend/`. Update these once the project is scaffolded; the `make` tar
 python manage.py runserver          # dev server
 python manage.py makemigrations     # create migrations
 python manage.py migrate            # apply migrations
-python manage.py test               # run tests
+python manage.py test               # run all tests
+python manage.py test --tag=unit     # unit tests only
+python manage.py test --tag=integration   # integration tests only
 python manage.py spectacular --file ../contracts/schema.yml   # regenerate the OpenAPI contract (committed in contracts/)
 ```
 
@@ -133,9 +144,13 @@ python manage.py spectacular --file ../contracts/schema.yml   # regenerate the O
 
 - For changes across several files or any schema change, state a short plan first, then implement.
 - Prefer small, reviewable changes. One concern per change.
-- Write or update tests with the code. Tenant-isolation and stock/ledger correctness tests matter most.
+- Write or update tests with the code (D-030): **unit tests** for services and pure functions in `apps/<app>/tests/unit/`, **integration tests** for endpoints in `apps/<app>/tests/integration/` (through `APIClient`, as the limited app role so RLS applies). Frontend: Vitest unit tests and Playwright integration tests against the mock API. Tenant-isolation and stock/ledger correctness tests matter most.
 - Ask when a requirement is unclear or the docs have an open question (`docs/REQUIREMENTS.md`, section 11). Do not guess business rules.
-- **Task workflow.** When asked "I am <LANE>. Do <TASK-ID>.", open that task in `docs/tasks/<LANE>.md`, read its Depends, gates and the docs it points to, and do **only that task**. Task status lives in that task's GitHub issue (one issue per task ID, in the GitHub Project); the pull request closes it. Add one line to the task file's Log (date, task, what changed, notes for the next task). If the task is blocked, say so and stop.
-- Work on a short branch per task and open a pull request. Do not push to `main`.
+- **Task workflow.** When asked "I am <LANE>. Do <TASK-ID>.", open that task in `docs/tasks/<LANE>.md`, read its Depends, gates and the docs it points to, and do **only that task**. Task status is the box on the task heading (D-029): `[ ]` todo, `[~]` in progress, `[x]` done.
+  1. Check every `Depends` milestone has all four tasks `[x]` on `main`. If not, the task is blocked: say so and stop.
+  2. Start: on `main`, change the box from `[ ]` to `[~]`, commit only that change (`<TASK-ID>: start`) and push it to `main`. This status-only push is the one allowed direct push to `main`. If the box is already `[~]`, someone else has the task: stop and ask.
+  3. Create the task branch and do the work with unit and integration tests.
+  4. In the task's pull request, change the box to `[x]` and add one line to the task file's Log (date, task, what changed, notes for the next task).
+- Work on a short branch per task and open a pull request. Do not push to `main`, except the status-only `[~]` commit above.
 - When a gate in `docs/PLAN.md` (section 3) is answered, update its State and record the answer in `docs/DECISIONS.md`.
 - Documentation is in English. Keep it concise.

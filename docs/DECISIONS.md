@@ -23,24 +23,64 @@ A record of the choices that shape the system, with the reasons, so they are not
 | D-008 | The variant is the sellable unit | Accepted |
 | D-009 | Stock and balances are append-only ledgers | Accepted |
 | D-010 | Completed sales are immutable, lines are snapshots | Accepted |
-| D-011 | Server-generated UUIDv7 keys and per-shop idempotency | Accepted |
+| D-011 | Server-generated UUIDv7 keys and per-shop idempotency | Accepted (extended by D-032) |
 | D-012 | Money and quantity precision | Accepted |
 | D-013 | Authentication: phone or email, per-shop PIN, no 2FA | Accepted |
 | D-014 | Offline sync is deferred | Accepted |
 | D-015 | SMS and email sending is deferred | Accepted |
 | D-016 | In-app notifications stay in scope | Accepted |
 | D-017 | Django specifics: custom user, composite keys, migrations | Accepted |
-| D-018 | API and tooling stack | Accepted |
-| D-019 | Next.js frontend | Accepted |
+| D-018 | API and tooling stack | Accepted (testing extended by D-030) |
+| D-019 | Next.js frontend | Accepted (rendering and UI library decided in D-023) |
 | D-020 | API authentication: server-side sessions on `auth_sessions` | Accepted |
 | D-021 | Launch scope covers all shop types | Accepted |
-| D-022 | Repository, modules, tracking and deployment | Accepted |
+| D-022 | Repository, modules, tracking and deployment | Accepted (task tracking superseded by D-029; layering changed by D-034; team changed by D-057) |
 | D-023 | Next.js rendering and UI library: shadcn/ui (gate G1) | Accepted |
 | D-024 | Identity rules and session lifetimes (gate G2) | Accepted |
 | D-025 | Branch scope, branch pricing and negative stock (gate G3) | Accepted |
 | D-026 | Bill numbers and VAT rounding (gate G4) | Accepted |
-| D-027 | Delivery format and receipt printing (gate G5) | Accepted (validate on a real printer first) |
+| D-027 | Delivery format and receipt printing (gate G5) | Accepted (printer test timing changed by D-059) |
 | D-028 | Out of scope for now: offline selling, restaurant mode, shift rosters | Accepted |
+| D-029 | Task progress is tracked with checkboxes in the task files | Accepted |
+| D-030 | Testing: unit and integration tests | Accepted |
+| D-031 | Lookups before a shop context, and platform access, under RLS | Accepted |
+| D-032 | Idempotency key on every stock or money document | Accepted |
+| D-033 | Register device token stored hashed; register code | Accepted |
+| D-034 | Module layering and table ownership | Accepted |
+| D-035 | Background jobs before and after Celery | Accepted |
+| D-036 | File storage for images, logos and exports | Accepted |
+| D-037 | No rounding settings; only the VAT rounding of D-026 | Accepted |
+| D-038 | Drawer cash, expected cash and the Z-report snapshot | Accepted |
+| D-039 | Ledger references and unit snapshots | Accepted |
+| D-040 | Receipts print in English text first; Bangla receipts later | Accepted (printer test timing changed by D-059) |
+| D-041 | Fiscal device support is not required for launch (gate G6) | Accepted |
+| D-042 | Card and MFS payment confirmation and failed payments | Accepted |
+| D-043 | Session lifetimes and lockout values | Accepted |
+| D-044 | Software versions | Accepted |
+| D-045 | API transport: CSRF, cookies, pagination, mock tooling | Accepted |
+| D-046 | Generated barcodes and weighing-scale barcodes | Accepted |
+| D-047 | VAT base: discounts and service charge | Accepted (confirm with an accountant) |
+| D-048 | Average cost when stock is negative | Accepted |
+| D-049 | Bill numbers have no gaps | Accepted |
+| D-050 | Loyalty points rules | Accepted |
+| D-051 | Refunds of card and MFS sales | Accepted |
+| D-052 | Order of discounts on a bill | Accepted |
+| D-053 | Backups and recovery targets | Accepted |
+| D-054 | Data retention and customer deletion | Accepted (confirm record-keeping period with an accountant) |
+| D-055 | Hosting timing, monitoring and load testing; phase assignments confirmed | Accepted |
+| D-056 | Hosting: Vercel for the frontend, a cloud VM behind Cloudflare Tunnel for the backend (gate G7) | Accepted |
+| D-057 | Team: three members, one frontend lane | Accepted |
+| D-058 | Demo shops for every preset; only real shops in production | Accepted |
+| D-059 | Real-printer test moves to final testing | Accepted |
+| D-060 | VAT model: regimes, supplementary duty, tax types, buyer BIN, credit notes, Mushak reports | Accepted (to be confirmed by an accountant, gate G8) |
+| D-061 | VM provider, region and secrets | Accepted |
+| D-062 | Code quality tools and frontend libraries | Accepted |
+| D-063 | First platform admin, forced password change and owner password reset | Accepted |
+| D-064 | GitHub rules for status commits | Accepted |
+| D-065 | Print service, Android printing, labels, scales and customer display | Accepted |
+| D-066 | Business day and staging data | Accepted |
+| D-067 | Shop billing, terms and privacy, support | Accepted |
+| D-068 | Remaining small decisions | Accepted |
 
 ---
 
@@ -116,7 +156,7 @@ A record of the choices that shape the system, with the reasons, so they are not
 
 **Decision:** A shift belongs to one shop, branch, register and user. Moving means a new shift. Partial unique indexes allow only one open shift per user and one per register. Z-reports are frozen snapshots per shift.
 
-**Consequences:** Cash accountability and reports are per shift. Planned rosters are not modelled (open question in the requirements).
+**Consequences:** Cash accountability and reports are per shift. Planned rosters are not modelled (not needed, D-028).
 
 ---
 
@@ -159,7 +199,7 @@ A record of the choices that shape the system, with the reasons, so they are not
 ---
 
 ## D-011: Server-generated UUIDv7 keys and per-shop idempotency
-**Status:** Accepted
+**Status:** Accepted (extended by D-032)
 
 **Decision:** Primary keys are UUIDv7 and are **generated by the server**. Retry safety comes from `client_request_id` on sales, which is unique **per shop** (`UNIQUE (shop_id, client_request_id)`). Client-chosen primary keys are not accepted. Bill numbers come from per-register sequences in `number_sequences`.
 
@@ -226,7 +266,7 @@ A record of the choices that shape the system, with the reasons, so they are not
 ---
 
 ## D-018: API and tooling stack
-**Status:** Accepted
+**Status:** Accepted (testing extended by D-030)
 
 **Context:** The API framework and supporting tools had to be chosen on top of Django and PostgreSQL (D-001).
 
@@ -256,7 +296,7 @@ A record of the choices that shape the system, with the reasons, so they are not
 ---
 
 ## D-019: Next.js frontend
-**Status:** Accepted
+**Status:** Accepted (rendering and UI library decided in D-023)
 
 **Context:** A frontend technology had to be chosen for the POS and admin screens.
 
@@ -267,7 +307,7 @@ A record of the choices that shape the system, with the reasons, so they are not
 - The session cookie (D-020) is scoped to the Next.js origin.
 - The committed OpenAPI schema (D-018) can be used to generate a typed API client.
 - Native clients (the Android tablet, the owner mobile app) call the Django API directly with a Bearer token.
-- The rendering mode and UI libraries are not decided yet.
+- The rendering mode and UI libraries are not decided yet. (Later decided in D-023.)
 
 ---
 
@@ -294,7 +334,7 @@ A record of the choices that shape the system, with the reasons, so they are not
 **Consequences:**
 - One indexed database lookup per request. Do not cache sessions at first, because caching delays revocation.
 - Schema change: `refresh_token_hash` is renamed `token_hash`, `last_seen_at`, `ip_address` and `user_agent` are added, and `membership_id`, `branch_id` and `register_id` become nullable until the context is chosen (see `ER-DIAGRAM.md` and `DATA-DICTIONARY.md`).
-- Session lifetime and idle-timeout values are settings, not yet chosen. The screen lock after inactivity (requirements 3.4) is a client-side lock and does not by itself end the session.
+- Session lifetime and idle-timeout values are settings, not yet chosen (values chosen in D-043). The screen lock after inactivity (requirements 3.4) is a client-side lock and does not by itself end the session.
 
 ---
 
@@ -314,7 +354,7 @@ A record of the choices that shape the system, with the reasons, so they are not
 ---
 
 ## D-022: Repository, modules, tracking and deployment
-**Status:** Accepted
+**Status:** Accepted (task tracking superseded by D-029; layering changed by D-034)
 
 **Context:** A four-person team (two backend, two frontend) needs a shared structure so Claude Code sessions and people do not collide. The hackathon repository (a monorepo with `docs/PLAN.md`, `docs/tasks/<NAME>.md`, one Claude conversation per task) is the model, adapted for a production team.
 
@@ -329,20 +369,20 @@ A record of the choices that shape the system, with the reasons, so they are not
 | Shared code | **Shared contracts and types.** `contracts/` holds the OpenAPI `schema.yml` (generated by the backend and committed) and the TypeScript types generated from it. The frontend imports from it; the backend never imports frontend code. |
 | Module structure | **Domain-based modular architecture:** one backend app per domain (D-002) plus a read-only `reports` app (no tables, reads other apps only through their `selectors.py`; shifts stay in `accounts`). In the frontend, feature folders under the `(terminal)` and `(admin)` route groups and a shared UI package. |
 | Module ownership | **One designated maintainer per module** (table in `ARCHITECTURE.md`). Anyone may change a module through a pull request; its maintainer reviews it. |
-| Task tracking | **GitHub Issues and a GitHub Project:** one issue per task ID, GitHub milestones M0 to M14, lane labels. The task files in `docs/tasks/` keep the specification (steps, dependencies, done-when) and a short Log of notes for the next task. They no longer hold checkboxes. |
+| Task tracking | *(Superseded by D-029: checkboxes in the task files.)* **GitHub Issues and a GitHub Project:** one issue per task ID, GitHub milestones M0 to M14, lane labels. The task files in `docs/tasks/` keep the specification (steps, dependencies, done-when) and a short Log of notes for the next task. They no longer hold checkboxes. |
 | Branching | **Feature branches off `main`:** one short branch per task. |
 | Integration | **Pull requests** with review. Nothing is pushed to `main` directly. |
 | Quality checks | **Automated CI/CD:** CI on every pull request (tests, RLS coverage, import boundaries, contract up to date, lint) and automated CD from `main`. |
 | Deployment | **Frontend and backend are deployed independently.** |
 
-**Task workflow:** one task is one Claude Code session. The member types `I am <LANE>. Do <TASK-ID>.`, takes the task's GitHub issue, works on a short branch, and opens a pull request that closes the issue. Task IDs are `B1-nn`, `B2-nn`, `F1-nn`, `F2-nn`, where `nn` is the milestone number.
+**Task workflow:** one task is one Claude Code session. The member types `I am <LANE>. Do <TASK-ID>.`, takes the task's GitHub issue, works on a short branch, and opens a pull request that closes the issue. *(Issues superseded by D-029: the task's status box is set to `[~]` on start and `[x]` in its pull request.)* Task IDs are `B1-nn`, `B2-nn`, `F1-nn`, `F2-nn`, where `nn` is the milestone number.
 
 **Consequences:**
-- `CLAUDE.md` and `docs/SETUP.md` describe the loop. B1-00 creates the GitHub Project, milestones, labels and one issue per task ID.
+- `CLAUDE.md` and `docs/SETUP.md` describe the loop. *(Superseded by D-029: B1-00 creates no issues or Project.)*
 - Because the two applications deploy at different times, every API change must be backward compatible (new optional fields or new endpoints) or use a new path version. For an additive change, deploy the backend first, then the frontend (see `CONTRACTS.md`).
 - CI uses path filters so a frontend-only change does not rebuild the backend, and the reverse.
-- Claude Code does not see GitHub issue status unless the `gh` CLI is used. The task ID in the prompt and the task file are what tell it what to do.
-- The load-test tool (k6 is a candidate) and the hosting setup are still open (`OPS.md`, before M14).
+- Claude Code does not see GitHub issue status unless the `gh` CLI is used. *(No longer relevant after D-029.)* The task ID in the prompt and the task file are what tell it what to do.
+- The load-test tool (k6 is a candidate) and the hosting setup are still open (k6 chosen in D-055; hosting chosen in D-056).
 
 ---
 
@@ -351,7 +391,7 @@ A record of the choices that shape the system, with the reasons, so they are not
 
 **Decision:** The cashier terminal (`/pos/**`) is rendered on the client: it is interactive and keyboard-driven, and server rendering adds nothing to the sale screen. Admin and platform pages (`/admin/**`, `/platform/**`) may use server rendering where it helps (first load of lists and settings) and are otherwise client-rendered. All API calls go through the Next.js proxy (D-019). The UI library is **shadcn/ui**, with Tailwind CSS: the components are copied into the repository and owned by the team. Its default sizes are compact and desktop-oriented, so task F2-00 defines touch-sized variants (buttons, inputs, the PIN keypad) in the design tokens and chooses the Bangla font.
 
-**Consequences:** F1-00 and F2-00 can start. FE1 and FE2 share one component set, owned by FE2. Terminal screens use the touch-sized variants.
+**Consequences:** F1-00 and F2-00 can start. FE1 and FE2 share one component set, owned by FE2 (one lane since D-057). Terminal screens use the touch-sized variants.
 
 ---
 
@@ -398,7 +438,7 @@ A record of the choices that shape the system, with the reasons, so they are not
 
 **Decision:** The same Next.js app is delivered as an **installable web app** on Windows desktop and Android tablet. Receipts, cash drawer opening and paper cut use raw printer commands through a **small local print service**, or WebUSB where the browser supports it. Plain browser printing is only a fallback, because it cannot reliably open a drawer or cut paper. Before building, task F1-06 runs a short test on the real printer (print, cut, drawer). If the test fails, this decision is revisited.
 
-**Consequences:** `HARDWARE.md` (to be written) records the printer model and the test result. The local print service is a small extra deliverable owned by FE1 with BE1 support. The receipt endpoint already returns structured data, so no backend change is needed.
+**Consequences:** `HARDWARE.md` (written in F1-14, D-065) records the printer model and the test result. The local print service is a small extra deliverable owned by FE1 with BE1 support (Ariful with Ragib's support since D-057). The receipt endpoint already returns structured data, so no backend change is needed.
 
 ---
 
@@ -410,10 +450,459 @@ A record of the choices that shape the system, with the reasons, so they are not
 - **Restaurant mode** is not in scope.
 - **Shift rosters** are not needed.
 
-**Consequences:** Shops with unreliable internet are outside the launch audience. Revisit after launch if there is demand. Fiscal device support (EFD/SDC) is a separate question that stays in gate G6.
+**Consequences:** Shops with unreliable internet are outside the launch audience. Revisit after launch if there is demand. Fiscal device support (EFD/SDC) is a separate question that stays in gate G6 (answered in D-041).
+
+---
+
+## D-029: Task progress is tracked with checkboxes in the task files
+**Status:** Accepted. Supersedes the "Task tracking" row of D-022 and the GitHub Issues and Project setup.
+
+**Context:** The team wants progress visible in the repository itself, next to the task specification, instead of in GitHub Issues.
+
+**Decision:**
+- Each task heading in `docs/tasks/<LANE>.md` ends with a status box: `[ ]` todo, `[~]` in progress, `[x]` done (merged to `main`).
+- **Start:** before writing code, the member changes the task's box from `[ ]` to `[~]`, commits only that change (`B1-05: start`) and pushes it **directly to `main`**. This status-only commit is the one exception to "nothing is pushed to `main` directly". Then they create the task branch.
+- **Finish:** the task's pull request changes the box from `[~]` to `[x]` and adds the Log line. The task is done when that pull request is merged.
+- A commit pushed directly to `main` may change only status boxes. Anything else goes through a pull request.
+- If a push of the `[~]` mark is rejected because someone else pushed first, pull, check the task is still `[ ]`, and push again. A task already marked `[~]` belongs to whoever marked it.
+- Blocked tasks stay `[~]` with a Log line explaining the block.
+- A milestone is done when all four of its tasks are `[x]` on `main`.
+- GitHub Issues, the GitHub Project and GitHub milestones are not used for task tracking.
+
+**Consequences:** `main` must allow direct pushes from team members (or a bypass rule for status-only commits) while still requiring pull requests in practice. Claude Code can read task status from the files without the `gh` CLI. B1-00 no longer creates issues or a Project.
+
+---
+
+## D-030: Testing: unit and integration tests
+**Status:** Accepted. Extends the testing row of D-018.
+
+**Decision:**
+- **Backend** (Django's built-in test runner, no pytest):
+  - **Unit tests** in `backend/apps/<app>/tests/unit/`: services, selectors and pure functions (VAT rounding, price resolution, promotion engine, expected-cash calculation) without HTTP. Pure functions use `SimpleTestCase`; code that needs the database uses `TestCase`.
+  - **Integration tests** in `backend/apps/<app>/tests/integration/`: API endpoints through DRF's `APIClient` against real PostgreSQL, connected as the limited app role so RLS applies. They cover permissions, the error envelope, cross-shop isolation (every tenant table) and ledger consistency. Concurrency tests (two sales of the last unit, coupon limits, number sequences) use `TransactionTestCase` with threads.
+  - Tests are tagged (`@tag("unit")`, `@tag("integration")`) so each kind runs on its own.
+- **Frontend:**
+  - **Unit tests** with Vitest and React Testing Library: components, hooks, formatting (money strings, Bangla digits), draft-bill storage.
+  - **Integration tests** with Playwright: pages run against the mock API server generated from `contracts/schema.yml`, covering the flows in `PAGES.md`.
+- **End-to-end acceptance** (B1-13, M13): the preset scenarios run against the real backend and frontend.
+- `make test` runs everything; `make test-unit` and `make test-integration` run one kind. CI runs both on every pull request.
+- Every task ships unit tests for its logic and integration tests for its endpoints or pages.
+
+---
+
+## D-031: Lookups before a shop context, and platform access, under RLS
+**Status:** Accepted
+
+**Context:** Forced RLS hides every shop row while `app.shop_ids` is unset. Some requests must read shop rows before the shop is known: login lists the user's memberships, the terminal finds its register by device token, the PIN screen lists the branch's staff, PIN login checks a membership. Platform-admin operations work across shops.
+
+**Decision:**
+- **Pre-context lookups** go through a small set of `SECURITY DEFINER` SQL functions created in `accounts` migrations, owned by a separate `pos_auth` role (not the app role, not superuser) that has `BYPASSRLS` and `SELECT` only on the tables they read. Each function returns only the minimum columns: `auth_user_memberships(user_id)`, `auth_register_by_device(token_hash)`, `auth_terminal_staff(register_id)`, `auth_pin_membership(register_id, user_id)`. The app role may `EXECUTE` them and has no other way around RLS.
+- **Policy form** on every tenant table: `shop_id = ANY (coalesce(nullif(current_setting('app.shop_ids', true), ''), '{}')::uuid[])`. An unset setting means no rows, never an error.
+- **Platform admins:** after checking `users.is_platform_admin`, a platform operation sets `app.shop_ids` to the one shop it works on (or the new shop's ID when creating one) inside its transaction, and writes an audit log row. `platform.shops.list` reads only the global `shops` table.
+- **Platform-level audit rows** (`audit_logs.shop_id` is null, for example a preset change) are visible only when `app.is_platform_admin` is `on` for the transaction: the `audit_logs` policy adds `OR (shop_id IS NULL AND current_setting('app.is_platform_admin', true) = 'on')`.
+
+**Consequences:** B1-00 creates the `pos_auth` role and the policy helper; B1-01 writes the functions and integration tests proving the app role cannot read another shop's rows through them.
+
+---
+
+## D-032: Idempotency key on every stock or money document
+**Status:** Accepted. Extends D-011.
+
+**Decision:** Every operation that creates a stock or money document takes a client-made `client_request_id`, stored on that document with `UNIQUE (shop_id, client_request_id)`: `sales`, `shifts`, `sale_returns`, `goods_receipts`, `due_collections`, `supplier_payments` and `stock_adjustments` (opening stock is posted as a `stock_adjustments` row with `adjustment_type = opening`). Repeating the key returns the original result with HTTP 200. `sales.complete` needs no key: it locks the held sale row and, if the sale is already completed, returns it unchanged.
+
+---
+
+## D-033: Register device token stored hashed; register code
+**Status:** Accepted
+
+**Decision:** The device code shown once when a register is created or rotated is a secret, like a session token. Only its SHA-256 hash is stored (`registers.device_token_hash`, unique). Registers get a `code`, unique within the branch, used in bill numbers (`<branch code>-<register code>-<number>`, D-026).
+
+---
+
+## D-034: Module layering and table ownership
+**Status:** Accepted. Changes the layering in `ARCHITECTURE.md` (D-022).
+
+**Context:** `accounts` and `audit` were both layer 0, so `accounts` could not write audit logs. Price resolution needs customer-group prices, which lived in `customers`, a layer above `catalog`, and arrived only in M8.
+
+**Decision:**
+- Layers: 0 `audit` (a sink that depends on nothing), 1 `accounts`, 2 `catalog`, 3 `inventory`, `customers`, `promotions`, 4 `sales`, `purchasing`, 5 `reports`. An app calls only apps in lower layers; any app may call `audit.services`.
+- `approvals` moves from `audit` to `accounts` (it checks manager PINs on memberships).
+- `customer_groups` and `group_prices` move from `customers` to `catalog`; they are pricing data. The price service in `catalog` takes a `customer_group_id`; `sales` looks up the customer's group through `customers.selectors` and passes it in. The tables are created in M2; their screens and endpoints come in M8.
+- New table `background_jobs` in `accounts` (D-035). Total: 73 tables.
+
+---
+
+## D-035: Background jobs before and after Celery
+**Status:** Accepted
+
+**Decision:**
+- Until Celery arrives (M12), nothing runs in the background. `products.import` with `mode=apply` runs inside the request and returns the result directly, for files up to 5,000 rows. Larger files are split, or loaded with the data import tool of B2-14.
+- In M12, B1-12 adds Celery, Redis and the shop-scoped `background_jobs` table (type, status, progress, result file, errors, requested by). `jobs.get` reads it. `shop.export` (M14) and imports above the limit use it.
+
+---
+
+## D-036: File storage for images, logos and exports
+**Status:** Accepted
+
+**Decision:** Files are stored through Django's storage API: the local file system in development, S3-compatible object storage in staging and production (Cloudflare R2, D-056) (the provider is chosen with hosting in M14). Tables store the storage path (`products.image_path`, `receipt_templates.logo_path`, `background_jobs.result_path`), never a public URL; paths start with the shop ID. The API returns short-lived signed URLs. Uploads accept PNG or JPEG up to 2 MB. B2-02 sets up storage for product images.
+
+---
+
+## D-037: No rounding settings; only the VAT rounding of D-026
+**Status:** Accepted
+
+**Decision:** The only rounding is the per-bill VAT rounding of D-026. There is no rounding setting and no rounding of the grand total, so `sales.rounding_adjustment` and the `rounding` setting are removed. The bill number format is fixed by D-026 and is not a setting either. FR-ST-02 is limited to VAT rates and currency.
+
+---
+
+## D-038: Drawer cash, expected cash and the Z-report snapshot
+**Status:** Accepted
+
+**Decision:**
+- Expected cash at shift close = opening cash + cash payments in − cash refunds out + cash due collections + cash movements in − cash movements out − expenses paid from the drawer − supplier payments paid from the drawer. Only rows with that `shift_id` count.
+- A drawer expense is recorded only in `expenses` (with `shift_id`), never also as a cash movement. `cash_movements` is for other cash in or out (float top-up, owner withdrawal).
+- `supplier_payments` gets a nullable `shift_id`; a cash payment from the drawer sets it.
+- The Z-report stays a frozen JSONB snapshot in `z_reports.summary` with these keys: `opening_cash`, `sales_count`, `sales_total`, `by_payment_method`, `returns_total`, `voids_count`, `voids_total`, `cash_in`, `cash_out`, `drawer_expenses`, `drawer_supplier_payments`, `due_collections`, `tax_total`, `expected_cash`, `counted_cash`, `cash_difference`.
+
+---
+
+## D-039: Ledger references and unit snapshots
+**Status:** Accepted
+
+**Decision:**
+- `customer_ledger` gets `balance_type` (`due` or `store_credit`); `balance_after` is the balance of that type. It also gets `sale_return_id`.
+- `supplier_ledger` gets `purchase_return_id`. `loyalty_transactions` and `gift_card_transactions` get `sale_return_id`; `gift_card_transactions` gets `balance_after`.
+- `sale_items` snapshots `unit_factor` (base units per unit sold) and `base_quantity`, so returns and stock use the factor that applied at the time of sale.
+
+---
+
+## D-040: Receipts print in English text first; Bangla receipts later
+**Status:** Accepted. Narrows FR-S-10 and the receipt part of D-027.
+
+**Context:** Common thermal printers have no Bangla font, so Bangla receipts would have to be printed as images. The team wants to start with the simplest path that works on any receipt printer.
+
+**Decision:**
+- For launch, receipts, refund slips, Z-reports and purchase orders print in **English as plain printer text** (ESC/POS commands) on 58 mm and 80 mm thermal printers, through the local print service or WebUSB (D-027). Paper cut and drawer kick use printer commands too.
+- Receipts use the English fields (`name`, `name_snapshot`). Bangla fields (`name_bn`) are still stored, searched and shown in the interface; only printing is English.
+- `receipt_templates.language` and the `lang` query on print endpoints accept only `en` for now. `bn` and `both` are reserved for when Bangla printing (as images) is added after launch.
+- The QR code uses the printer's own QR command. The logo prints as a small image only if the printer test shows it works; otherwise it is left off.
+- The printer test at the start of F1-06 checks English text, QR, logo, cut and drawer on both paper widths. *(Moved to final testing in M14 by D-059.)*
+
+**Consequences:** FR-S-10 (Bangla receipts) moves to after launch. The interface stays fully bilingual (FR-ST-03, NFR-09). The M6 exit criterion and the MVP acceptance criterion about Bangla receipts change to English receipts.
+
+---
+
+## D-041: Fiscal device support is not required for launch (gate G6)
+**Status:** Accepted. Answers gate G6.
+
+**Decision:** Launch does not include EFD/SDC fiscal device support. The system still follows the NBR VAT rules for calculation and the VAT report (NFR-12). No device code or columns are built now. If a target shop needs a fiscal device, it is designed then as a hook after the sale is committed, with fiscal fields added to `sales`, and a device failure must never block a sale.
+
+**Consequences:** M14 no longer waits for G6. Launch is aimed at shops that do not need a fiscal device; a VAT consultant should confirm which shops these are before sales start.
+
+---
+
+## D-042: Card and MFS payment confirmation and failed payments
+**Status:** Accepted. Settles resilience matrix row 8 and the open contract question on payment states.
+
+**Decision:**
+- **At the counter there is no pending state.** For a card or MFS payment the cashier checks the card slip or the MFS confirmation, enters the transaction ID and confirms. The payment is saved with `verification_status = verified`. If the cashier cannot confirm, they remove that payment line and the customer pays another way. Cash, credit, gift card, loyalty and store-credit payments use `none`.
+- `pending` is reserved for when MFS or card APIs are integrated later. A shift cannot close while any of its payments is `pending` (`PAYMENT_PENDING`).
+- **A payment found bad after the sale** (for example a fake MFS message) is marked `failed` by a manager with approval (`payment_failed`) and a reason. The sale stays unchanged. If a customer is attached, the amount is added to their due (`customer_ledger`, `entry_type = failed_payment`). Otherwise it is a loss on that shift. Either way it shows on the Z-report (`failed_payments`, added to the keys of D-038) and in profit and loss.
+
+---
+
+## D-043: Session lifetimes and lockout values
+**Status:** Accepted. Fills in the values left open by D-020 and D-024.
+
+**Decision:** Default values, kept as server settings so they can be tuned:
+
+| Client (`auth_sessions.client_type`) | Absolute lifetime | Server-side idle expiry | Screen lock |
+|---|---|---|---|
+| `terminal` (session with a register) | 12 hours | none (the screen lock covers it) | 5 minutes (`idle_lock_minutes`, shop setting) |
+| `web` (admin web) | 12 hours | 2 hours | none |
+| `platform` (platform admin) | 8 hours | 30 minutes | none |
+| `mobile` (owner app, Phase 3) | 30 days | 7 days | app PIN or biometric |
+
+- Idle expiry compares `auth_sessions.last_seen_at` with the limit. Tokens rotate when the context is chosen; mobile tokens also rotate once a day.
+- **Password lockout:** after 5 wrong passwords the account is locked for 15 minutes; each further lockout in a row doubles the time (up to 24 hours). A successful login resets it. Platform admins can unlock an account.
+- **PIN lockout:** after 5 wrong PINs the membership's PIN is locked for 5 minutes. An owner or manager of that shop can unlock it (`members.unlock_pin`).
+
+---
+
+## D-044: Software versions
+**Status:** Accepted
+
+**Decision:** Python 3.14 (managed with uv; gives `uuid.uuid7`), Django 5.2 LTS, Django REST Framework, psycopg 3, PostgreSQL 17 (needed for `NULLS NOT DISTINCT`, available from 15), Node.js 24 LTS with pnpm, and the stable Next.js release current at M0. Versions are pinned in `backend/` and `frontend/` lock files and in `infra/` images, and are upgraded only by a pull request that runs the full test suite.
+
+---
+
+## D-045: API transport: CSRF, cookies, pagination, mock tooling
+**Status:** Accepted. Answers the open questions in `CONTRACTS.md`.
+
+**Decision:**
+- **CSRF:** Django's CSRF protection with the `X-CSRFToken` header and the `csrftoken` cookie, on unsafe methods of cookie-authenticated requests. Bearer requests (native clients) are exempt.
+- **Session cookie:** `__Host-pos_session`, httpOnly, Secure, SameSite=Lax, path `/`, set through the Next.js proxy.
+- **Pagination:** cursor pagination (`limit`, `cursor`) for sales, returns, payments, ledgers, stock movements, audit logs, notifications, products, variants, customers, suppliers and purchase documents. Page numbers (`page`, `page_size`) only for small master data: categories, brands, units, tax rates, attribute definitions, roles, permissions, payment methods, branches, registers, expense categories, adjustment reasons, customer groups.
+- **Mock and types:** TypeScript types are generated with `openapi-typescript` into `contracts/`. The mock server is Prism, run from `contracts/schema.yml`; frontend integration tests (Playwright) run against it.
+
+---
+
+## D-046: Generated barcodes and weighing-scale barcodes
+**Status:** Accepted
+
+**Decision:**
+- **Generated barcodes** (`barcodes.generate`) are EAN-13 in-store codes with prefix `20`, a running number per shop and a check digit, unique within the shop.
+- **Weighing-scale barcodes:** a shop can configure one scale format in `shops.settings.scale_barcode`: `prefix` (default `21`, must differ from `20`), `item_digits` (default 5), `value_type` (`weight` in grams or `price` in poisha), `value_digits` (default 5), plus the EAN-13 check digit. The item code matches the variant's `scale_plu`. A scan of such a code adds the variant with the encoded weight, or with the quantity that gives the encoded price.
+- Scale barcodes work only for weighted items (`is_weighted`) and only when the shop sets a format.
+
+**Consequences:** `product_variants` gets `scale_plu` (unique within the shop, nullable). `variants.lookup` returns the decoded quantity for a scale barcode.
+
+---
+
+## D-047: VAT base: discounts and service charge
+**Status:** Accepted. Confirm with an accountant together with the D-026 check.
+
+**Decision:**
+- Discounts (promotions, coupons and manual discounts) reduce the amount VAT is charged on. For VAT-exclusive prices, line VAT = (line amount after discounts) × rate. For VAT-inclusive prices, the VAT is extracted from the discounted line amount. A bill-level discount is spread over the lines in proportion to their amounts before VAT is worked out.
+- Service charge is off by default (`service_charge_percent = 0`). When a shop turns it on, it is charged on the bill after discounts and before VAT, and it is VAT-able at the shop's default tax rate. Its VAT is added to the lines' VAT before the single per-bill rounding (D-026).
+
+---
+
+## D-048: Average cost when stock is negative
+**Status:** Accepted
+
+**Decision:** A sale that takes stock below zero uses the last known `avg_cost` of that stock row (or the variant's `cost_price` if there is none) for its cost snapshot and stock movement. When stock is received while the quantity is zero or negative, the new average cost is the cost of that receipt; the weighted average resumes once the quantity is positive.
+
+---
+
+## D-049: Bill numbers have no gaps
+**Status:** Accepted
+
+**Decision:** Bill numbers (and return, purchase, receipt and adjustment numbers) are taken from `number_sequences` inside the same transaction as the document, with the sequence row locked (`select_for_update`). If the transaction fails, the number is not used, so the numbers per register have no gaps. Held bills get their bill number only when they are completed. This replaces the "gap-tolerant" wording in the data model.
+
+---
+
+## D-050: Loyalty points rules
+**Status:** Accepted
+
+**Decision:**
+- Earn rule in `shops.settings.loyalty_rule`: `points_per_amount` (default 1 point per 100 taka) on the amount paid by methods other than points, gift card and store credit, after discounts; points are whole numbers rounded down.
+- Value: `point_value` (default 1 point = 1 taka) when redeemed as a payment.
+- Points never expire at launch (`expire` entries are reserved).
+- A return reverses the points earned on the returned lines and gives back points used, in proportion to the refund.
+
+---
+
+## D-051: Refunds of card and MFS sales
+**Status:** Accepted
+
+**Decision:** Without card or MFS integration the system cannot reverse those payments, so at launch every refund is paid as cash or store credit, whatever the original method. The refund slip names the original method. Refunds back to card or MFS come with their integrations.
+
+---
+
+## D-052: Order of discounts on a bill
+**Status:** Accepted
+
+**Decision:** Discounts apply in this order: (1) automatic promotions, in `priority` order, a non-stackable one stopping the chain; (2) the coupon; (3) the cashier's manual line discounts, then the manual bill discount. The role's discount limit (`max_discount_percent`) is checked on the manual discounts against the amount left after steps 1 and 2. Customer-group prices are part of the price, before step 1 (D-008).
+
+---
+
+## D-053: Backups and recovery targets
+**Status:** Accepted
+
+**Decision:** Recovery point objective 15 minutes, recovery time objective 4 hours. PostgreSQL runs with continuous WAL archiving plus a daily base backup, kept 30 days (NFR-07), so the database can be restored to any point in that window. Backups are stored outside the database host and encrypted. A restore drill runs monthly from M14 and before launch, and its result goes in `docs/results/`.
+
+---
+
+## D-054: Data retention and customer deletion
+**Status:** Accepted. Confirm the record-keeping period with an accountant.
+
+**Decision:**
+- Sales, returns, payments, ledgers, purchase documents and audit logs are kept at least 6 years. Nothing is deleted automatically at launch.
+- Expired or revoked `auth_sessions` rows are deleted 90 days after they end, by a background job (from M12).
+- **Customer deletion** anonymizes: the customer's name becomes "Deleted customer", phone, email, address and birthday are cleared, and status becomes `deleted`. Sales and ledgers stay. A customer with a non-zero due or store credit cannot be deleted. `customers.phone` may be empty only for deleted customers.
+- Monitoring and error reports (D-055) must not contain customer phone numbers, passwords, PINs or tokens.
+
+---
+
+## D-055: Hosting timing, monitoring and load testing; phase assignments confirmed
+**Status:** Accepted
+
+**Decision:**
+- The hosting provider is chosen **before M5** (new gate G7), because file storage, backups and staging depend on it.
+- Monitoring: Sentry for backend and frontend errors (with personal data scrubbed), structured JSON logs collected centrally, host metrics, and an uptime check on `health.ready`.
+- Load tests use k6 (`loadtest/`).
+- The phase assignments in `REQUIREMENTS.md` section 5 are confirmed as written; launch is Phases 1 and 2 (D-021).
+- Still for the project owner, not a design decision: the team members for the four lanes and one real shop per preset for user acceptance (TM-03). *(Answered by D-057 and D-058.)*
+
+---
+
+## D-056: Hosting: Vercel for the frontend, a cloud VM behind Cloudflare Tunnel for the backend (gate G7)
+**Status:** Accepted. Answers gate G7.
+
+**Decision:**
+- **Frontend:** the Next.js app is deployed on **Vercel**. Pull requests get Vercel preview deployments that call the staging API; `main` deploys to production.
+- **Backend:** Django (Gunicorn), Celery and Redis (from M12) and PostgreSQL 17 run with Docker Compose on **one cloud VM** per environment (staging and production). The VM has **no open inbound ports**: `cloudflared` (Cloudflare Tunnel) publishes the API on an HTTPS hostname such as `api.<domain>`.
+- **Proxy path:** browser → Vercel (Next.js) → Cloudflare → tunnel → Django. The browser still talks only to the Vercel origin, so the session cookie and CSRF rules stay as in D-020 and D-045. Native clients call the API hostname directly with a Bearer token.
+- **Backend protection:** requests from the Next.js proxy carry a shared secret header (`X-Proxy-Secret`, from Vercel environment variables). Direct API calls without it are accepted only with a Bearer token. Cloudflare WAF and rate limiting sit in front of the tunnel.
+- **Client IP:** the proxy forwards the browser's IP in `X-Forwarded-For`; Django trusts it only from requests that carry the proxy secret, and otherwise uses `CF-Connecting-IP`. This IP is used for throttling, `auth_sessions.ip_address` and audit logs.
+- **Size limits:** uploads go through the proxy and stay under Vercel's request size limit (uploads are at most 2 MB, D-036; product import files are at most 5,000 rows, D-035). Large downloads (exports) use signed URLs straight from object storage, not the proxy.
+- **Object storage and backups:** **Cloudflare R2** (S3-compatible) holds files (D-036) and the encrypted database backups and WAL archive (D-053), off the VM.
+- **Deploys:** GitHub Actions builds the backend image, pushes it to GitHub Container Registry and deploys over SSH through Cloudflare Access. Migrations run first as the migration role; the app is then restarted gracefully (two app containers replaced one at a time) so sales do not stop (NFR-13).
+- **Restore:** if the VM is lost, a new VM is built from the same Compose files and restored from R2 within the 4-hour target (D-053).
+
+**Consequences:** One VM is a single point of failure; the 99.5% uptime target (NFR-04) relies on fast rebuild and restore, rehearsed in the restore drill. Revisit (managed PostgreSQL, a second VM) if load or uptime needs it.
+
+---
+
+## D-057: Team: three members, one frontend lane
+**Status:** Accepted. Changes the team part of D-022.
+
+**Decision:**
+
+| Lane | Member | Task IDs | Task file |
+|---|---|---|---|
+| BE1 · Core and transactions | Ragib | B1-00 to B1-14 | `docs/tasks/BE1.md` |
+| BE2 · Catalog, stock and back office | Rashed | B2-00 to B2-14 | `docs/tasks/BE2.md` |
+| FE · Frontend (terminal and admin) | Ariful | F1-00 to F1-14 and F2-00 to F2-14 | `docs/tasks/FE.md` |
+
+- The former FE1 and FE2 lanes are merged into one lane, FE. Task IDs keep their numbers (`F1-nn` terminal, `F2-nn` admin) because codes are stable.
+- Ariful maintains all of `frontend/` (terminal screens, admin screens, shared UI) and the local print service. Ragib supports hardware work.
+- Start a task with `I am <member or lane>. Do <TASK-ID>.`, for example `I am Ariful. Do F1-05.`
+- Reviews: Ragib and Rashed review each other's migrations and RLS. Frontend pull requests are reviewed by Ragib or Rashed (whoever owns the endpoints involved). Every pull request still needs one review.
+- Inside a milestone, Ariful does the F2 task (admin, which also builds shared components) before the F1 task where the F1 task uses them, and otherwise follows the critical path.
+
+**Consequences:** The frontend lane has twice the tasks of each backend lane and is likely the critical path. Backend members build contract-first and help with frontend tests when they are ahead.
+
+---
+
+## D-058: Demo shops for every preset; only real shops in production
+**Status:** Accepted
+
+**Decision:**
+- `make seed` (a management command) creates **demo shops for every preset**: at least two per preset (generic, grocery, pharmacy, clothing), with random but realistic names in English and Bangla, branches, registers, staff, products for the preset (variants, weighted items, batches and expiry, combos, unit conversions as the preset needs), opening stock, customers, suppliers and some sales history. Random data uses a fixed seed so runs are repeatable.
+- Demo shops are marked `shops.is_demo = true`.
+- The seed command refuses to run when the environment is production. It runs in development, CI and staging.
+- Acceptance tests (B1-13) and the final testing (M14) run on the demo shops of every preset, in staging.
+- **Production holds only real shops** that have agreed to use the system, created by a platform admin. No demo shop is created in production, and real shop data is never copied to development or staging.
+
+**Consequences:** TM-03 becomes acceptance testing on the staging demo shops of every preset; real shops are onboarded in production after launch readiness, one by one.
+
+---
+
+## D-059: Real-printer test moves to final testing
+**Status:** Accepted. Changes the timing in D-027 and D-040.
+
+**Decision:** All software work is built first. F1-06 builds receipt printing (English text through printer commands, D-040), the local print service and drawer and cut commands, and checks the output against a printer emulator: the print service can write the printer command bytes to a file and render a preview, and tests compare it with expected output. The test on real printers (58 mm and 80 mm: English text, QR, logo, cut, drawer kick) is done in the final testing in M14 (F1-14), together with scanner and scale checks.
+
+**Consequences:** A problem found on real printers appears late; the risk is kept small by following the ESC/POS command set common to Xprinter, Rongta and Epson models and by keeping printer commands in one module of the print service. If the final test fails, D-027 is revisited then.
+
+---
+
+## D-060: VAT model: regimes, supplementary duty, tax types, buyer BIN, credit notes, Mushak reports
+**Status:** Accepted, to be confirmed by an accountant before M2 (gate G8). Extends D-026 and D-047.
+
+**Context:** The first design assumed every shop charges VAT per line and deducts purchase VAT. Bangladesh shops fall under different VAT regimes, some goods carry supplementary duty (SD), and VAT-registered buyers may need a full tax invoice. These need columns from M2 and M5, so they are designed now and confirmed by an accountant before M2.
+
+**Decision:**
+- **VAT regime per shop** (`shops.settings.vat_regime`):
+  - `standard`: VAT charged per line; purchase VAT is deducted as input credit.
+  - `reduced_no_credit`: VAT charged per line at a reduced rate; purchase VAT is recorded but not deducted.
+  - `turnover_tax`: no VAT on bills (`tax_total` is 0, the receipt says it is a turnover-tax shop); the report shows turnover and turnover tax at `turnover_tax_percent` (shop setting, default 4, to be confirmed).
+  - `exempt`: no VAT on bills and no VAT report beyond sales totals.
+  Presets default to `standard`; the platform admin or owner sets the regime when the shop is created.
+- **Tax types** on `tax_rates.tax_type`: `standard`, `reduced`, `zero`, `exempt`, so the report can separate zero-rated from exempt sales.
+- **Supplementary duty:** `tax_rates.sd_percent` (default 0). Order of calculation per line: amount after discounts → SD = amount × SD rate → VAT = (amount + SD) × VAT rate. For VAT-inclusive prices, VAT is extracted first, then SD. SD keeps two decimals per line and is **not** rounded to a whole taka; only the bill's VAT total is rounded (D-026). Sale lines snapshot `sd_percent` and `sd_amount`; sales store `sd_total`; goods receipts store `sd_total`.
+- **MRP goods** are VAT-inclusive lines: the customer pays the MRP and the VAT is extracted from it.
+- **Tax invoice (Mushak 6.3):** a sale can carry optional `buyer_name`, `buyer_address` and `buyer_bin`. The receipt always shows the shop's BIN and the Mushak 6.3 fields, and the buyer fields when given.
+- **Credit note (Mushak 6.7):** a return of a sale with a `buyer_bin` gets a `credit_note_no` from `number_sequences` (type `credit_note`), printed on the refund slip.
+- **VAT report** (`reports.vat`) follows the regime and returns the data for Mushak 9.1 (monthly return) and the sales and purchase registers (Mushak 6.2 and 6.1), exportable to Excel and PDF. For `standard`, net VAT = sales VAT − purchase VAT; for `reduced_no_credit`, net VAT = sales VAT; SD is reported separately.
+
+**Questions for the accountant (gate G8):** which regimes the target shops use and which may deduct input VAT; which goods carry SD and whether VAT is charged on SD; whether per-bill VAT rounding (D-026) and the VAT base rules (D-047) are acceptable; when a retail sale must be a full Mushak 6.3 invoice and a return a 6.7 credit note; what Mushak 9.1, 6.1 and 6.2 need; the record-keeping period (D-054); and which shops would need a fiscal device (D-041).
+
+**Consequences:** If the answers differ, the columns stay and only calculation and report logic change, as long as the answers arrive before M5. A change after M5 is a code change, not a data change.
+
+---
+
+## D-061: VM provider, region and secrets
+**Status:** Accepted. Completes D-056.
+
+**Decision:**
+- Backend VMs are **DigitalOcean Droplets in Singapore (SGP1)**: production 4 vCPU and 8 GB RAM, staging 2 vCPU and 4 GB RAM, resized after the M14 load test. Vercel functions are pinned to Singapore (`sin1`) so the proxy and the API are close to each other and to Bangladesh.
+- **Secrets:** GitHub Actions secrets are the source. The deploy job writes them to a root-only `.env` on each VM; the frontend's secrets are Vercel environment variables. Nothing secret is committed; `.env.example` lists the names. The proxy secret, R2 keys and database passwords are rotated yearly and whenever a team member leaves.
+
+---
+
+## D-062: Code quality tools and frontend libraries
+**Status:** Accepted
+
+**Decision:**
+- **Backend:** ruff for linting and formatting; mypy on every app's `services.py` and `selectors.py`.
+- **Frontend:** TypeScript in strict mode, ESLint and Prettier; TanStack Query for API calls and caching; next-intl for Bangla and English text and number formats.
+- CI fails on any lint, format or type error (`make lint`).
+
+---
+
+## D-063: First platform admin, forced password change and owner password reset
+**Status:** Accepted
+
+**Decision:**
+- The first platform admin is created with a management command (`create_platform_admin`) run on the VM. There is no API for it.
+- `users.must_change_password`: when true, the user may only call `auth.me`, `auth.change_password` and `auth.logout` until they set a new password (`AUTH_PASSWORD_CHANGE_REQUIRED`). It is set by every temporary password.
+- **Owner password reset:** with SMS and email deferred, a platform admin checks the person's identity by phone and calls `platform.users.reset_password`, which returns a one-time temporary password and revokes the user's sessions. `members.reset_password` (by a shop owner, for staff) works the same way.
+
+---
+
+## D-064: GitHub rules for status commits
+**Status:** Accepted. Supports D-029.
+
+**Decision:** If the repository's GitHub plan supports rulesets on private repositories, `main` gets a ruleset that requires a pull request with one approval and green CI, with a bypass for the three team members used only for status-box commits. On a plan without rulesets, `main` has no protection, and the rule is kept by agreement: direct pushes to `main` change only status boxes. CI on `main` checks that a direct push touched only `docs/tasks/*.md` status boxes and flags it otherwise.
+
+---
+
+## D-065: Print service, Android printing, labels, scales and customer display
+**Status:** Accepted. Completes D-027, D-040 and D-059.
+
+**Decision:**
+- **Local print service:** a small Node.js program in `frontend/print-service/`, packaged as a Windows installer. It starts with Windows, listens only on `127.0.0.1`, accepts requests only from the app's origin with a pairing token set up on the device, prints to USB and network printers, and updates itself from GitHub Releases. It is not code-signed at first, so Windows warns once on install.
+- **Android tablets** print to network (LAN) receipt printers through the print service on the shop's Windows PC acting as a relay. A shop with only tablets and no PC sells without printed receipts until an Android wrapper app comes after launch. Bluetooth printing comes after launch.
+- **Barcode labels** are made as a PDF in the browser and printed on any label or office printer. Native label-printer commands come later.
+- **Weighing scales:** launch supports scale-printed barcode labels (D-046) and typing the weight. Reading the weight directly from a connected scale comes later.
+- **Customer display:** not in launch.
+- `HARDWARE.md` is written in F1-14 with the tested printer, scanner and scale models and the test results.
+
+---
+
+## D-066: Business day and staging data
+**Status:** Accepted
+
+**Decision:**
+- A business day runs from midnight to midnight in the shop's time zone (default `Asia/Dhaka`), by each sale's `sold_at`. Daily reports and the dashboard use it. Shift reports follow shifts, so a shift that runs past midnight stays one shift.
+- Staging is reseeded with demo shops (D-058) after each release and may be reset at any time. It never holds real data.
+
+---
+
+## D-067: Shop billing, terms and privacy, support
+**Status:** Accepted. Business choices, recorded so the design follows them.
+
+**Decision:**
+- **Billing shops for the service** happens outside the system at launch: invoices are made by hand, and a platform admin suspends a shop that does not pay (`platform.shops.suspend`). Plans and limits may be added later.
+- **Terms of service and privacy policy:** a short terms and privacy page, reviewed by a lawyer against Bangladesh's data protection rules before launch. An owner accepts it the first time they open a shop that has not accepted the current version (`shop.accept_terms`); `shops.terms_version`, `terms_accepted_at` and `terms_accepted_by` record it, and the acceptance is written to `audit_logs`. Until then the shop's owners see only the terms page.
+- **Support:** one support phone and WhatsApp number, staffed 9:00 to 23:00 Bangladesh time every day by an on-call rota of Ragib, Rashed and Ariful. Production errors in Sentry alert the person on call.
+
+---
+
+## D-068: Remaining small decisions
+**Status:** Accepted
+
+**Decision:**
+- `app_settings_history` stays; `settings.update` writes it, and `audit_logs` records who changed what.
+- No third-party API (API keys for other systems) at launch. The REST API in requirements section 7 serves only this system's own clients.
+- At launch, card and MFS payments are entered by hand (D-042); card terminal and MFS API integrations come later.
+- The conventions in `CONTRACTS.md` are accepted; changes go through `DECISIONS.md`.
 
 ---
 
 ## Open items (not yet decided)
 
-Tracked in `REQUIREMENTS.md`, section 11, and in `PLAN.md`, section 3. Still open: whether fiscal device support (EFD/SDC) is required (G6), the exact session lifetime values (set in B1-01), the receipt-printing test on a real printer (start of F1-06), and the per-requirement phase assignments.
+Tracked in `REQUIREMENTS.md`, section 11, and in `PLAN.md`, section 3. Still open: the accountant's confirmation of the VAT model (gate G8, before M2: D-026, D-047, D-054, D-060), and the result of the real-printer test in final testing (M14, D-059).

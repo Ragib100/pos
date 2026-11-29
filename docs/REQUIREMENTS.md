@@ -1,6 +1,6 @@
 # POS System: Requirements Document (English, refactored v2.0)
 
-**Based on:** `POS_System_Requirements_BN.md` (Oct 4, 2026, @ODCL)
+**Based on:** the original Bangla requirements document (Oct 4, 2026, @ODCL), not stored in this repository
 **Status:** Draft for review
 **Companion documents:** `ER-DIAGRAM.md` (data model), `DATA-DICTIONARY.md` (tables and columns)
 
@@ -68,14 +68,14 @@ The system manages sales, stock, payments and basic business records for shops i
 
 | Item | Decision |
 |---|---|
-| Multi-shop and multi-branch | **In scope from day one** at the data and backend level. Branch and cross-shop screens arrive in Phase 3. |
+| Multi-shop and multi-branch | **In scope from day one** at the data and backend level. Branch basics (branches, registers, per-branch stock and prices, member branch restriction, per-branch reports) are part of launch. Stock transfers and the cross-shop owner view arrive after launch (D-025). |
 | Launch scope | **All shop types before going to market.** There is no first-customer shop type. Launch (v1.0) requires Phases 1 and 2 complete for the generic, grocery, pharmacy and clothing presets. See section 9. |
 | Offline mode and sync (NFR-03) | **Out of scope until after launch** (D-028). No preparation work. Selling needs an internet connection; a bill in progress is kept in the browser if the connection drops. |
 | SMS and email sending | **Deferred.** The messaging design is kept so it can be added later. Customer and shop phone and email fields stay. |
 | Two-factor authentication | **Removed.** Security relies on strong passwords, lockout and per-shop PINs. |
 | In-app alerts for staff | **In scope** (low stock, expiry, overdue dues, shift cash difference). |
 | Restaurant mode | **Not defined.** Would be an optional module later. |
-| EFD/SDC fiscal device | **Preparation only** (NFR-12). |
+| EFD/SDC fiscal device | **Not required for launch** (D-041). NBR VAT rules still apply (NFR-12). |
 | E-commerce and accounting integration | **Phase 3**, export-based. |
 
 ---
@@ -125,7 +125,7 @@ Each shop has its own roles. The default roles are below. The owner can create n
 ### 3.4 Login and security rules
 
 - Every user logs in with their own credentials: **phone number or email, plus password**.
-- A **4 to 6 digit PIN** gives quick login on a registered terminal. The PIN belongs to one shop membership. It is accepted only on registered devices and is locked after repeated wrong attempts.
+- A **4 to 6 digit PIN** gives quick login on a registered terminal. The PIN belongs to one shop membership. It is accepted only on registered devices and is locked for 5 minutes after 5 wrong attempts; an owner or manager can unlock it (D-043).
 - When an action needs manager approval, the manager can approve it on the cashier's screen by entering their PIN. Both the requester and the approver are recorded.
 - The screen locks automatically after a period of inactivity.
 - The shop context (which shop's data a request touches) is always taken from the user's verified membership and session, never from a value sent by the client.
@@ -158,7 +158,7 @@ Examples of what a preset turns on:
 
 ## 5. Functional requirements
 
-Each requirement has a code for use in development and testing. **Phase** shows the proposed delivery phase (MVP, Phase 2, Phase 3, or Deferred). Phase assignments of individual items are proposed and should be confirmed.
+Each requirement has a code for use in development and testing. **Phase** shows the delivery phase (MVP, Phase 2, Phase 3, or Deferred). The phase assignments are confirmed (D-055); launch is Phases 1 and 2 (D-021).
 
 ### 5.1 Sales and billing
 
@@ -168,12 +168,12 @@ Each requirement has a code for use in development and testing. **Phase** shows 
 | FR-S-02 | Increase or decrease item quantity and remove items in the cart | MVP |
 | FR-S-03 | Weight-based items accept decimal quantities (for example 1.25 kg) | MVP |
 | FR-S-04 | Discount on an item or on the whole bill, as an amount or a percentage | MVP |
-| FR-S-05 | VAT and service charge are calculated automatically. The bill's total VAT is rounded once per bill, half up to a whole taka: a fraction below 0.5 rounds down, otherwise up (D-026). | MVP |
+| FR-S-05 | VAT, supplementary duty and service charge are calculated automatically, following the shop's VAT regime (D-060). The bill's total VAT is rounded once per bill, half up to a whole taka: a fraction below 0.5 rounds down, otherwise up (D-026). Discounts reduce the taxable amount; service charge is off by default and VAT-able when used (D-047). | MVP |
 | FR-S-06 | Hold a bill, start a new one, and recall the held bill later | MVP |
 | FR-S-07 | Attach a customer to a bill (search by mobile number or create new) | Phase 2 |
 | FR-S-08 | Print a receipt (58 mm or 80 mm thermal). Sending by SMS or email is **deferred** (see FR-N-02). | MVP |
-| FR-S-09 | Receipt shows shop name, logo, address, phone, BIN, bill number, date and time, cashier name and a QR code | MVP |
-| FR-S-10 | Receipt can be printed in Bangla and English | MVP |
+| FR-S-09 | Receipt shows shop name, logo, address, phone, BIN, bill number, date and time, cashier name and a QR code, with the Mushak 6.3 tax invoice fields; buyer name, address and BIN when given (D-060) | MVP |
+| FR-S-10 | Receipt can be printed in Bangla and English. Launch prints English text only; Bangla printing comes later (D-040). | MVP (English), Later (Bangla) |
 | FR-S-11 | Find an old bill and reprint it, marked as a duplicate copy | MVP |
 | FR-S-12 | A whole bill can be completed with keyboard shortcuts, without a mouse | MVP |
 | FR-S-13 | A completed bill can be voided only while its shift is still open, with manager approval and a reason. A void reverses stock and payments with new entries and never deletes anything. After the shift closes, corrections are made by a return (FR-R-01). | MVP |
@@ -195,7 +195,7 @@ Each requirement has a code for use in development and testing. **Phase** shows 
 |---|---|---|
 | FR-PR-01 | Add, edit and deactivate products: name (Bangla and English), SKU, barcode, category, brand, unit, cost price, sale price, VAT rate, image, and the shop's custom fields | MVP |
 | FR-PR-02 | Variants of one product (size, colour) with separate stock and price | MVP |
-| FR-PR-03 | The system can generate barcodes and print labels | Phase 2 |
+| FR-PR-03 | The system can generate barcodes (EAN-13, in-store prefix `20`) and print labels. Barcodes printed by a weighing scale (weight or price inside the code) can be scanned (D-046). | Phase 2 |
 | FR-PR-04 | Import and export many products from Excel or CSV | MVP |
 | FR-PR-05 | Unit conversion (for example 1 carton = 24 pieces) | Phase 2 |
 | FR-PR-06 | Batch number and expiry date (for pharmacy and food) | Phase 2 |
@@ -220,7 +220,7 @@ Each requirement has a code for use in development and testing. **Phase** shows 
 |---|---|---|
 | FR-C-01 | Store customer name, mobile, address, email and birthday | Phase 2 |
 | FR-C-02 | View a customer's purchase history and due balance | Phase 2 |
-| FR-C-03 | Earn and spend loyalty points (for example 1 point per 100 taka) | Phase 2 |
+| FR-C-03 | Earn and spend loyalty points (default 1 point per 100 taka, 1 point = 1 taka, no expiry at launch; D-050) | Phase 2 |
 | FR-C-04 | Customer groups (general, wholesale, VIP) with different prices or discounts | Phase 2 |
 | FR-C-05 | Overdue customer dues are listed in the system. SMS reminders are **deferred** (see FR-N-02). | Phase 2 (list) / Deferred (SMS) |
 
@@ -235,17 +235,17 @@ Customers belong to one shop and are shared by all of its branches. They are nev
 | FR-PU-03 | Receive goods against a PO, fully or partially. Record the unit received, batch, expiry and cost. | Phase 2 |
 | FR-PU-04 | Return goods to a supplier (purchase return) | Phase 2 |
 | FR-PU-05 | Record payments to suppliers and update the amount owed | Phase 2 |
-| FR-PU-06 | Record purchase discount and purchase VAT on each goods receipt, for VAT reporting | Phase 2 |
+| FR-PU-06 | Record purchase discount, supplementary duty and purchase VAT on each goods receipt, for VAT reporting (D-060) | Phase 2 |
 
 ### 5.7 Returns and exchanges
 
 | Code | Requirement | Phase |
 |---|---|---|
 | FR-R-01 | Find the original bill by bill number and take back all or part of the items | Phase 2 |
-| FR-R-02 | Options: cash refund, store credit, or exchange for other items | Phase 2 |
+| FR-R-02 | Options: cash refund, store credit, or exchange for other items. At launch, card and MFS sales are refunded as cash or store credit (D-051). | Phase 2 |
 | FR-R-03 | The return time limit (for example 7 days) is set in settings | Phase 2 |
 | FR-R-04 | Returned items in good condition go back to stock; damaged items go to a separate loss entry | Phase 2 |
-| FR-R-05 | Every return gets its own return number, printed on the refund slip | Phase 2 |
+| FR-R-05 | Every return gets its own return number, printed on the refund slip. A return of a sale to a VAT-registered buyer also gets a Mushak 6.7 credit note number (D-060). | Phase 2 |
 
 ### 5.8 Discounts and promotions
 
@@ -254,7 +254,7 @@ Customers belong to one shop and are shared by all of its branches. They are nev
 | FR-D-01 | Run item-based or category-based offers for a set date and time | Phase 2 |
 | FR-D-02 | Buy-one-get-one-free (BOGO) and minimum-purchase discount offers | Phase 2 |
 | FR-D-03 | Create coupon codes with a start date, an end date and usage limits | Phase 2 |
-| FR-D-04 | When several offers apply, the order in which they apply can be set | Phase 2 |
+| FR-D-04 | When several offers apply, the order in which they apply can be set. Order on a bill: promotions by priority, then the coupon, then manual discounts (D-052). | Phase 2 |
 
 ### 5.9 Shift and cash management
 
@@ -277,7 +277,7 @@ Customers belong to one shop and are shared by all of its branches. They are nev
 | FR-RP-05 | Profit and loss report (sales minus cost minus expenses) | Phase 2 |
 | FR-RP-06 | Stock report, stock value and expired-product report | MVP |
 | FR-RP-07 | Customer dues and supplier dues reports | Phase 2 |
-| FR-RP-08 | VAT report with the data needed for the NBR VAT form, using sales VAT and purchase VAT | Phase 2 |
+| FR-RP-08 | VAT report following the shop's VAT regime: data for Mushak 9.1 and the sales and purchase registers (Mushak 6.2, 6.1), with VAT by tax type and rate, supplementary duty, and input credit only where allowed (D-060) | Phase 2 |
 | FR-RP-09 | All reports can be exported to PDF and Excel and printed | Phase 2 |
 
 ### 5.11 Multi-branch and multi-shop
@@ -295,11 +295,11 @@ Per-branch stock, prices, member branch restriction and per-branch reports are p
 | Code | Requirement | Phase |
 |---|---|---|
 | FR-ST-01 | Customize shop details (name, logo, BIN, the shop's own phone and email) and receipt format | MVP |
-| FR-ST-02 | Set VAT rates, currency (taka) and rounding rules | MVP |
+| FR-ST-02 | Set the shop's VAT regime (standard, reduced without input credit, turnover tax, exempt), tax rates with tax type and supplementary duty, and currency (taka) (D-060). VAT rounding is fixed (once per bill, half up to a whole taka, D-026) and is not a setting (D-037). | MVP |
 | FR-ST-03 | Switch the interface language between Bangla and English | MVP |
 | FR-ST-04 | Show dates and numbers in Bangla or English digits | MVP |
 | FR-ST-05 | Audit log of every important action: who, when and what changed | MVP |
-| FR-ST-06 | Settings can be set per shop, with receipt format and prices overridable per branch | Phase 3 (branch overrides) |
+| FR-ST-06 | Settings are set per shop. The receipt template and prices can be overridden per branch; other settings cannot yet. | Phase 2 (receipt template and price overrides, D-025), Phase 3 (other branch overrides) |
 
 ### 5.13 Notifications
 
@@ -319,18 +319,19 @@ Per-branch stock, prices, member branch restriction and per-branch reports are p
 | NFR-03 | Offline | **Out of scope until after launch** (D-028). Selling without internet, with automatic sync later, is not in this version and no preparation work is planned. |
 | NFR-04 | Reliability | Cloud uptime of at least 99.5%. A bill in progress must not be lost on a sudden power cut or page refresh. |
 | NFR-05 | Security | Passwords are stored hashed. All data in transit is encrypted with HTTPS/TLS. |
-| NFR-06 | Security | An account is temporarily locked after 5 wrong login attempts. A PIN is temporarily locked after repeated wrong attempts. *(Two-factor authentication for owners was removed.)* |
-| NFR-07 | Backup | Automatic daily cloud backup, kept for 30 days, with restore. A way to export one shop's data is also provided. |
+| NFR-06 | Security | An account is locked for 15 minutes after 5 wrong login attempts, doubling on repeats. A PIN is locked for 5 minutes after 5 wrong attempts (D-043). *(Two-factor authentication for owners was removed.)* |
+| NFR-07 | Backup | Automatic daily cloud backup with continuous WAL archiving, kept for 30 days, with restore. Recovery point 15 minutes, recovery time 4 hours (D-053). A way to export one shop's data is also provided. |
 | NFR-08 | Usability | A new cashier can bill after 30 minutes of training. Touchscreen-friendly with large buttons. |
 | NFR-09 | Language | Full Bangla Unicode support in the interface, receipts, reports and search |
 | NFR-10 | Scalability | Up to 50 branches and 10,000 bills per day without slowing down |
 | NFR-11 | Platform | Runs on Windows desktop, web browser and Android tablet. A mobile app for owners. |
-| NFR-12 | Compliance | Follows NBR VAT rules and is prepared for EFD/SDC device connection if needed |
+| NFR-12 | Compliance | Follows NBR VAT rules. EFD/SDC device connection is not required for launch (D-041) and is designed only if a target shop needs it. |
 | NFR-13 | Maintenance | Updates can be released without stopping sales. Error logs are stored centrally. |
 | NFR-14 | Tenant isolation | Every business record belongs to one shop, and isolation is enforced by the database (row-level security), not only by application code. Automated tests must try cross-shop access and confirm it fails. |
 | NFR-15 | Data integrity | A completed bill cannot be edited. Corrections are made by void or return. Stock, customer dues and supplier dues are kept as append-only ledgers. |
 | NFR-16 | Duplicate safety | Submitting the same sale or payment twice (for example after a network retry) must create it only once |
 | NFR-17 | Auditability | Price changes, voids, returns, role changes and platform-admin access are recorded in a tamper-resistant audit log |
+| NFR-18 | Data retention | Sales, payments, ledgers, purchase documents and audit logs are kept at least 6 years. A deleted customer is anonymized; their sales stay (D-054). |
 
 ---
 
@@ -353,11 +354,11 @@ The system works with common market hardware and the payment services used in th
 
 ### Software integrations
 
-- **MFS payments:** bKash, Nagad and Rocket merchant APIs or QR payments, with transaction verification.
+- **MFS payments:** at launch the transaction ID is entered and confirmed by the cashier (D-042). bKash, Nagad and Rocket merchant APIs or QR payments, with automatic verification, come later (D-068).
 - **SMS gateway:** for digital receipts, due reminders and promotions. **Deferred**, together with email.
 - **E-commerce:** later, stock and order sync with online stores (for example WooCommerce, Shopify).
 - **Accounting:** export of sales and expense data to accounting software.
-- **REST API:** a secure API for third-party systems. Every call is scoped to the caller's shop.
+- **REST API:** at launch the API serves only this system's own clients. An API for third-party systems (with API keys, every call scoped to the caller's shop) comes later (D-068).
 
 ---
 
@@ -365,13 +366,13 @@ The system works with common market hardware and the payment services used in th
 
 A normal sale is completed in 8 steps, and the whole process should take under 30 seconds.
 
-1. The cashier logs in with their PIN on a registered terminal. If they belong to several shops, they choose the shop and branch. They start a shift by entering the opening cash.
+1. The cashier logs in with their PIN on a registered terminal; the terminal already fixes the shop, branch and register. (With a password login, a user who belongs to several shops chooses the shop, branch and register.) They start a shift by entering the opening cash.
 2. They scan or search products and add them to the cart, and adjust quantities.
 3. If needed, they attach a customer by mobile number. The system shows the customer's loyalty points and dues.
 4. The system applies offers, discounts and VAT automatically and shows the total.
 5. The cashier chooses the payment method (cash, card, MFS, credit, or several).
    - For cash, they enter the amount received and the system shows the change.
-   - For MFS or card, the transaction ID is entered or verified automatically.
+   - For MFS or card, the cashier checks the slip or confirmation and enters the transaction ID (D-042).
 6. When the bill is completed, stock is reduced, the receipt is printed and the cash drawer opens.
 7. *(Deferred)* Sending the receipt by SMS or email to the customer.
 8. At the end of the shift, the cashier counts the actual cash. The system produces the Z-report.
@@ -390,14 +391,14 @@ The product goes to market only when it supports **all shop types** (generic, gr
 - **Launch (v1.0) = Phase 1 + Phase 2, complete.** This includes variants, batch and expiry, weight-based items, unit conversion, combos, returns, customers and credit, purchasing, promotions, VAT report, expenses and in-app alerts, because each shop type needs some of them.
 - **Phase 3 is after launch**, unless the project owner moves items into launch. Branch basics (branches, registers, per-branch stock and prices, member branch restriction, per-branch reports) are part of launch; stock transfers (FR-I-06) and the cross-shop owner view (FR-T-08) come after launch (D-025).
 - **Build order inside launch:** foundation first (tenancy, auth, catalog core), then the generic preset as the reference, then enable and test each module for grocery, pharmacy and clothing.
-- **Launch-risk items to check with real shops before launch:** whether fiscal device support (EFD/SDC, NBR) is required in practice. Offline selling is out of scope (D-028).
+- **Launch-risk items:** fiscal device support is not required for launch (D-041); confirm with a VAT consultant which target shops do not need one. Offline selling is out of scope (D-028).
 
 | Phase | Included | Estimated time |
 |---|---|---|
 | 1: MVP | Tenancy foundation (shops, owners, memberships, branches, registers), shop-type presets and custom fields, login and roles, product management, sales and billing, cash/card/MFS payments, receipt printing, basic stock, shifts and Z-report, daily sales and stock reports, audit log | 2 to 3 months |
-| 2: Expansion | Customers and loyalty, suppliers and purchasing, returns, promotions, credit sales, VAT report, remaining reports, expenses, in-app alerts, batch and expiry, combos, unit conversion, stock count | 2 months |
-| 3: Advanced | Multi-branch screens, stock transfer, cross-shop owner view, owner mobile app, e-commerce and accounting integration, advanced analytics, FIFO valuation | 2 to 3 months |
-| Later | SMS and email, offline mode and sync, restaurant module, fiscal device integration | To be planned |
+| 2: Expansion | Branch basics (member branch restriction, per-branch reports), customers and loyalty, suppliers and purchasing, returns, promotions, credit sales, VAT report, remaining reports, expenses, in-app alerts, batch and expiry, combos, unit conversion, stock count | 2 months |
+| 3: Advanced | Stock transfer, cross-shop owner view, branch overrides of other settings, owner mobile app, e-commerce and accounting integration, advanced analytics, FIFO valuation | 2 to 3 months |
+| Later | SMS and email, offline mode and sync, restaurant module, fiscal device integration, Bangla receipt printing | To be planned |
 
 *Estimates are carried over from the original document and should be re-baselined after the technical design.*
 
@@ -405,7 +406,7 @@ The product goes to market only when it supports **all shop types** (generic, gr
 
 - A cashier can complete a bill of 10 items within 30 seconds.
 - At the end of the day, the stock report and the sales report reconcile 100%.
-- Products with Bangla names can be searched, and Bangla receipts print correctly.
+- Products with Bangla names can be searched, and receipts print correctly in English on 58 mm and 80 mm printers (D-040).
 - The cashier role cannot change prices or see profit in reports.
 - The Z-report shows the difference between expected and counted cash correctly.
 - **Tenant isolation:** A user of shop A cannot read or change shop B's data through any screen or API call, confirmed by automated tests.
@@ -434,7 +435,7 @@ These are decisions that affect how the requirements are built.
 
 | Topic | Decision |
 |---|---|
-| Application structure | **Modular monolith:** one deployable backend with strict internal modules (access, catalog, inventory, sales, customers, purchasing, shifts, promotions, audit). Modules talk through defined interfaces. Separate services can be split out later where useful (notifications, reporting, print agent, background jobs). |
+| Application structure | **Modular monolith:** one deployable backend with strict internal modules (`accounts` (users, shops, access, shifts), `catalog`, `inventory`, `sales`, `customers`, `purchasing`, `promotions`, `audit`, and a read-only `reports`; see `ARCHITECTURE.md`). Modules talk through defined interfaces. Separate services can be split out later where useful (notifications, reporting, print agent, background jobs). |
 | Database | **One shared database and schema.** Every shop-owned table carries `shop_id` (and `branch_id` where relevant). Isolation is enforced by PostgreSQL row-level security, with a least-privilege application role. |
 | Shop types | Controlled by configuration (presets, feature flags, custom fields), not by code branches |
 | Stock and balances | Append-only ledgers; cached balances can be rebuilt from them |
@@ -443,6 +444,7 @@ These are decisions that affect how the requirements are built.
 | Frontend | Next.js. It proxies API calls to the backend. |
 | API authentication | Server-side sessions with opaque tokens (database-backed, revocable). Not JWT. |
 | Deferred features | Out of scope for now: offline selling and sync. Designed but not built: SMS and email sending |
+| Testing | Unit and integration tests on backend and frontend for every task; end-to-end acceptance per preset (D-030) |
 
 ---
 
@@ -460,12 +462,21 @@ These are decisions that affect how the requirements are built.
 8. **Restaurant support.** Out of scope for now (D-028).
 9. **UI library.** shadcn/ui (D-023).
 10. **VAT rounding.** Once per bill, half up to a whole taka (D-026).
+11. **Fiscal device.** Not required for launch (D-041).
+12. **Receipt language.** English text first, Bangla later (D-040).
+13. **Card and MFS payments.** Confirmed by the cashier at the counter, no pending state; a bad payment is marked failed with approval (D-042).
+14. **Session lifetimes and lockouts.** Values in D-043.
+15. **Phase assignments.** Confirmed as written (D-055).
+16. **Versions, transport, barcodes, VAT base, costing, numbering, loyalty, refunds, discount order, recovery and retention.** D-044 to D-054.
+17. **Hosting.** Vercel for the frontend, a cloud VM behind Cloudflare Tunnel for the backend (D-056).
+18. **Team.** Ragib (BE1), Rashed (BE2), Ariful (frontend) (D-057).
+19. **Presets for testing.** Demo shops for every preset in development and staging; production holds real shops only (D-058).
+20. **Operations and tooling.** VM provider and region, secrets, code tools, platform-admin bootstrap and password resets, GitHub rules, print service and hardware scope, business day, staging data, shop billing, terms, support (D-061 to D-068).
 
 **Still open:**
 
-11. **Phase assignments.** Please confirm the proposed phase for each requirement in section 5.
-12. **Fiscal device.** Is EFD/SDC support required for the target shops (gate G6)?
-13. **Receipt printing.** Validate the planned approach on a real printer at the start of F1-06 (D-027).
+21. **VAT model.** An accountant confirms the regimes, supplementary duty, rounding, VAT base, Mushak 6.3 and 6.7 rules, report contents and record-keeping period before M2 (gate G8, D-060).
+22. **Receipt printing.** Test English text printing, QR, logo, cut and drawer on real printers in final testing, M14 (D-059).
 
 ---
 
@@ -495,3 +506,8 @@ These are decisions that affect how the requirements are built.
 | Voids and IDs | Added FR-S-13 (void only while the shift is open). Identifiers are generated by the server, with a per-shop idempotency key for retry safety. |
 | Gate decisions | Gates G1 to G5 answered and offline taken fully out of scope (D-023 to D-028). Branch basics moved into launch (FR-T-05, FR-B-01, FR-B-02); stock transfers (FR-I-06) and the cross-shop view (FR-T-08) stay after launch. |
 | VAT and UI | VAT is rounded once per bill, half up to a whole taka (FR-S-05, D-026), and the UI library is shadcn/ui (D-023). |
+| VAT model | VAT regimes, tax types, supplementary duty, buyer BIN, credit notes and Mushak reports (D-060), pending an accountant (gate G8). |
+| Hosting, team, demo shops, printer test | D-056 to D-059: Vercel and a VM behind Cloudflare Tunnel; three-person team; demo shops per preset outside production; real-printer test in final testing. |
+| More decisions | NFR-18 (data retention) added; FR-S-05, FR-PR-03, FR-C-03, FR-R-02, FR-D-04 and NFR-07 detailed (D-044 to D-055). |
+| Later decisions | English receipt printing first (FR-S-10, D-040); no fiscal device at launch (NFR-12, D-041); card and MFS confirmation (D-042); session and lockout values (NFR-06, D-043). |
+| Later design fixes | No rounding settings (FR-ST-02, D-037); branch receipt template and price overrides in launch (FR-ST-06); branch basics no longer listed under Phase 3; unit and integration testing required (D-030). |

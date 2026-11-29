@@ -28,32 +28,63 @@ Milestones (M1 to M14) say when each group is built. Backend task IDs are in the
 |---|---|---|
 | `Cookie` (session) | web, every request except public ones | Session token set at login. Sent by the browser through the Next.js proxy. |
 | `Authorization: Bearer <token>` | native clients instead of the cookie | Same session token. |
-| `X-CSRFToken` | cookie requests using POST, PUT, PATCH or DELETE | CSRF protection. Header name proposed; fixed in M1. |
+| `X-CSRFToken` | cookie requests using POST, PUT, PATCH or DELETE | CSRF protection; matches the `csrftoken` cookie (D-045). Not needed with a Bearer token. |
 | `Content-Type` | requests with a body | `application/json`, or `multipart/form-data` for uploads |
 | `Accept-Language` | optional | `bn` or `en`; selects message language. Default: the shop's default language. |
-| `X-Device-Id` | terminal endpoints only (`auth.device_check`, `auth.terminal_staff`, `auth.pin_login`) | Secret identifier of a registered register device |
+| `X-Device-Id` | terminal endpoints only (`auth.device_check`, `auth.terminal_staff`, `auth.pin_login`) | Secret device code of a registered register. The server stores only its SHA-256 hash (D-033). |
 | `X-Client-Type` | login endpoints only | `web` (default, token in cookie) or `native` (token also returned in the body) |
 | `X-Request-ID` | optional | Echoed back; also appears in error bodies |
+| `X-Proxy-Secret` | added by the Next.js proxy on Vercel, never by the browser | Shared secret that marks a request as coming through the proxy. Only then is `X-Forwarded-For` trusted for the client IP; otherwise `CF-Connecting-IP` is used. Requests without it need a Bearer token (D-056). |
 
 Response headers: `X-Request-ID` always. `Set-Cookie` on `auth.login`, `auth.pin_login` and `auth.context` (web).
 
 ### Rules that apply everywhere
 
-- **Tenant.** Shop, branch and register come from the session context. Shop-scoped endpoints never take a `shop_id`. Only `platform.*` endpoints use shop IDs. Before a context is chosen, only the `auth.*` operations marked "any session" work.
+- **Tenant.** Shop, branch and register come from the session context. Shop-scoped endpoints never take a `shop_id`. Only `platform.*` endpoints use shop IDs. Before a context is chosen, only the `auth.*` operations marked "any session" or "public" work; the shop rows they need are read through `SECURITY DEFINER` lookup functions (D-031).
 - **Permission.** The "Perm" column is the permission code needed (section 3). `any` = any signed-in user with a context. `public` = no session needed.
-- **Lists.** Query `limit` (default 50, max 200), `cursor`, `ordering` (field or `-field`) plus the filters shown. Master-data lists may use page numbers; the schema states which.
+- **Lists.** Query `limit` (default 50, max 200), `cursor`, `ordering` (field or `-field`) plus the filters shown. The small master-data lists listed in `CONTRACTS.md` use `page` and `page_size` instead (D-045).
 - **Standard resource operations** (section 4): `list` = `GET /x`, `create` = `POST /x` (201 with the object), `get` = `GET /x/{id}`, `update` = `PATCH /x/{id}` (partial), `delete` = `DELETE /x/{id}` (204; deactivates, never hard-deletes records that are referenced).
-- **Idempotency.** `client_request_id*` (a UUID made by the client) is required on operations that move stock or money. Repeating it returns the original result (HTTP 200) instead of creating a duplicate. Operations with it: `sales.create`, `sales.complete`, `returns.create`, `goods_receipts.create`, `due_collections.create`, `supplier_payments.create`, `shifts.open`, `stock.opening`.
+- **Idempotency.** `client_request_id*` (a UUID made by the client) is required on operations that create a stock or money document, and is stored on that document with `UNIQUE (shop_id, client_request_id)` (D-032). Repeating it returns the original result (HTTP 200) instead of creating a duplicate. Operations with it: `sales.create`, `returns.create`, `goods_receipts.create`, `due_collections.create`, `supplier_payments.create`, `shifts.open`, `stock.opening`. `sales.complete` needs no key: it locks the held sale and returns it unchanged if it is already completed.
 - **Approval.** Some actions need a manager. The client calls `approvals.managers` and `approvals.create` first, then sends the returned `approval_id` in the body of the real call. An approval is single-use, short-lived and tied to its action. Missing approval returns `APPROVAL_REQUIRED`.
 - **Branch scope.** Data is limited to the branches the user may access. Lists and reports apply this automatically: a cashier sees their own shifts and sales, a manager their branch, an owner every branch of the shop (unless `branch_id` narrows it).
-- **Errors.** One envelope (see `CONTRACTS.md`). Common errors on every operation: `AUTH_SESSION_ENDED` (401), `AUTH_CONTEXT_REQUIRED` (401), `PERMISSION_DENIED` (403), `VALIDATION_ERROR` (400, field messages in `details`), `NOT_FOUND` (404), `THROTTLED` (429). The Errors column lists only the extra ones.
+- **Errors.** One envelope (see `CONTRACTS.md`). Common errors on every operation: `AUTH_SESSION_ENDED` (401), `AUTH_CONTEXT_REQUIRED` (401), `AUTH_PASSWORD_CHANGE_REQUIRED` (403, D-063), `TERMS_NOT_ACCEPTED` (403, D-067), `PERMISSION_DENIED` (403), `VALIDATION_ERROR` (400, field messages in `details`), `NOT_FOUND` (404), `THROTTLED` (429). The Errors column lists only the extra ones.
 - **Audit.** Writes to settings, prices, roles, members, voids, returns, adjustments and platform actions are recorded in `audit_logs` automatically.
+- **Files.** Outputs named `*_url` (`image_url`, `logo_url`, `result_url`) are short-lived signed URLs; the database stores only storage paths (D-036). Uploads accept PNG or JPEG up to 2 MB.
+
+### Who builds which operation
+
+Each operation has one backend task that publishes its schema and builds it. The frontend tasks of the same milestone consume it.
+
+| Task | Operations |
+|---|---|
+| B1-00 | `health.live`, `health.ready` |
+| B1-01 | all `auth.*`; `platform.shops.*`; `platform.users.reset_password`; `branches`, `registers`, `registers.rotate_device`, `roles`, `permissions`, `members`, `members.set_pin`, `members.unlock_pin`, `members.reset_password`, `audit_logs`, `platform.users.unlock` |
+| B2-01 | `platform.shop_types.*`, `shop.get`, `shop.accept_terms`, `shop.update`, `settings.get`, `settings.update`, `settings.modules_update` |
+| B1-02 | `variants.lookup`, `branch_variants.list`, `branch_variants.put` |
+| B2-02 | every other operation in 4.5 |
+| B2-03 | all of 4.6 except `transfers` and `transfers.*` (post-launch, D-025) |
+| B1-04 | all of 4.2 and 4.7 |
+| B1-05 | all of 4.8 except `sales.list` and `sales.get` |
+| B2-05 | `sales.list`, `sales.get` |
+| B1-06 | `receipts.get`, `receipts.printed`, `receipt_templates.get`, `receipt_templates.put`, `receipt_templates.logo` |
+| B2-06 | `labels.data` |
+| B1-07 | `reports.dashboard` |
+| B2-07 | `reports.sales`, `reports.stock` |
+| B1-08 | `due_collections.create` (and credit, gift card, loyalty and store-credit payments inside `sales.create` and `sales.complete`) |
+| B2-08 | every other operation in 4.11 (including `customers.anonymize`) |
+| B1-09 | all of 4.12 |
+| B1-10 | `supplier_payments.create` |
+| B2-10 | every other operation in 4.13 |
+| B1-11 | all of 4.14 |
+| B1-12 | `expense_categories`, `expenses`, `notifications.*`, `jobs.get` |
+| B2-12 | `reports.*` in 4.15 |
+| B2-14 | `shop.export` |
 
 ## 3. Permission codes (draft)
 
 | Area | Codes |
 |---|---|
-| Shop admin | `shop.settings.update`, `branch.manage`, `register.manage`, `role.manage`, `member.manage`, `audit.view` |
+| Shop admin | `shop.settings.update`, `branch.manage`, `register.manage`, `role.manage`, `member.manage`, `member.unlock_pin` (owner and manager), `audit.view` |
 | Catalog | `catalog.view`, `catalog.manage`, `product.price.update`, `product.cost.view` |
 | Inventory | `stock.view`, `stock.opening`, `stock.adjust`, `stock.adjust.approve`, `stock.count`, `stock.transfer` |
 | Shifts and cash | `shift.use` (open and close own shift), `shift.view_all`, `cash.move`, `cash.move.approve` |
@@ -76,11 +107,11 @@ Context is chosen after login (`auth.context`), or immediately for PIN login on 
 
 | ID | Method and path | Perm | Input | Output | Errors |
 |---|---|---|---|---|---|
-| `auth.login` | POST `/auth/login` | public | header: `X-Client-Type`. body: `identifier*` (phone or email), `password*` | `user {id, full_name, phone, is_platform_admin}`, `memberships [...]` (as `auth.memberships`), `needs_context` (bool), `token` (native only). Sets session cookie (web). | `AUTH_INVALID_CREDENTIALS`, `AUTH_LOCKED` |
+| `auth.login` | POST `/auth/login` | public | header: `X-Client-Type`. body: `identifier*` (phone or email), `password*`. Session limits by client type follow D-043. | `user {id, full_name, phone, is_platform_admin, must_change_password}`, `memberships [...]` (as `auth.memberships`), `needs_context` (bool), `token` (native only). Sets session cookie (web). | `AUTH_INVALID_CREDENTIALS`, `AUTH_LOCKED` (`details.locked_until`; 15 minutes after 5 wrong passwords, doubling on repeats, D-043) |
 | `auth.device_check` | POST `/auth/device/check` | public (registered device) | header: `X-Device-Id*` | `register {id, name}`, `branch {id, name}`, `shop {id, name}` | `NOT_FOUND` (unregistered device) |
 | `auth.terminal_staff` | GET `/auth/terminal/staff` | public (registered device) | header: `X-Device-Id*` | `[ {user_id, full_name} ]` of members of that register's branch who have a PIN | `NOT_FOUND` |
 | `auth.pin_login` | POST `/auth/pin-login` | public (registered device) | header: `X-Device-Id*`, `X-Client-Type`. body: `user_id*`, `pin*` | Same as `auth.me`, with the context already set to the device's register. Sets session cookie. | `AUTH_INVALID_CREDENTIALS`, `AUTH_LOCKED` |
-| `auth.me` | GET `/auth/me` | any session | none | `user {id, full_name, phone, is_platform_admin}`, `context` (null before context is chosen): `shop {id, name, name_bn, type, currency_code, timezone, default_language, enabled_modules, bin_number}`, `branch {id, name}`, `register {id, name}`, `role {id, name, max_discount_percent}`; `permissions [codes]`, `open_shift_id` (or null) | |
+| `auth.me` | GET `/auth/me` | any session | none | `user {id, full_name, phone, is_platform_admin, must_change_password}`, `context` (null before context is chosen): `shop {id, name, name_bn, type, currency_code, timezone, default_language, enabled_modules, bin_number, terms_accepted (bool)}`, `branch {id, name}`, `register {id, name}`, `role {id, name, max_discount_percent}`; `permissions [codes]`, `open_shift_id` (or null) | |
 | `auth.memberships` | GET `/auth/memberships` | any session | none | `[ {membership_id, shop {id, name, type}, role {id, name}, all_branches, branches [{id, name}], registers [{id, name, branch_id}]} ]` | |
 | `auth.context` | POST `/auth/context` | any session | body: `membership_id*`, `branch_id*`, `register_id` (needed for cashier terminals) | Same as `auth.me`. Rotates the session token (new cookie). | `PERMISSION_DENIED` (branch not allowed), `AUTH_SESSION_ENDED` |
 | `auth.verify_pin` | POST `/auth/verify-pin` | any | body: `pin*` | 204 (used by the screen lock) | `AUTH_INVALID_CREDENTIALS`, `AUTH_LOCKED` |
@@ -94,11 +125,11 @@ Context is chosen after login (`auth.context`), or immediately for PIN login on 
 | ID | Method and path | Perm | Input | Output | Errors |
 |---|---|---|---|---|---|
 | `approvals.managers` | GET `/approvals/managers` | any | query: `action*` | `[ {user_id, full_name} ]` members of the current branch whose role can approve that action | |
-| `approvals.create` | POST `/approvals` | any | body: `action*` ({discount_over_limit, void_sale, return, credit_limit, stock_adjustment, cash_out}), `manager_user_id*`, `pin*`, `entity_type`, `entity_id`, `note` | `{approval_id, expires_at}`. Requester and approver are both recorded. | `AUTH_INVALID_CREDENTIALS`, `AUTH_LOCKED` |
+| `approvals.create` | POST `/approvals` | any | body: `action*` ({discount_over_limit, void_sale, return, return_window, credit_limit, stock_adjustment, stock_count, cash_out, payment_failed}), `manager_user_id*`, `pin*`, `entity_type`, `entity_id`, `note` | `{approval_id, expires_at}`. Requester and approver are both recorded. The approval is single-use: the operation that receives it marks it used. | `AUTH_INVALID_CREDENTIALS`, `AUTH_LOCKED` |
 
 ### 4.3 Platform admin (M1, B1-01 and B2-01)
 
-Only for platform admins. These operations work without a shop context and take shop IDs. All access is audited.
+Only for platform admins. These operations work without a shop context and take shop IDs. Each one sets `app.shop_ids` to the one shop it works on inside its transaction (D-031). All access is audited.
 
 | ID | Method and path | Input | Output | Errors |
 |---|---|---|---|---|
@@ -110,6 +141,8 @@ Only for platform admins. These operations work without a shop context and take 
 | `platform.shops.update` | PATCH `/platform/shops/{id}` | body: `name`, `name_bn`, `bin_number`, `phone`, `email`, `timezone`, `default_language` | The shop | |
 | `platform.shops.suspend` | POST `/platform/shops/{id}/suspend` | body: `reason*` | The shop. Its members' sessions fail on the next request. | |
 | `platform.shops.reactivate` | POST `/platform/shops/{id}/reactivate` | none | The shop | |
+| `platform.users.reset_password` | POST `/platform/users/reset-password` | body: `phone*`, `reason*` | `{temporary_password}` shown once. The user's sessions are revoked and they must change it at the next login (D-063). Audited. | `NOT_FOUND` |
+| `platform.users.unlock` | POST `/platform/users/unlock` | body: `phone*` | 204. Clears the user's password lockout (D-043). Audited. | `NOT_FOUND` |
 | `platform.shops.add_owner` | POST `/platform/shops/{id}/owners` | body: `phone*`, `full_name`, `email`, `password` (for a new user) | The new owner membership | `VALIDATION_ERROR` |
 
 ### 4.4 Shop admin (M1, B1-01 and B2-01)
@@ -119,26 +152,28 @@ Single operations:
 | ID | Method and path | Perm | Input | Output | Errors |
 |---|---|---|---|---|---|
 | `shop.get` | GET `/shop` | any | none | The current shop: name, `name_bn`, `bin_number`, phone, email, currency, timezone, language, `enabled_modules`, status | |
+| `shop.accept_terms` | POST `/shop/terms-acceptance` | owner (`role.is_owner`) | body: `terms_version*` | 204. Records the version, time and owner, and writes an audit log (D-067). Until the current version is accepted, other shop-scoped calls return `TERMS_NOT_ACCEPTED`. | `VALIDATION_ERROR` (not the current version) |
 | `shop.update` | PATCH `/shop` | `shop.settings.update` | body: `name`, `name_bn`, `bin_number`, `phone`, `email` | The shop | |
-| `settings.get` | GET `/settings` | `shop.settings.update` | none | Typed settings: `rounding`, `return_days`, `stock_policy` ({block, warn_allow, allow}), `idle_lock_minutes`, `service_charge_percent`, `loyalty_rule {points_per_amount, point_value}`, `digits` ({bn, en}), `bill_number_format` | |
+| `settings.get` | GET `/settings` | `shop.settings.update` | none | Typed settings: `return_days`, `stock_policy` ({block, warn_allow, allow}), `idle_lock_minutes`, `service_charge_percent`, `loyalty_rule {points_per_amount, point_value}`, `digits` ({bn, en}), `expiry_warning_days` (default 30), `scale_barcode` (null or `{prefix, item_digits, value_type ({weight, price}), value_digits}`, D-046), `vat_regime` ({standard, reduced_no_credit, turnover_tax, exempt}) and `turnover_tax_percent` (D-060). `service_charge_percent` defaults to 0 (D-047); `loyalty_rule` defaults to 1 point per 100 taka and 1 point = 1 taka (D-050). There is no rounding or bill-number setting (D-026, D-037). | |
 | `settings.update` | PATCH `/settings` | `shop.settings.update` | body: any subset of the settings above | The settings. The change is recorded in `app_settings_history`. | |
 | `settings.modules_update` | PATCH `/settings/modules` | `shop.settings.update` | body: `enabled_modules {batch_expiry, variants, weighted, combos, credit_sales, loyalty: bool}` | `enabled_modules` | |
-| `registers.rotate_device` | POST `/registers/{id}/rotate-device` | `register.manage` | path: `id` | `{device_identifier}` shown once. The old identifier stops working. | |
+| `registers.rotate_device` | POST `/registers/{id}/rotate-device` | `register.manage` | path: `id` | `{device_code}` shown once; only its hash is stored. The old code stops working. | |
 | `members.set_pin` | PUT `/members/{id}/pin` | `member.manage` | path: `id`. body: `pin*` | 204 | |
-| `members.reset_password` | POST `/members/{id}/reset-password` | `member.manage` | path: `id` | `{temporary_password}` shown once. The member's sessions are revoked. | |
+| `members.unlock_pin` | POST `/members/{id}/unlock-pin` | `member.unlock_pin` | path: `id` | 204. Clears the PIN lockout of this membership (D-043). | |
+| `members.reset_password` | POST `/members/{id}/reset-password` | `member.manage` | path: `id` | `{temporary_password}` shown once. The member's sessions are revoked and they must change it at the next login (D-063). | |
 
 Standard resource operations (section 2 defines list, create, get, update, delete):
 
 | Resource | Path | Ops | Perm | Create and update fields | List filters | Notes |
 |---|---|---|---|---|---|---|
 | `branches` | `/branches` | list, create, update | `branch.manage` (list: any) | `code*`, `name*`, `address`, `phone`, `bin_number`, `status` | `status`, `q` | `code` is unique within the shop |
-| `registers` | `/registers` | list, create, update | `register.manage` | `branch_id*`, `name*`, `status` | `branch_id`, `status` | `create` returns `device_identifier` once |
+| `registers` | `/registers` | list, create, update | `register.manage` | `branch_id*`, `code*`, `name*`, `status` | `branch_id`, `status` | `code` is unique within the branch and used in bill numbers. `create` returns `device_code` once; only its hash is stored. |
 | `roles` | `/roles` | list, create, get, update, delete | `role.manage` | `name*`, `max_discount_percent`, `permissions*` `[ {code*, requires_approval} ]` (replaces the set on update) | none | `delete` fails for system roles and roles with members |
 | `permissions` | `/permissions` | list | `role.manage` | read only: `[ {code, description, area} ]` | none | Global catalog |
 | `members` | `/members` | list, create, get, update, delete | `member.manage` | create: `full_name*`, `phone*`, `email`, `password*`, `role_id*`, `all_branches`, `branch_ids`, `pin`. update: `role_id`, `all_branches`, `branch_ids`, `status` ({active, suspended}) | `role_id`, `branch_id`, `status`, `q` | If the phone already has an account, a membership is created for that account and `password` is ignored. Nothing about their other shops is returned. `delete` removes the membership and fails with `LAST_OWNER` for the last owner. |
 | `audit_logs` | `/audit-logs` | list | `audit.view` | read only | `actor_user_id`, `action`, `entity_type`, `entity_id`, `branch_id`, `date_from`, `date_to` | Output: `{id, actor, action, entity_type, entity_id, old_data, new_data, ip_address, created_at}` |
 
-### 4.5 Catalog (M2, B2-02 and B1-02)
+### 4.5 Catalog (M2, B2-02 and B1-02; `customer_groups` and their prices are catalog tables but their operations come in M8, section 4.11)
 
 Standard resource operations:
 
@@ -147,19 +182,19 @@ Standard resource operations:
 | `categories` | `/categories` | list, create, update, delete | `catalog.manage` (list, get: `catalog.view`) | `parent_id`, `name*`, `name_bn`, `sort_order` | `parent_id`, `q`, `tree` (bool, nested output) | |
 | `brands` | `/brands` | list, create, update, delete | same | `name*` | `q` | |
 | `units` | `/units` | list, create, update, delete | same | `code*`, `name*`, `name_bn`, `allows_decimal` | `q` | |
-| `tax_rates` | `/tax-rates` | list, create, update, delete | same | `name*`, `rate_percent*`, `is_inclusive`, `status` | `status` | |
+| `tax_rates` | `/tax-rates` | list, create, update, delete | same | `name*`, `tax_type*` ({standard, reduced, zero, exempt}), `rate_percent*`, `sd_percent` (default 0), `is_inclusive`, `status` | `status`, `tax_type` | Supplementary duty is charged before VAT (D-060) |
 | `attribute_definitions` | `/attribute-definitions` | list, create, update, delete | same | `key*`, `label*`, `label_bn`, `data_type*` ({text, number, date, bool, select}), `is_required`, `options` (for select), `is_searchable`, `sort_order` | none | Defines the shop's custom product fields |
 | `products` | `/products` | list, create, get, update, delete | `catalog.manage` (list, get: `catalog.view`) | `category_id`, `brand_id`, `base_unit_id*`, `tax_rate_id`, `name*`, `name_bn`, `description`, `product_type*` ({simple, variable, combo, service}), `is_weighted`, `track_stock`, `track_batches`, `has_expiry`, `allow_negative_stock`, `attributes` (object, keys from `attribute_definitions`), `status`. On create also `variants*` `[ {sku*, name, option_values, cost_price, sale_price*, barcodes [text]} ]` (a simple product sends exactly one). | `q`, `category_id`, `brand_id`, `product_type`, `status`, `track_batches`, `has_expiry` | Output includes `variants [ {id, sku, name, option_values, sale_price, cost_price (product.cost.view), is_default, barcodes, conversions, combo_items} ]` and `image_url`. Changing `sale_price` needs `product.price.update`. `delete` deactivates. |
-| `variants` | `/variants` | list, get, update | `catalog.manage` (list, get: `catalog.view`) | `sku`, `name`, `option_values`, `cost_price`, `sale_price`, `status` | `product_id`, `q`, `status`, `barcode` | Created through `variants.create` or inside `products.create` |
+| `variants` | `/variants` | list, get, update | `catalog.manage` (list, get: `catalog.view`) | `sku`, `name`, `option_values`, `cost_price`, `sale_price`, `scale_plu` (weighted items, D-046), `status` | `product_id`, `q`, `status`, `barcode` | Created through `variants.create` or inside `products.create` |
 
 Other operations:
 
 | ID | Method and path | Perm | Input | Output | Errors |
 |---|---|---|---|---|---|
 | `variants.create` | POST `/products/{id}/variants` | `catalog.manage` | path: `id`. body: `sku*`, `name`, `option_values`, `cost_price`, `sale_price*`, `barcodes` | 201 variant | `CONFLICT` (duplicate SKU or barcode) |
-| `variants.lookup` | GET `/variants/lookup` | `sale.create` or `catalog.view` | query: one of `q`, `barcode`, `variant_id`; `customer_id`; `limit` (default 20) | `[ {variant_id, product_id, name, name_bn, sku, option_values, unit {id, code, allows_decimal}, units [conversions with price], price (resolved: customer group, then branch, then default), tax {rate_percent, is_inclusive}, is_weighted, track_batches, has_expiry, stock_on_hand (this branch), image_url} ]`. A barcode match returns one item (and which unit the barcode means). | |
+| `variants.lookup` | GET `/variants/lookup` | `sale.create` or `catalog.view` | query: one of `q`, `barcode`, `variant_id`; `customer_id`; `limit` (default 20) | `[ {variant_id, product_id, name, name_bn, sku, option_values, unit {id, code, allows_decimal}, units [conversions with price], price (resolved: customer group, then branch, then default), tax {rate_percent, is_inclusive}, is_weighted, track_batches, has_expiry, stock_on_hand (this branch), image_url} ]`. A barcode match returns one item (and which unit the barcode means). A weighing-scale barcode (shop's `scale_barcode` format) returns the variant with `scale_quantity`, the decoded weight or the quantity for the encoded price (D-046). | |
 | `variants.barcodes_add` | POST `/variants/{id}/barcodes` | `catalog.manage` | path: `id`. body: `barcode*`, `unit_id` | 201 barcode | `CONFLICT` |
-| `barcodes.generate` | POST `/variants/{id}/barcodes/generate` | `catalog.manage` | path: `id` | `{barcode}` a new shop-printed barcode, saved on the variant | |
+| `barcodes.generate` | POST `/variants/{id}/barcodes/generate` | `catalog.manage` | path: `id` | `{barcode}` a new EAN-13 in-store barcode with prefix `20` (D-046), saved on the variant | |
 | `barcodes.delete` | DELETE `/barcodes/{id}` | `catalog.manage` | path: `id` | 204 | |
 | `variants.conversions_add` | POST `/variants/{id}/conversions` | `catalog.manage` | path: `id`. body: `unit_id*`, `factor_to_base*`, `sale_price` | 201 conversion | `CONFLICT` |
 | `conversions.update` | PATCH `/conversions/{id}` | `catalog.manage` | path: `id`. body: `factor_to_base`, `sale_price` | conversion | |
@@ -167,11 +202,10 @@ Other operations:
 | `variants.combo_items_put` | PUT `/variants/{id}/combo-items` | `catalog.manage` | path: `id`. body: `items* [ {component_variant_id*, quantity*} ]` (replaces the set) | `items` | `VALIDATION_ERROR` (combo inside itself) |
 | `branch_variants.list` | GET `/branch-variants` | `catalog.view` | query: `branch_id*`, `variant_id`, `product_id` | `[ {variant_id, branch_id, sale_price, min_stock, is_active} ]` | |
 | `branch_variants.put` | PUT `/branch-variants` | `product.price.update` (price), `catalog.manage` (others) | body: `branch_id*`, `variant_id*`, `sale_price` (null = use default), `min_stock`, `is_active` | the row | |
-| `products.image` | PUT `/products/{id}/image` | `catalog.manage` | path: `id`. multipart: `file*` (png or jpg) | `{image_url}` | `VALIDATION_ERROR` |
+| `products.image` | PUT `/products/{id}/image` | `catalog.manage` | path: `id`. multipart: `file*` (png or jpg, up to 2 MB) | `{image_url}` (signed) | `VALIDATION_ERROR` |
 | `products.import_template` | GET `/products/import-template` | `catalog.manage` | query: `format*` ({csv, xlsx}) | file download | |
-| `products.import` | POST `/products/import` | `catalog.manage` | multipart: `file*` (csv or xlsx), `mode*` ({dry_run, apply}) | `dry_run`: `{rows_total, rows_ok, errors [ {row, field, message} ]}`. `apply`: 202 `{job_id}` | `VALIDATION_ERROR` |
+| `products.import` | POST `/products/import` | `catalog.manage` | multipart: `file*` (csv or xlsx), `mode*` ({dry_run, apply}) | `dry_run`: `{rows_total, rows_ok, errors [ {row, field, message} ]}`. `apply`: runs inside the request (D-035) and returns 200 `{rows_total, rows_created, rows_updated, errors}`. Files are limited to 5,000 rows. | `VALIDATION_ERROR` (including too many rows) |
 | `products.export` | GET `/products/export` | `catalog.view` | query: `format*` ({csv, xlsx}) plus the `products.list` filters | file download | |
-| `jobs.get` | GET `/jobs/{id}` | any | path: `id` | `{id, type, status ({queued, running, done, failed}), progress, result_url, errors}` | |
 
 ### 4.6 Inventory (M3, B2-03, B1-03)
 
@@ -192,8 +226,8 @@ Other operations:
 | `stock.lookup` | GET `/stock/lookup` | `sale.create` or `stock.view` | query: `variant_id*` | `{variant_id, quantity_on_hand, batches [ {batch_id, batch_no, expiry_date, quantity} ]}` with batches ordered first-expiring-first | |
 | `stock.batches` | GET `/stock/batches` | `stock.view` | query: `variant_id`, `branch_id`, `expiring_within_days`, `expired` (bool) | `[ {batch_id, variant, batch_no, expiry_date, quantity, days_to_expiry} ]` | |
 | `stock.movements` | GET `/stock/movements` | `stock.view` | query: `variant_id`, `branch_id`, `movement_type`, `date_from`, `date_to`, `cursor` | `[ {id, variant, batch, movement_type, quantity_delta, unit_cost (perm), reference_type, reference_id, created_by, created_at} ]` | |
-| `stock.opening` | POST `/stock/opening` | `stock.opening` | body: `client_request_id*`, `branch_id`, `items* [ {variant_id*, quantity*, unit_cost*, unit_id, batch_no, expiry_date, manufactured_date} ]` | 201 `{movements_created}` | `VALIDATION_ERROR` (batch needed for batch-tracked product) |
-| `adjustments.post` | POST `/adjustments/{id}/post` | `stock.adjust` | path: `id`. body: `approval_id` (if the shop requires it) | The adjustment, posted. Stock movements are written. | `APPROVAL_REQUIRED`, `NEGATIVE_STOCK_BLOCKED`, `CONFLICT` (already posted) |
+| `stock.opening` | POST `/stock/opening` | `stock.opening` | body: `client_request_id*`, `branch_id`, `items* [ {variant_id*, quantity*, unit_cost*, unit_id, batch_no, expiry_date, manufactured_date} ]` | 201 `{adjustment_id, adjustment_no, movements_created}`. Posted as a `stock_adjustments` document of type `opening` that holds the key (D-032). | `VALIDATION_ERROR` (batch needed for batch-tracked product) |
+| `adjustments.post` | POST `/adjustments/{id}/post` | `stock.adjust` | path: `id`. body: `approval_id` (if the shop requires it) | The adjustment, posted. Stock movements are written. | `APPROVAL_REQUIRED`, `OUT_OF_STOCK` (policy blocks negative stock), `CONFLICT` (already posted) |
 | `counts.items_put` | PUT `/counts/{id}/items` | `stock.count` | path: `id`. body: `items* [ {item_id*, counted_qty*} ]` | The count with updated items | `CONFLICT` (count completed) |
 | `counts.complete` | POST `/counts/{id}/complete` | `stock.count` | path: `id`. body: `approval_id` | The count, completed. Correction movements are written for each difference. | `APPROVAL_REQUIRED` |
 | `transfers.send` | POST `/transfers/{id}/send` | `stock.transfer` | path: `id` | Transfer, status `in_transit`. Stock leaves the sending branch. | `OUT_OF_STOCK` |
@@ -210,8 +244,8 @@ Other operations:
 | `shifts.list` | GET `/shifts` | `shift.view_all` | query: `branch_id`, `register_id`, `user_id`, `status`, `date_from`, `date_to`, `cursor` | `[ shift ]` | |
 | `shifts.cash_move` | POST `/shifts/{id}/cash-movements` | `cash.move` | path: `id`. body: `direction*` ({in, out}), `amount*`, `reason*`, `approval_id` (for cash out above the limit) | 201 `{id, direction, amount, reason, created_at}` | `SHIFT_REQUIRED`, `APPROVAL_REQUIRED` |
 | `shifts.cash_moves` | GET `/shifts/{id}/cash-movements` | `shift.use` or `shift.view_all` | path: `id` | `[ cash movement ]` | |
-| `shifts.summary` | GET `/shifts/{id}/summary` | `shift.use` (own) or `shift.view_all` | path: `id` | `{opening_cash, sales_count, sales_total, by_payment_method [ {method, amount} ], returns_total, voids_count, cash_in, cash_out}` | |
-| `shifts.close` | POST `/shifts/{id}/close` | `shift.use` (own) or `shift.view_all` | path: `id`. body: `counted_cash*`, `note` | `{shift, z_report}`: `expected_cash`, `counted_cash`, `cash_difference`. The Z-report is frozen. | `CONFLICT` (already closed) |
+| `shifts.summary` | GET `/shifts/{id}/summary` | `shift.use` (own) or `shift.view_all` | path: `id` | `{opening_cash, sales_count, sales_total, by_payment_method [ {method, amount} ], returns_total, voids_count, voids_total, cash_in, cash_out, drawer_expenses, drawer_supplier_payments, due_collections, failed_payments, tax_total}` (the same keys the Z-report freezes, D-038) | |
+| `shifts.close` | POST `/shifts/{id}/close` | `shift.use` (own) or `shift.view_all` | path: `id`. body: `counted_cash*`, `note` | `{shift, z_report}`: `expected_cash`, `counted_cash`, `cash_difference`. The Z-report is frozen. | `CONFLICT` (already closed), `PAYMENT_PENDING` (a payment of this shift is still pending, D-042) |
 | `shifts.z_report` | GET `/shifts/{id}/z-report` | `shift.use` (own) or `shift.view_all` | path: `id` | Z-report snapshot: totals by payment method, returns, cash in and out, tax, opening, expected, counted, difference, and printable layout data | `NOT_FOUND` (shift still open) |
 
 ### 4.8 Sales and payments (M5, B1-05 and B2-05)
@@ -222,28 +256,28 @@ Standard resource operations:
 |---|---|---|---|---|---|---|
 | `payment_methods` | `/payment-methods` | list, create, update | `shop.settings.update` (list: any) | `code*` ({cash, card, bkash, nagad, rocket, credit, gift_card, loyalty, store_credit}), `name*`, `name_bn`, `requires_reference`, `is_active` | `is_active` (POS uses `true`) | |
 
-Other operations. The **sale line** input used by several operations is `{variant_id*, unit_id*, quantity*, batch_id, discount {type ({percent, amount}), value}, unit_price (only with sale.price_override)}`. A **payment** input is `{payment_method_id*, amount*, tendered, transaction_ref, gift_card_code, points}`.
+Other operations. The **sale line** input used by several operations is `{variant_id*, unit_id*, quantity*, batch_id, discount {type ({percent, amount}), value}, unit_price (only with sale.price_override)}`. A **payment** input is `{payment_method_id*, amount*, tendered, transaction_ref, confirmed, gift_card_code, points}`. For methods with `requires_reference` (card, MFS), `transaction_ref*` and `confirmed: true` are required: the cashier has checked the slip or MFS confirmation, and the payment is saved as `verified`. There is no pending state at the counter (D-042).
 
 | ID | Method and path | Perm | Input | Output | Errors |
 |---|---|---|---|---|---|
-| `sales.preview` | POST `/sales/preview` | `sale.create` | body: `lines*` (sale lines), `customer_id`, `coupon_code`, `bill_discount {type, value}` | No side effects. `lines [ {..., unit_price, discount_amount, tax_amount, line_total, promotions} ]`, `subtotal`, `discount_total`, `tax_total`, `service_charge`, `rounding_adjustment`, `grand_total`, `warnings [ {code, message} ]` (low stock, over discount limit, expiry) | `COUPON_INVALID` |
-| `sales.create` | POST `/sales` | `sale.create` | body: `client_request_id*`, `status*` ({completed, held}), `lines*`, `customer_id`, `coupon_code`, `bill_discount`, `payments` (required if `completed`), `note`, `approval_id` (if a discount is over the role limit) | 201 sale (see section 5). Repeating `client_request_id` returns the original with 200. Stock, shift totals and ledgers are written in one transaction when `completed`. A `held` sale touches no stock. | `SHIFT_REQUIRED`, `OUT_OF_STOCK`, `NEGATIVE_STOCK_BLOCKED`, `PAYMENT_NOT_COMPLETE`, `APPROVAL_REQUIRED`, `CREDIT_LIMIT_EXCEEDED`, `COUPON_INVALID` |
+| `sales.preview` | POST `/sales/preview` | `sale.create` (discounts apply in the D-052 order; VAT base per D-047) | body: `lines*` (sale lines), `customer_id`, `coupon_code`, `bill_discount {type, value}` | No side effects. `lines [ {..., unit_price, discount_amount, tax_amount, line_total, promotions} ]`, `subtotal`, `discount_total`, `sd_total`, `tax_total` (rounded once per bill, D-026; 0 for turnover-tax and exempt shops, D-060), `service_charge`, `grand_total`, `warnings [ {code, message} ]` (low stock, over discount limit, expiry) | `COUPON_INVALID` |
+| `sales.create` | POST `/sales` | `sale.create` | body: `client_request_id*`, `status*` ({completed, held}), `lines*`, `customer_id`, `coupon_code`, `bill_discount`, `buyer {name, address, bin}` (optional, for a Mushak 6.3 tax invoice, D-060), `payments` (required if `completed`), `note`, `approval_id` (if a discount is over the role limit) | 201 sale (see section 5). Repeating `client_request_id` returns the original with 200. Stock, shift totals and ledgers are written in one transaction when `completed`. A `held` sale touches no stock. | `SHIFT_REQUIRED`, `OUT_OF_STOCK`, `PAYMENT_NOT_COMPLETE`, `APPROVAL_REQUIRED`, `CREDIT_LIMIT_EXCEEDED`, `COUPON_INVALID` |
 | `sales.update_held` | PUT `/sales/{id}` | `sale.create` | path: `id`. body: `lines*`, `customer_id`, `coupon_code`, `bill_discount`, `note` | The held sale | `CONFLICT` (not held) |
-| `sales.complete` | POST `/sales/{id}/complete` | `sale.create` | path: `id`. body: `client_request_id*`, `payments*`, `approval_id` | The completed sale | `SHIFT_REQUIRED`, `OUT_OF_STOCK`, `PAYMENT_NOT_COMPLETE`, `CREDIT_LIMIT_EXCEEDED`, `CONFLICT` (not held) |
+| `sales.complete` | POST `/sales/{id}/complete` | `sale.create` | path: `id`. body: `payments*`, `approval_id` | The completed sale. Locks the held sale; if it is already completed, returns it unchanged with 200 (safe to retry). | `SHIFT_REQUIRED`, `OUT_OF_STOCK`, `PAYMENT_NOT_COMPLETE`, `CREDIT_LIMIT_EXCEEDED`, `CONFLICT` (not held) |
 | `sales.discard_held` | DELETE `/sales/{id}` | `sale.create` | path: `id` | 204 (held sales only; completed sales cannot be deleted) | `CONFLICT` |
 | `sales.list` | GET `/sales` | `sale.create` (own) or `sale.view_all` | query: `status`, `bill_no`, `q`, `branch_id`, `cashier_id`, `customer_id`, `shift_id`, `mine` (bool), `date_from`, `date_to`, `cursor` | `[ {id, bill_no, status, grand_total, paid_total, due_amount, customer {id, name}, cashier {id, name}, sold_at} ]` | |
 | `sales.get` | GET `/sales/{id}` | same as `sales.list` | path: `id` | Sale (section 5) | |
 | `sales.void` | POST `/sales/{id}/void` | `sale.void` or approval | path: `id`. body: `reason*`, `approval_id*` | The sale with status `voided`. Reversing stock movements and payments are written; nothing is deleted. | `SALE_NOT_VOIDABLE` (shift closed or not completed), `APPROVAL_REQUIRED` |
-| `payments.update` | PATCH `/payments/{id}` | `sale.create` | path: `id`. body: `verification_status` ({pending, verified, failed}), `transaction_ref` | The payment | `CONFLICT` |
+| `payments.update` | PATCH `/payments/{id}` | `sale.create` with approval | path: `id`. body: `verification_status*` ({failed}), `reason*`, `approval_id*` (action `payment_failed`) | The payment, now `failed`. The sale is unchanged; the amount becomes customer due if a customer is attached, otherwise a loss on the payment's shift (D-042). | `CONFLICT` (already failed, or not a card or MFS payment), `APPROVAL_REQUIRED` |
 
 ### 4.9 Receipts and labels (M6, B1-06 and B2-06)
 
 | ID | Method and path | Perm | Input | Output | Errors |
 |---|---|---|---|---|---|
-| `receipts.get` | GET `/sales/{id}/receipt` | same as `sales.get` | path: `id`. query: `lang` ({bn, en, both}) | `{shop {name, name_bn, bin_number, phone, email}, branch {name, address, phone}, template {paper_width, header_text, footer_text, show_qr, logo_url, layout}, bill_no, sold_at, cashier_name, customer, lines [ {name, name_bn, quantity, unit, unit_price, discount, line_total} ], totals, tax_breakdown [ {rate, taxable, tax} ], payments, change_given, qr_payload, is_duplicate, print_count}` | |
+| `receipts.get` | GET `/sales/{id}/receipt` | same as `sales.get` | path: `id`. query: `lang` ({en}; `bn` and `both` reserved for later, D-040) | `{shop {name, name_bn, bin_number, phone, email, vat_regime}, buyer {name, address, bin} or null (Mushak 6.3 fields, D-060), sd_total, branch {name, address, phone}, template {paper_width, header_text, footer_text, show_qr, logo_url, layout}, bill_no, sold_at, cashier_name, customer, lines [ {name, name_bn, quantity, unit, unit_price, discount, line_total} ], totals, tax_breakdown [ {rate, taxable, tax} ], payments, change_given, qr_payload, is_duplicate, print_count}` | |
 | `receipts.printed` | POST `/sales/{id}/receipt/printed` | same | path: `id` | `{print_count}`. The server marks later copies as duplicates. | |
 | `receipt_templates.get` | GET `/receipt-templates` | `shop.settings.update` | query: `branch_id` (empty = shop default) | The effective template and which level it comes from (`branch` or `shop`) | |
-| `receipt_templates.put` | PUT `/receipt-templates` | `shop.settings.update` | body: `branch_id`, `paper_width*` ({58, 80}), `language*` ({bn, en, both}), `header_text`, `footer_text`, `show_qr`, `layout` | The template | |
+| `receipt_templates.put` | PUT `/receipt-templates` | `shop.settings.update` | body: `branch_id`, `paper_width*` ({58, 80}), `language*` ({en} for now, D-040), `header_text`, `footer_text`, `show_qr`, `layout` | The template | |
 | `receipt_templates.logo` | PUT `/receipt-templates/logo` | `shop.settings.update` | multipart: `file*` (png or jpg), `branch_id` | `{logo_url}` | |
 | `labels.data` | GET `/labels` | `catalog.view` | query: `variant_ids*` (comma list), `copies` | `[ {variant_id, name, name_bn, sku, barcode, price} ]` repeated by `copies` | |
 
@@ -262,7 +296,7 @@ Standard resource operations:
 | Resource | Path | Ops | Perm | Create and update fields | List filters | Notes |
 |---|---|---|---|---|---|---|
 | `customer_groups` | `/customer-groups` | list, create, get, update, delete | `customer.manage` (list: `customer.view`) | `name*`, `discount_percent` | `q` | |
-| `customers` | `/customers` | list, create, get, update | `customer.manage` (list, get: `customer.view`) | `customer_group_id`, `name*`, `phone*` (unique in the shop), `email`, `address`, `birthday`, `credit_limit`, `status` | `q`, `group_id`, `has_due` (bool), `status` | Output includes `due_balance`, `store_credit_balance`, `loyalty_points` |
+| `customers` | `/customers` | list, create, get, update | `customer.manage` (list, get: `customer.view`) | `customer_group_id`, `name*`, `phone*` (unique in the shop), `email`, `address`, `birthday`, `credit_limit`, `status` ({active, inactive}) | `q`, `group_id`, `has_due` (bool), `status` | Output includes `due_balance`, `store_credit_balance`, `loyalty_points` |
 | `gift_cards` | `/gift-cards` | list, create, get, update | `giftcard.manage` | create: `code` (auto if empty), `initial_value*`, `customer_id`, `expires_at`. update: `status` ({cancelled}), `expires_at` | `status`, `customer_id`, `q` | `get` includes the transaction history |
 
 Other operations:
@@ -271,6 +305,7 @@ Other operations:
 |---|---|---|---|---|---|
 | `customer_groups.prices_get` | GET `/customer-groups/{id}/prices` | `customer.view` | path: `id` | `[ {variant, price} ]` | |
 | `customer_groups.prices_put` | PUT `/customer-groups/{id}/prices` | `customer.manage` | path: `id`. body: `prices* [ {variant_id*, price*} ]` (replaces the set) | `prices` | |
+| `customers.anonymize` | POST `/customers/{id}/anonymize` | `customer.manage` | path: `id`. body: `reason*` | 204. Clears name, phone, email, address and birthday and sets status `deleted`; sales and ledgers stay (D-054). | `CONFLICT` (due or store credit not zero) |
 | `customers.lookup` | GET `/customers/lookup` | `customer.view` or `sale.create` | query: `phone` or `q` | `[ {id, name, phone, group {id, name}, loyalty_points, due_balance, store_credit_balance, credit_limit} ]` | |
 | `customers.sales` | GET `/customers/{id}/sales` | `customer.view` | path: `id`. query: `cursor` | `[ sale summary ]` | |
 | `customers.ledger` | GET `/customers/{id}/ledger` | `customer.view` | path: `id`. query: `date_from`, `date_to`, `cursor` | `[ {id, entry_type, amount, balance_after, sale_id, created_at} ]` | |
@@ -288,10 +323,10 @@ Gift card and loyalty redemption happen inside `sales.create` and `sales.complet
 | ID | Method and path | Perm | Input | Output | Errors |
 |---|---|---|---|---|---|
 | `sales.returnable` | GET `/sales/{id}/returnable` | `return.create` | path: `id` | `{within_window, window_ends_at, lines [ {sale_item_id, name, sold_qty, returned_qty, returnable_qty, unit_price} ]}` | |
-| `returns.create` | POST `/returns` | `return.create` | body: `client_request_id*`, `sale_id*`, `lines* [ {sale_item_id*, quantity*, item_condition* ({good, damaged})} ]`, `refund_type*` ({cash_back, store_credit, exchange}), `refund_payment_method_id` (cash back), `exchange_sale` (a `sales.create` body, for exchange), `reason`, `approval_id` | 201 `{id, return_no, refund_total, refund_type, payments, exchange_sale_id}`. Good items go back to stock; damaged items go to a loss adjustment. | `RETURN_WINDOW_EXCEEDED`, `APPROVAL_REQUIRED`, `SHIFT_REQUIRED`, `VALIDATION_ERROR` (more than sold) |
+| `returns.create` | POST `/returns` | `return.create` | body: `client_request_id*`, `sale_id*`, `lines* [ {sale_item_id*, quantity*, item_condition* ({good, damaged})} ]`, `refund_type*` ({cash_back, store_credit, exchange}), `refund_payment_method_id` (cash back; must be cash at launch, whatever the original method, D-051), `exchange_sale` (a `sales.create` body, for exchange), `reason`, `approval_id` | 201 `{id, return_no, credit_note_no (when the sale has a buyer BIN, D-060), refund_total, refund_type, payments, exchange_sale_id}`. Good items go back to stock; damaged items go to a loss adjustment. | `RETURN_WINDOW_EXCEEDED`, `APPROVAL_REQUIRED`, `SHIFT_REQUIRED`, `VALIDATION_ERROR` (more than sold) |
 | `returns.list` | GET `/returns` | `return.create` (own) or `sale.view_all` | query: `sale_id`, `branch_id`, `date_from`, `date_to`, `cursor` | `[ {id, return_no, sale_id, refund_total, refund_type, created_at} ]` | |
 | `returns.get` | GET `/returns/{id}` | same | path: `id` | Return with lines, payments and approver | |
-| `returns.slip` | GET `/returns/{id}/slip` | same | path: `id`. query: `lang` | Printable refund slip data (shop, return number, lines, refund total, method) | |
+| `returns.slip` | GET `/returns/{id}/slip` | same | path: `id`. query: `lang` | Printable refund slip data (shop, return number, credit note number when issued, lines with VAT and SD, refund total, method) | |
 
 ### 4.13 Suppliers and purchasing (M10, B2-10 and B1-10)
 
@@ -301,7 +336,7 @@ Standard resource operations:
 |---|---|---|---|---|---|---|
 | `suppliers` | `/suppliers` | list, create, get, update | `supplier.manage` | `name*`, `contact_person`, `phone`, `email`, `address`, `bin_number`, `status` | `q`, `status`, `has_payable` | Output includes `payable_balance` |
 | `purchase_orders` | `/purchase-orders` | list, create, get, update | `purchase.manage` | `supplier_id*`, `order_date*`, `expected_date`, `items* [ {variant_id*, unit_id*, qty_ordered*, unit_cost*} ]`, `note`. `update` only while `draft`. | `supplier_id`, `status`, `date_from`, `date_to` | Statuses: draft, sent, partially_received, received, cancelled |
-| `goods_receipts` | `/goods-receipts` | list, get, create | `purchase.receive` | create: `client_request_id*`, `supplier_id*`, `purchase_order_id`, `supplier_invoice_no`, `received_at`, `discount_total`, `vat_total`, `items* [ {variant_id*, unit_id*, quantity*, unit_cost*, purchase_order_item_id, batch_no, expiry_date, manufactured_date} ]` | `supplier_id`, `purchase_order_id`, `date_from`, `date_to` | `create` posts stock, updates average cost and the supplier ledger in one transaction. Output has `subtotal`, `discount_total`, `vat_total`, `total`. |
+| `goods_receipts` | `/goods-receipts` | list, get, create | `purchase.receive` | create: `client_request_id*`, `supplier_id*`, `purchase_order_id`, `supplier_invoice_no`, `received_at`, `discount_total`, `sd_total`, `vat_total`, `items* [ {variant_id*, unit_id*, quantity*, unit_cost*, purchase_order_item_id, batch_no, expiry_date, manufactured_date} ]` | `supplier_id`, `purchase_order_id`, `date_from`, `date_to` | `create` posts stock, updates average cost and the supplier ledger in one transaction. Output has `subtotal`, `discount_total`, `sd_total`, `vat_total`, `total`. |
 | `purchase_returns` | `/purchase-returns` | list, get, create | `purchase.manage` | create: `supplier_id*`, `goods_receipt_id`, `items* [ {variant_id*, batch_id, quantity*, unit_cost*} ]`, `reason` | `supplier_id`, `date_from`, `date_to` | Reduces stock and the amount owed |
 
 Other operations:
@@ -309,7 +344,7 @@ Other operations:
 | ID | Method and path | Perm | Input | Output | Errors |
 |---|---|---|---|---|---|
 | `suppliers.ledger` | GET `/suppliers/{id}/ledger` | `supplier.manage` | path: `id`. query: `date_from`, `date_to`, `cursor` | `[ {id, entry_type, amount, balance_after, created_at} ]` | |
-| `supplier_payments.create` | POST `/suppliers/{id}/payments` | `supplier.manage` | path: `id`. body: `client_request_id*`, `amount*`, `payment_method_id*`, `branch_id`, `reference` | 201 `{id, amount, payable_balance_after}` | `VALIDATION_ERROR` |
+| `supplier_payments.create` | POST `/suppliers/{id}/payments` | `supplier.manage` | path: `id`. body: `client_request_id*`, `amount*`, `payment_method_id*`, `branch_id`, `reference`, `from_drawer` (bool; links the payment to the open shift and counts it in expected cash, D-038) | 201 `{id, amount, payable_balance_after}` | `VALIDATION_ERROR` |
 | `supplier_payments.list` | GET `/suppliers/{id}/payments` | `supplier.manage` | path: `id`. query: `cursor` | `[ {id, amount, method, reference, paid_at} ]` | |
 | `purchase_orders.send` | POST `/purchase-orders/{id}/send` | `purchase.manage` | path: `id` | PO, status `sent` | `CONFLICT` |
 | `purchase_orders.cancel` | POST `/purchase-orders/{id}/cancel` | `purchase.manage` | path: `id` | PO, status `cancelled` | `CONFLICT` (already received) |
@@ -345,6 +380,7 @@ Other operations:
 
 | ID | Method and path | Perm | Input | Output | Errors |
 |---|---|---|---|---|---|
+| `jobs.get` | GET `/jobs/{id}` | any | path: `id` | `{id, type ({shop_export, product_import}), status ({queued, running, done, failed}), progress, result_url (signed), errors}` from `background_jobs` (D-035). Only jobs of the current shop. | |
 | `notifications.list` | GET `/notifications` | `notification.view` | query: `is_read`, `notification_type`, `cursor` | `[ {id, notification_type ({low_stock, expiry, due_overdue, shift_difference, system}), title, message, entity_type, entity_id, is_read, created_at} ]` | |
 | `notifications.unread_count` | GET `/notifications/unread-count` | `notification.view` | none | `{count}` | |
 | `notifications.read` | POST `/notifications/{id}/read` | `notification.view` | path: `id` | `{is_read, read_at}` | |
@@ -353,7 +389,7 @@ Other operations:
 | `reports.top_products` | GET `/reports/products/top` | `report.sales` | query: `order*` ({best, worst}), `limit`, `date_from*`, `date_to*`, `branch_id` | `[ {variant, quantity_sold, sales_total} ]` | |
 | `reports.profit_loss` | GET `/reports/profit-loss` | `report.profit` | query: `date_from*`, `date_to*`, `branch_id` | `{sales, returns, cost_of_goods, gross_profit, expenses_by_category [ {category, amount} ], net_profit}` | |
 | `reports.dues` | GET `/reports/dues` | `report.sales` | query: `type*` ({customer, supplier}), `as_of` | `{rows [ {party, balance, oldest_date} ], total}` | |
-| `reports.vat` | GET `/reports/vat` | `report.vat` | query: `month*` (YYYY-MM), `branch_id` | `{sales_vat_by_rate [ {rate, taxable, tax} ], purchase_vat_total, net_vat_payable, bills_count}` (the data for the NBR form) | |
+| `reports.vat` | GET `/reports/vat` | `report.vat` | query: `month*` (YYYY-MM), `branch_id` | query also `register` ({summary, sales, purchases}, default summary). `summary`: `{vat_regime, sales_by_tax_type [ {tax_type, rate, taxable, sd, vat} ], sd_total, sales_vat_total, purchase_vat_total, input_credit (standard regime only), net_vat_payable, turnover, turnover_tax (turnover-tax regime), bills_count}` (the data for Mushak 9.1). `sales`: one row per bill for the sales register (Mushak 6.2). `purchases`: one row per goods receipt with supplier BIN for the purchase register (Mushak 6.1). D-060 | |
 | `reports.expiry` | GET `/reports/expiry` | `report.stock` | query: `within_days` (default 30), `branch_id`, `include_expired` | `[ {variant, batch_no, expiry_date, quantity, value} ]` | |
 | `reports.export` | GET `/reports/{name}/export` | `report.export` | path: `name` ({sales, sales-breakdown, top-products, profit-loss, dues, vat, expiry, stock}). query: `format*` ({pdf, xlsx}) plus the same filters as that report | file download | `VALIDATION_ERROR` |
 
@@ -361,7 +397,7 @@ Other operations:
 
 | ID | Method and path | Perm | Input | Output | Errors |
 |---|---|---|---|---|---|
-| `shop.export` | POST `/shop/export` | `data.export` | body: `include [ {products, customers, suppliers, sales, stock, ...} ]` (empty = everything) | 202 `{job_id}`. Poll `jobs.get`; `result_url` downloads an archive of this shop's data only. | |
+| `shop.export` | POST `/shop/export` | `data.export` | body: `include [ {products, customers, suppliers, sales, stock, ...} ]` (empty = everything) | 202 `{job_id}`. Poll `jobs.get`; `result_url` (signed) downloads an archive of this shop's data only. | |
 | `health.live` | GET `/health/live` | public | none | `{status: "ok"}` | |
 | `health.ready` | GET `/health/ready` | public | none | `{status, database, redis}` (redis once introduced) | 503 |
 
@@ -369,7 +405,7 @@ Other operations:
 
 Short shapes used in many responses. Full types come from the schema.
 
-**Sale**: `{id, bill_no, status ({held, completed, voided, partially_returned, returned}), branch {id, name}, register {id, name}, shift_id, cashier {id, name}, customer {id, name} or null, lines [ {id, variant_id, name, name_bn, sku, unit {id, code}, quantity, unit_price, discount_amount, tax_rate_percent, tax_amount, line_total, batch {id, batch_no, expiry_date} or null} ], subtotal, discount_total, tax_total, service_charge, rounding_adjustment, grand_total, paid_total, change_given, due_amount, payments [ {id, method, amount, tendered, transaction_ref, verification_status} ], coupon_code, promotions [ {promotion_id, name, discount_amount} ], print_count, note, sold_at, voided_by, void_reason}`
+**Sale**: `{id, bill_no, status ({held, completed, voided, partially_returned, returned}), branch {id, name}, register {id, name}, shift_id, cashier {id, name}, customer {id, name} or null, lines [ {id, variant_id, name, name_bn, sku, unit {id, code}, quantity, unit_price, discount_amount, tax_type, sd_percent, sd_amount, tax_rate_percent, tax_amount, line_total, batch {id, batch_no, expiry_date} or null} ], subtotal, discount_total, tax_total, sd_total, service_charge, grand_total, paid_total, change_given, due_amount, payments [ {id, method, amount, tendered, transaction_ref, verification_status} ], coupon_code, promotions [ {promotion_id, name, discount_amount} ], buyer {name, address, bin} or null, print_count, note, sold_at, voided_by, voided_at, void_reason}`
 
 **Shift**: `{id, branch, register, user {id, name}, status ({open, closed}), opening_cash, expected_cash (restricted), counted_cash, cash_difference, opened_at, closed_at}`
 
@@ -377,4 +413,4 @@ Short shapes used in many responses. Full types come from the schema.
 
 ## 6. Counts
 
-231 operations in total: 124 single operations (rows with their own ID) and 107 standard resource operations (list, create, update, delete and, where needed, get, on 29 resources). Expect small changes as the OpenAPI schema is written.
+225 operations in total: 118 single operations (rows with their own ID) and 107 standard resource operations (list, create, update, delete and, where needed, get, on 29 resources). Expect small changes as the OpenAPI schema is written.
