@@ -1,0 +1,67 @@
+# Staging and production backend on one VM (D-056, D-061). The deploy workflow copies this file and
+# postgres/init-roles.sh to /opt/pos on the VM; /opt/pos/.env (root-only, written from GitHub
+# Actions secrets) holds every value. See docs/DEPLOY.md.
+#
+#   db           PostgreSQL 17. No published port: only the app reaches it, on the internal network.
+#   migrate      One-off: `docker compose run --rm migrate` applies migrations as the migration role.
+#   app          Gunicorn, published on 127.0.0.1:8000 only.
+# Cloudflare Tunnel runs on the VM itself as the cloudflared system service, not in this file, so
+# SSH through Cloudflare Access keeps working while containers are replaced. It is the only way in:
+# api.<domain> -> http://localhost:8000, ssh.<domain> -> ssh://localhost:22.
+name: pos
+
+x-backend: &backend
+  image: ${BACKEND_IMAGE:?set BACKEND_IMAGE}
+  env_file: .env
+  environment:
+    POSTGRES_HOST: db
+    POSTGRES_PORT: "5432"
+  depends_on:
+    db:
+      condition: service_healthy
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-pos}
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      DB_MIGRATION_USER: ${DB_MIGRATION_USER:-pos_migrator}
+      DB_MIGRATION_PASSWORD: ${DB_MIGRATION_PASSWORD:?}
+      DB_APP_USER: ${DB_APP_USER:-pos_app}
+      DB_APP_PASSWORD: ${DB_APP_PASSWORD:?}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./init-roles.sh:/docker-entrypoint-initdb.d/10-init-roles.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  migrate:
+    <<: *backend
+    command: ["python", "manage.py", "migrate", "--database=migrator", "--noinput"]
+    profiles: ["tools"]
+
+  app:
+    <<: *backend
+    restart: unless-stopped
+    # Loopback only: the cloudflared service on the VM forwards api.<domain> here.
+    ports:
+      - "127.0.0.1:8000:8000"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health/ready', timeout=3)"
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 15s
+
+volumes:
+  pgdata:
