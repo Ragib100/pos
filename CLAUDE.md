@@ -88,7 +88,7 @@ These come from the design. Never break them without asking first.
 - Django has no native composite foreign key. Enforce "same shop" references with database constraints in migrations and cover them with tests.
 - RLS policies, partial indexes and constraints Django cannot express go in migrations with `RunSQL` (with a reverse).
 - Never edit a migration that has been applied or committed. Add a new one.
-- Every new tenant table needs: `shop_id`, an RLS policy in its migration, an index starting with `shop_id`, and a cross-tenant isolation test.
+- Every new tenant table needs: `shop_id`, an RLS policy in its migration (`apps.core.rls.enable_rls`), an index starting with `shop_id` (`apps.core.indexes.shop_index`), and a cross-tenant isolation test (`apps.core.testing.TenantTestCase`). Tests fail when a table lacks either (D-073).
 - User-facing text is translatable (Bangla `bn` and English `en`). Names that appear on receipts have `name` and `name_bn`.
 
 ## API conventions (DRF)

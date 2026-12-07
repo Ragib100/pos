@@ -85,6 +85,7 @@ A record of the choices that shape the system, with the reasons, so they are not
 | D-070 | Frontend design system, forms, fonts and language | Accepted |
 | D-071 | Database roles, the core app and running tests as the app role | Accepted |
 | D-072 | Staging and the Vercel project come at the end; M0 checks the proxy without `/me` | Accepted |
+| D-073 | M0 checks: shop-first indexes, import boundaries, test fixtures and seed steps | Accepted |
 
 ---
 
@@ -961,6 +962,19 @@ A record of the choices that shape the system, with the reasons, so they are not
 - **M0 exit criterion:** an API call (`health.live`) reaches the backend through the Next.js proxy, instead of a stub login reaching `/me`. A stub `/me` would be thrown away in B1-01; the `/me` check through the proxy moves to M1, where `auth.me` is built.
 
 **Consequences:** Until staging exists, Vercel preview deployments do not call a staging API (D-056, D-061), and frontend integration tests run only against the mock (D-030). Hosting problems show up late, so the setup must leave time before M14. The ruleset for `main` is not enforced until then, so the CI status-push check is the only guard on direct pushes.
+
+---
+
+## D-073: M0 checks: shop-first indexes, import boundaries, test fixtures and seed steps
+**Status:** Accepted. Extends D-071 (B2-00, done by Ragib for Rashed with his agreement).
+
+**Decision:**
+- **Indexes:** `apps.core.indexes.shop_index(*fields)` builds a `Meta.indexes` entry that starts with `shop`. A test fails when any table with `shop_id` has no index whose first column is `shop_id` (`tables_missing_shop_index`), next to the RLS coverage test.
+- **Import boundaries** are a unit test over the source (`apps.core.import_rules`), not a separate tool. Outside `tests/` and `migrations/`, an app may import another app only as `apps.<app>.services` or `apps.<app>.selectors`, only from a lower layer, `audit.services` from anywhere, and `core` from anywhere; `core` imports no app. The layers live in `LAYERS`; a new app must be added there or the test fails.
+- **Test fixtures:** `apps.core.testing.TenantTestCase` gives three shops (grocery, pharmacy, clothing) with fixed ids and the helpers `use_shops` and `assertOnlyShops`; `migrator_table` makes throwaway tables for database-rule tests. Until the `shops` table exists the shops are ids only; B1-01 adds the matching rows with the same ids.
+- **Seeding:** `manage.py seed` (`make seed`) refuses to run when `APP_ENV=production` and runs the functions listed in `settings.SEED_STEPS` in order, each `step(rng, log)` with one `random.Random` of a fixed seed (`--random-seed` to change it). Each task that owns demo data adds its step (presets B2-01, shops B1-01, catalogs B2-13).
+
+**Consequences:** Every tenant table migration needs `enable_rls` and a `shop_index`, or the coverage tests fail. Cross-app shortcuts fail the unit tests in CI. Seed data stays in the app that owns it.
 
 ---
 

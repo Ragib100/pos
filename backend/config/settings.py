@@ -141,6 +141,11 @@ LOCALE_PATHS = [BASE_DIR / "locale"]
 USE_I18N = True
 TIME_ZONE = "UTC"
 USE_TZ = True
+# Default for a new shop's time zone (shops.timezone, D-066); times are shown per shop.
+SHOP_DEFAULT_TIMEZONE = "Asia/Dhaka"
+
+# make seed (D-058): dotted paths to seed steps, run in order. Each owning task adds its step.
+SEED_STEPS: list[str] = []
 
 STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"

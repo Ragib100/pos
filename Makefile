@@ -73,5 +73,5 @@ format: ## Format backend code with ruff
 schema: ## Regenerate the committed OpenAPI contract
 	$(BACKEND) python manage.py spectacular --file ../contracts/schema.yml
 
-seed: ## Demo shops for every preset (arrives in M1; refuses production, D-058)
-	@echo "make seed arrives with the presets in M1 (D-058)."; exit 1
+seed: ## Demo shops for every preset (refuses production, D-058)
+	$(BACKEND) python manage.py seed
