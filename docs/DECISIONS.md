@@ -82,6 +82,7 @@ A record of the choices that shape the system, with the reasons, so they are not
 | D-067 | Shop billing, terms and privacy, support | Accepted |
 | D-068 | Remaining small decisions | Accepted |
 | D-069 | Lanes and handoff messages | Accepted |
+| D-070 | Database roles, the core app and running tests as the app role | Accepted |
 
 ---
 
@@ -915,6 +916,21 @@ A record of the choices that shape the system, with the reasons, so they are not
 - A task waiting on a handoff stays `[~]`, with a Log line if it is blocked.
 
 **Consequences:** Cross-lane work takes one extra round trip between people. Every change is made by its module's maintainer, so ownership is clear. Code from before this decision (the B1-00 skeleton, which created `frontend/` and `contracts/`) is not moved.
+
+---
+
+## D-070: Database roles, the core app and running tests as the app role
+**Status:** Accepted. Implements CLAUDE.md rule 3, D-004 and D-031 (B1-00).
+
+**Decision:**
+- **Roles** are created outside migrations by `infra/postgres/init-roles.sh` (Docker on first start, CI, and once on each VM): `pos_migrator` owns the database and every table and runs migrations (`CREATEDB` for the test runner); `pos_app` is what Django connects as (no superuser, no owner, no `BYPASSRLS`, no `CREATEDB`); `pos_auth` cannot log in, has `BYPASSRLS` and will own the D-031 lookup functions (the migration role is a member so it can create them).
+- **Table rights** come from the first migration (`core.0001`), which grants the app role `SELECT, INSERT, UPDATE, DELETE` on every table the migration role creates, through default privileges. No DDL, no `TRUNCATE`, so the app role cannot switch RLS off. Ledger tables revoke more for themselves later.
+- **Two database aliases** on one database: `default` (app role) for all code and tests, `migrator` (migration role) only for `migrate --database=migrator`.
+- **Tests run as the app role.** A custom test runner creates and migrates the test database as the migration role, then switches `default` back to the app role. Only in the test database the app role also gets `TRUNCATE`, which `TransactionTestCase` needs. Test DDL (throwaway tables) uses a separate migration-role connection.
+- **A `core` app** below `audit` holds shared foundations with no business tables: `BaseModel` and `TenantModel` (UUIDv7 keys, timestamps, `shop`), the tenant context (`set_shop_context`, `shop_context`), the RLS migration helper (`enable_rls`) and coverage check (`tables_missing_rls`), the privileges migration and the health checks. Every app may import it; it imports none of them.
+- **No Django admin, Django sessions or messages.** API sessions are our own (D-020), and the admin could not see tenant rows under RLS. DRF has no default authentication class until B1-01, and the default permission is "authenticated", so a view that forgets to choose is closed.
+
+**Consequences:** Plain `manage.py migrate` fails (the app role cannot create tables), which keeps migrations on the migration role. A new environment runs `init-roles.sh` once before the first migration. Every tenant table's migration calls `enable_rls`, and the RLS coverage test fails until it does.
 
 ---
 

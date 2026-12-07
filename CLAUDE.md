@@ -35,8 +35,8 @@ If code and docs disagree, stop and ask. If you change a design (table, column, 
 
 ## Architecture
 
-- **Modular monolith.** One Django project, one deployable. Each domain is a Django app under `backend/apps/`: `accounts` (users, shops, branches, roles, approvals, shifts), `catalog` (including customer-group prices), `inventory`, `sales`, `customers`, `purchasing`, `promotions`, `audit`, and a read-only `reports` app. Table ownership and layers per app are in `docs/ARCHITECTURE.md` (D-034).
-- Apps talk to each other through their `services.py` (writes) and `selectors.py` (reads) only, and only downwards through the layers: `audit` < `accounts` < `catalog` < `inventory`, `customers`, `promotions` < `sales`, `purchasing` < `reports`. Any app may call `audit.services`. Do not write to another app's models directly. Do not import another app's views or serializers.
+- **Modular monolith.** One Django project, one deployable. Each domain is a Django app under `backend/apps/`: `accounts` (users, shops, branches, roles, approvals, shifts), `catalog` (including customer-group prices), `inventory`, `sales`, `customers`, `purchasing`, `promotions`, `audit`, and a read-only `reports` app. Below them all, `core` holds shared foundations and no business tables: base models, tenant context, RLS helper, privileges, health checks (D-070). Table ownership and layers per app are in `docs/ARCHITECTURE.md` (D-034).
+- Apps talk to each other through their `services.py` (writes) and `selectors.py` (reads) only, and only downwards through the layers: `core` < `audit` < `accounts` < `catalog` < `inventory`, `customers`, `promotions` < `sales`, `purchasing` < `reports`. Any app may call `audit.services`. Do not write to another app's models directly. Do not import another app's views or serializers.
 - One shared PostgreSQL database and schema. Tenant isolation uses a `shop_id` column plus Row-Level Security (RLS).
 - No microservices. Notifications, reporting and background jobs may be split out later, not now.
 
@@ -128,17 +128,18 @@ These come from the design. Never break them without asking first.
 
 ## Commands
 
-Run from `backend/`. Update these once the project is scaffolded; the `make` targets in the layout above arrive with task B1-00.
+Run from the repository root (`Makefile`, B1-00). The database runs in Docker; backend commands run in `backend/` with uv.
 
 ```bash
-python manage.py runserver          # dev server
-python manage.py makemigrations     # create migrations
-python manage.py migrate            # apply migrations
-python manage.py test               # run all tests
-python manage.py test --tag=unit     # unit tests only
-python manage.py test --tag=integration   # integration tests only
-python manage.py spectacular --file ../contracts/schema.yml   # regenerate the OpenAPI contract (committed in contracts/)
+make env                # create backend/.env with random secrets (once)
+make up                 # PostgreSQL 17 (roles from infra/postgres/init-roles.sh) and the Django dev server
+make migrate            # migrations, as the migration role: manage.py migrate --database=migrator
+make test               # all tests; make test-unit, make test-integration for one kind
+make lint               # ruff, mypy, ESLint, TypeScript
+make schema             # regenerate contracts/schema.yml (commit it)
 ```
+
+Two database aliases (D-070): `default` is the limited app role used by all code and every test; `migrator` is the migration role, used only by `migrate --database=migrator` and the test runner's database setup. Never point app code at `migrator`. Plain `manage.py migrate` fails by design (the app role cannot create tables).
 
 ## How to work
 

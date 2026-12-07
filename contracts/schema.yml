@@ -2,5 +2,59 @@ openapi: 3.0.3
 info:
   title: POS API
   version: 1.0.0
-paths: {}
-components: {}
+paths:
+  /api/v1/health/live:
+    get:
+      operationId: health_live
+      summary: The process is up
+      tags:
+      - health
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthLive'
+          description: ''
+  /api/v1/health/ready:
+    get:
+      operationId: health_ready
+      summary: The API can serve requests (database reachable)
+      tags:
+      - health
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthReady'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthReady'
+          description: ''
+components:
+  schemas:
+    HealthLive:
+      type: object
+      properties:
+        status:
+          type: string
+      required:
+      - status
+    HealthReady:
+      type: object
+      properties:
+        status:
+          type: string
+        database:
+          type: string
+      required:
+      - database
+      - status

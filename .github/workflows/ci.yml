@@ -75,13 +75,12 @@ jobs:
       POSTGRES_PORT: "5432"
       POSTGRES_DB: pos
       POSTGRES_PASSWORD: postgres
-      # TODO(B1-00): create the separate pos_migrator and pos_app roles (CLAUDE.md rule 3, D-031),
-      # run migrations as pos_migrator and the tests as pos_app so RLS applies. Until the roles
-      # exist, CI connects as the container superuser.
-      DB_MIGRATION_USER: postgres
-      DB_MIGRATION_PASSWORD: postgres
-      DB_APP_USER: postgres
-      DB_APP_PASSWORD: postgres
+      # The same roles as every environment (CLAUDE.md rule 3, D-070): migrations run as
+      # pos_migrator, tests run as the limited pos_app so RLS applies.
+      DB_MIGRATION_USER: pos_migrator
+      DB_MIGRATION_PASSWORD: ci-migrator
+      DB_APP_USER: pos_app
+      DB_APP_PASSWORD: ci-app
       # Required by settings.py when DEBUG is off (D-056). Not a real secret.
       PROXY_SECRET: ci-not-secret
     steps:
@@ -95,6 +94,14 @@ jobs:
 
       - name: Install dependencies
         run: uv sync --locked
+
+      - name: Create database roles
+        working-directory: .
+        env:
+          PGHOST: localhost
+          PGUSER: postgres
+          PGPASSWORD: postgres
+        run: infra/postgres/init-roles.sh
 
       - name: Lint (ruff)
         run: uv run ruff check .
@@ -111,8 +118,8 @@ jobs:
       - name: No missing migrations
         run: uv run python manage.py makemigrations --check --dry-run
 
-      - name: Apply migrations
-        run: uv run python manage.py migrate --noinput
+      - name: Apply migrations (as the migration role)
+        run: uv run python manage.py migrate --database=migrator --noinput
 
       - name: Unit tests
         run: uv run python manage.py test --tag=unit --noinput
