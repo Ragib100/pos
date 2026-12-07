@@ -1,0 +1,237 @@
+# CI for the monorepo (D-022, D-030, D-062, D-064).
+# Path filters run only the side that changed: a frontend-only change does not test the backend,
+# and the reverse. A change to contracts/ runs both, since both depend on the schema.
+# The "ci" job at the end is the single check to require on main (D-064): it passes when every
+# job that ran passed, and treats jobs skipped by the path filters as passing.
+
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  changes:
+    name: Detect changes
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      backend: ${{ steps.filter.outputs.backend }}
+      frontend: ${{ steps.filter.outputs.frontend }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            backend:
+              - 'backend/**'
+              - 'contracts/**'
+              - 'infra/**'
+              - '.github/workflows/ci.yml'
+            frontend:
+              - 'frontend/**'
+              - 'contracts/**'
+              - '.github/workflows/ci.yml'
+
+  backend:
+    name: Backend
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: pos
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      APP_ENV: ci
+      DJANGO_SETTINGS_MODULE: config.settings
+      DJANGO_SECRET_KEY: ci-not-secret
+      DJANGO_DEBUG: "false"
+      POSTGRES_HOST: localhost
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: pos
+      POSTGRES_PASSWORD: postgres
+      # TODO(B1-00): create the separate pos_migrator and pos_app roles (CLAUDE.md rule 3, D-031),
+      # run migrations as pos_migrator and the tests as pos_app so RLS applies. Until the roles
+      # exist, CI connects as the container superuser.
+      DB_MIGRATION_USER: postgres
+      DB_MIGRATION_PASSWORD: postgres
+      DB_APP_USER: postgres
+      DB_APP_PASSWORD: postgres
+      # Required by settings.py when DEBUG is off (D-056). Not a real secret.
+      PROXY_SECRET: ci-not-secret
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.14"
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+
+      - name: Install dependencies
+        run: uv sync --locked
+
+      - name: Lint (ruff)
+        run: uv run ruff check .
+
+      - name: Format check (ruff)
+        run: uv run ruff format --check .
+
+      - name: Type check (mypy on services and selectors)
+        run: uv run mypy
+
+      - name: Django system checks
+        run: uv run python manage.py check --fail-level WARNING
+
+      - name: No missing migrations
+        run: uv run python manage.py makemigrations --check --dry-run
+
+      - name: Apply migrations
+        run: uv run python manage.py migrate --noinput
+
+      - name: Unit tests
+        run: uv run python manage.py test --tag=unit --noinput
+
+      - name: Integration tests
+        run: uv run python manage.py test --tag=integration --noinput
+
+      - name: OpenAPI schema is current
+        run: |
+          uv run python manage.py spectacular --file "$RUNNER_TEMP/schema.yml"
+          if ! diff -u ../contracts/schema.yml "$RUNNER_TEMP/schema.yml"; then
+            echo "::error file=contracts/schema.yml::contracts/schema.yml is out of date. Run 'python manage.py spectacular --file ../contracts/schema.yml' in backend/ and commit it."
+            exit 1
+          fi
+
+  frontend:
+    name: Frontend
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: frontend/package.json
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint (ESLint)
+        run: pnpm lint
+
+      # next typegen writes the route types (LayoutProps, PageProps) into .next/types,
+      # which tsc needs on a fresh checkout.
+      - name: Type check (TypeScript)
+        run: |
+          pnpm exec next typegen
+          pnpm exec tsc --noEmit
+
+      # Vitest (unit) and Playwright against the Prism mock (integration), D-030.
+      # These run once the scripts exist in package.json.
+      - name: Unit tests (Vitest)
+        run: pnpm run --if-present test:unit
+
+      - name: Integration tests (Playwright)
+        run: pnpm run --if-present test:integration
+
+      - name: Build
+        run: pnpm build
+
+  status-push:
+    # D-029 / D-064: a direct push to main (not a merged pull request) may only change the
+    # status box on task headings in docs/tasks/*.md.
+    name: Direct push changes only status boxes
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check the push
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          if [ "$BEFORE" = "0000000000000000000000000000000000000000" ]; then
+            echo "New branch push; nothing to compare."
+            exit 0
+          fi
+          prs=$(gh api "repos/$GITHUB_REPOSITORY/commits/$AFTER/pulls" --jq '[.[] | select(.merged_at != null)] | length')
+          if [ "$prs" -gt 0 ]; then
+            echo "Commit comes from a merged pull request."
+            exit 0
+          fi
+
+          bad_files=$(git diff --name-only "$BEFORE" "$AFTER" | grep -Ev '^docs/tasks/[^/]+\.md$' || true)
+          if [ -n "$bad_files" ]; then
+            echo "::error::Direct push to main changed files outside docs/tasks/*.md:"
+            echo "$bad_files"
+            exit 1
+          fi
+
+          # Every added or removed line must be a task heading ending in a status box: `[ ]`, `[~]` or `[x]`.
+          bad_lines=$(git diff -U0 "$BEFORE" "$AFTER" -- 'docs/tasks/*.md' \
+            | grep -E '^[+-]' | grep -Ev '^(\+\+\+|---) ' \
+            | grep -Ev '^[+-]### .*`\[[ ~x]\]`$' || true)
+          if [ -n "$bad_lines" ]; then
+            echo "::error::Direct push to main changed more than status boxes:"
+            echo "$bad_lines"
+            exit 1
+          fi
+          echo "Direct push changes only status boxes."
+
+  ci:
+    name: CI
+    if: always()
+    needs: [changes, backend, frontend, status-push]
+    runs-on: ubuntu-latest
+    steps:
+      - name: All jobs passed or were skipped
+        run: |
+          results='${{ toJSON(needs.*.result) }}'
+          echo "$results"
+          if echo "$results" | grep -Eq '"(failure|cancelled)"'; then
+            exit 1
+          fi

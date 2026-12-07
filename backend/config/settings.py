@@ -1,0 +1,149 @@
+"""Django settings for the POS backend.
+
+Values come from environment variables. In development they are loaded from backend/.env
+(see backend/.env.example); variables already set in the environment win, so Docker, CI and the
+VM can set them directly. Secrets are never committed (D-061).
+"""
+
+import os
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+
+load_dotenv(BASE_DIR / ".env", override=False)
+
+
+def env(name: str, default: str | None = None) -> str:
+    """Read a variable; an empty value counts as unset, so blank lines in .env fall back."""
+    value = os.environ.get(name) or default
+    if value is None:
+        raise RuntimeError(f"Missing environment variable: {name}")
+    return value
+
+
+def env_bool(name: str, default: bool = False) -> bool:
+    return env(name, str(default)).lower() in ("1", "true", "yes", "on")
+
+
+def env_list(name: str, default: str = "") -> list[str]:
+    return [item.strip() for item in env(name, default).split(",") if item.strip()]
+
+
+APP_ENV = env("APP_ENV", "development")  # development | ci | staging | production
+DEBUG = env_bool("DJANGO_DEBUG", APP_ENV == "development")
+SECRET_KEY = env("DJANGO_SECRET_KEY", "dev-insecure-key" if DEBUG else None)
+ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1")
+
+INSTALLED_APPS = [
+    "django.contrib.admin",
+    "django.contrib.auth",
+    "django.contrib.contenttypes",
+    "django.contrib.sessions",
+    "django.contrib.messages",
+    "django.contrib.staticfiles",
+    # Third party
+    "rest_framework",
+    "django_filters",
+    "drf_spectacular",
+    # Domain apps, in layer order (ARCHITECTURE.md, D-034)
+    "apps.audit",
+    "apps.accounts",
+    "apps.catalog",
+    "apps.inventory",
+    "apps.customers",
+    "apps.promotions",
+    "apps.sales",
+    "apps.purchasing",
+    "apps.reports",
+]
+
+MIDDLEWARE = [
+    "django.middleware.security.SecurityMiddleware",
+    "apps.accounts.middleware.ProxySecretMiddleware",
+    "django.contrib.sessions.middleware.SessionMiddleware",
+    "django.middleware.locale.LocaleMiddleware",
+    "django.middleware.common.CommonMiddleware",
+    "django.middleware.csrf.CsrfViewMiddleware",
+    "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "django.contrib.messages.middleware.MessageMiddleware",
+    "django.middleware.clickjacking.XFrameOptionsMiddleware",
+]
+
+ROOT_URLCONF = "config.urls"
+
+TEMPLATES = [
+    {
+        "BACKEND": "django.template.backends.django.DjangoTemplates",
+        "DIRS": [],
+        "APP_DIRS": True,
+        "OPTIONS": {
+            "context_processors": [
+                "django.template.context_processors.request",
+                "django.contrib.auth.context_processors.auth",
+                "django.contrib.messages.context_processors.messages",
+            ],
+        },
+    },
+]
+
+WSGI_APPLICATION = "config.wsgi.application"
+
+# PostgreSQL 17. The app connects as the limited role; migrations use the migration role
+# (CLAUDE.md rule 3). Role setup and tenant context are task B1-00.
+DATABASES = {
+    "default": {
+        "ENGINE": "django.db.backends.postgresql",
+        "HOST": env("POSTGRES_HOST", "localhost"),
+        "PORT": env("POSTGRES_PORT", "5432"),
+        "NAME": env("POSTGRES_DB", "pos"),
+        "USER": env("DB_APP_USER", "pos_app"),
+        "PASSWORD": env("DB_APP_PASSWORD", ""),
+        "ATOMIC_REQUESTS": True,
+    },
+}
+
+# AUTH_USER_MODEL = "accounts.User"  # set in B1-00 before the first migration (custom user model)
+
+AUTH_PASSWORD_VALIDATORS = [
+    {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
+    {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator"},
+    {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
+    {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
+]
+
+# Language and time: store UTC, show the shop's time zone (default Asia/Dhaka, D-066)
+LANGUAGE_CODE = "en"
+LANGUAGES = [("en", "English"), ("bn", "Bangla")]
+LOCALE_PATHS = [BASE_DIR / "locale"]
+USE_I18N = True
+TIME_ZONE = "UTC"
+USE_TZ = True
+
+STATIC_URL = "static/"
+STATIC_ROOT = BASE_DIR / "staticfiles"
+
+# Web clients: CSRF token in X-CSRFToken / csrftoken cookie (D-045)
+CSRF_COOKIE_NAME = "csrftoken"
+CSRF_HEADER_NAME = "HTTP_X_CSRFTOKEN"
+
+# Shared secret the Next.js proxy sends as X-Proxy-Secret (D-056). /api/ requests must carry it
+# or a Bearer token (native clients). Required outside development.
+PROXY_SECRET = env("PROXY_SECRET", "" if DEBUG else None)
+# /api/ paths that need neither: the public health checks, called by the uptime monitor.
+PROXY_SECRET_EXEMPT_PATHS = ["/api/v1/health/"]
+if DEBUG:  # open the API docs straight from Django in development
+    PROXY_SECRET_EXEMPT_PATHS += ["/api/schema/", "/api/docs/"]
+
+REST_FRAMEWORK = {
+    "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
+    "DEFAULT_FILTER_BACKENDS": ["django_filters.rest_framework.DjangoFilterBackend"],
+    "COERCE_DECIMAL_TO_STRING": True,  # money and quantity are strings in the API
+}
+
+SPECTACULAR_SETTINGS = {
+    "TITLE": "POS API",
+    "VERSION": "1.0.0",
+    "SERVE_INCLUDE_SCHEMA": False,
+}
