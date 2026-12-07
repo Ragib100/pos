@@ -84,6 +84,7 @@ A record of the choices that shape the system, with the reasons, so they are not
 | D-069 | Lanes and handoff messages | Accepted |
 | D-070 | Frontend design system, forms, fonts and language | Accepted |
 | D-071 | Database roles, the core app and running tests as the app role | Accepted |
+| D-072 | Staging and the Vercel project come at the end; M0 checks the proxy without `/me` | Accepted |
 
 ---
 
@@ -948,6 +949,18 @@ A record of the choices that shape the system, with the reasons, so they are not
 - **No Django admin, Django sessions or messages.** API sessions are our own (D-020), and the admin could not see tenant rows under RLS. DRF has no default authentication class until B1-01, and the default permission is "authenticated", so a view that forgets to choose is closed.
 
 **Consequences:** Plain `manage.py migrate` fails (the app role cannot create tables), which keeps migrations on the migration role. A new environment runs `init-roles.sh` once before the first migration. Every tenant table's migration calls `enable_rls`, and the RLS coverage test fails until it does.
+
+---
+
+## D-072: Staging and the Vercel project come at the end; M0 checks the proxy without `/me`
+**Status:** Accepted. Changes when D-056 and D-061 are set up and the M0 exit criteria in `PLAN.md`; the hosting choice itself is unchanged.
+
+**Decision:**
+- **Staging is set up at the end, not in M0.** The staging VM, Cloudflare Tunnel and Access, the `staging` GitHub secrets, the ruleset for `main`, the first backend deploy (`docs/DEPLOY.md` steps 1 to 4) and the Vercel project in `sin1` are done by Ragib after the feature milestones, and at the latest before M14, whose final testing runs on the staging demo shops (D-058). The deploy pipeline is already on `main` and skips while the secrets are missing.
+- **B1-00 and F2-00 are done without them.** Their Log lines record the deferred items.
+- **M0 exit criterion:** an API call (`health.live`) reaches the backend through the Next.js proxy, instead of a stub login reaching `/me`. A stub `/me` would be thrown away in B1-01; the `/me` check through the proxy moves to M1, where `auth.me` is built.
+
+**Consequences:** Until staging exists, Vercel preview deployments do not call a staging API (D-056, D-061), and frontend integration tests run only against the mock (D-030). Hosting problems show up late, so the setup must leave time before M14. The ruleset for `main` is not enforced until then, so the CI status-push check is the only guard on direct pushes.
 
 ---
 
