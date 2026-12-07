@@ -1,6 +1,6 @@
 # BE1 · Core and transactions · Ragib
 
-Maintains: `backend/apps/accounts/**`, `backend/apps/sales/**`, `backend/apps/promotions/**`, `backend/apps/audit/**`, project settings, CI and `infra/**`. Only you change this code. A change your task needs in another lane goes to its maintainer as a handoff message, and one you receive is done here (D-069, `CLAUDE.md` "Lanes and handoffs").
+Maintains: `backend/apps/core/**`, `backend/apps/accounts/**`, `backend/apps/sales/**`, `backend/apps/promotions/**`, `backend/apps/audit/**`, project settings, the `Makefile`, CI and `infra/**`. Only you change this code. A change your task needs in another lane goes to its maintainer as a handoff message, and one you receive is done here (D-069, `CLAUDE.md` "Lanes and handoffs").
 Start a task: open Claude Code in the repo folder and type **`I am Ragib. Do B1-00.`** (or `I am BE1. Do B1-00.`). Total: 15 tasks, one per milestone.
 
 **Status boxes (D-029):** `[ ]` todo · `[~]` in progress · `[x]` done (merged to `main`).
@@ -217,4 +217,4 @@ Size L · Milestone M14 (Hardening and launch readiness) · Depends: M13 · Unbl
 
 ## Log (newest last: date · task · what changed · notes for next task)
 
-_No entries yet._
+- 2026-12-07 · B1-00 (part 1) · Database roles (`infra/postgres/init-roles.sh`), `core` app (UUIDv7 base models, tenant context, RLS helper and coverage check, app-role privileges, `health.live`, `health.ready`), custom user model, tests run as the app role, Docker dev environment, `Makefile`, CI on the real roles (D-071). · Still open in B1-00: staging VM, Cloudflare Tunnel and CD; GitHub rules for `main`; CI check that no app imports another app's models; TypeScript types in `contracts/` (handoff to Rashed). B1-01: inherit `TenantModel`, call `enable_rls` in each tenant migration, and call `set_shop_context` from the session authentication class.

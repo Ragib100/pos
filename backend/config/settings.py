@@ -36,17 +36,18 @@ DEBUG = env_bool("DJANGO_DEBUG", APP_ENV == "development")
 SECRET_KEY = env("DJANGO_SECRET_KEY", "dev-insecure-key" if DEBUG else None)
 ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1")
 
+# No Django admin, Django sessions or messages: API sessions are our own (D-020), and the admin
+# could not see tenant rows under RLS anyway (D-071).
 INSTALLED_APPS = [
-    "django.contrib.admin",
     "django.contrib.auth",
     "django.contrib.contenttypes",
-    "django.contrib.sessions",
-    "django.contrib.messages",
     "django.contrib.staticfiles",
     # Third party
     "rest_framework",
     "django_filters",
     "drf_spectacular",
+    # Shared foundations, below every domain app (D-071)
+    "apps.core",
     # Domain apps, in layer order (ARCHITECTURE.md, D-034)
     "apps.audit",
     "apps.accounts",
@@ -62,12 +63,9 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "apps.accounts.middleware.ProxySecretMiddleware",
-    "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.locale.LocaleMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
-    "django.contrib.auth.middleware.AuthenticationMiddleware",
-    "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
 
@@ -81,8 +79,6 @@ TEMPLATES = [
         "OPTIONS": {
             "context_processors": [
                 "django.template.context_processors.request",
-                "django.contrib.auth.context_processors.auth",
-                "django.contrib.messages.context_processors.messages",
             ],
         },
     },
@@ -90,21 +86,36 @@ TEMPLATES = [
 
 WSGI_APPLICATION = "config.wsgi.application"
 
-# PostgreSQL 17. The app connects as the limited role; migrations use the migration role
-# (CLAUDE.md rule 3). Role setup and tenant context are task B1-00.
+# PostgreSQL 17 (CLAUDE.md rule 3, D-071). Two aliases on the same database:
+#   default   the limited app role. Every request and test runs as it, so RLS applies.
+#   migrator  the migration role, which owns the tables. Only `migrate --database=migrator`
+#             and the test runner's database setup use it; app code never does.
+# The roles are created by infra/postgres/init-roles.sh.
+_DB = {
+    "ENGINE": "django.db.backends.postgresql",
+    "HOST": env("POSTGRES_HOST", "localhost"),
+    "PORT": env("POSTGRES_PORT", "5432"),
+    "NAME": env("POSTGRES_DB", "pos"),
+}
+DB_APP_ROLE = env("DB_APP_USER", "pos_app")
 DATABASES = {
     "default": {
-        "ENGINE": "django.db.backends.postgresql",
-        "HOST": env("POSTGRES_HOST", "localhost"),
-        "PORT": env("POSTGRES_PORT", "5432"),
-        "NAME": env("POSTGRES_DB", "pos"),
-        "USER": env("DB_APP_USER", "pos_app"),
+        **_DB,
+        "USER": DB_APP_ROLE,
         "PASSWORD": env("DB_APP_PASSWORD", ""),
         "ATOMIC_REQUESTS": True,
     },
+    "migrator": {
+        **_DB,
+        "USER": env("DB_MIGRATION_USER", "pos_migrator"),
+        "PASSWORD": env("DB_MIGRATION_PASSWORD", ""),
+    },
 }
 
-# AUTH_USER_MODEL = "accounts.User"  # set in B1-00 before the first migration (custom user model)
+# Tests create the test database and migrate it as the migration role, then run as the app role.
+TEST_RUNNER = "config.test_runner.PosTestRunner"
+
+AUTH_USER_MODEL = "accounts.User"
 
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
@@ -137,6 +148,11 @@ if DEBUG:  # open the API docs straight from Django in development
     PROXY_SECRET_EXEMPT_PATHS += ["/api/schema/", "/api/docs/"]
 
 REST_FRAMEWORK = {
+    # The session authentication class arrives in B1-01 (D-020). Until then, and for any view
+    # that forgets to choose, nothing is authenticated and everything but public views is denied.
+    "DEFAULT_AUTHENTICATION_CLASSES": [],
+    "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
+    "UNAUTHENTICATED_USER": None,
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     "DEFAULT_FILTER_BACKENDS": ["django_filters.rest_framework.DjangoFilterBackend"],
     "COERCE_DECIMAL_TO_STRING": True,  # money and quantity are strings in the API
