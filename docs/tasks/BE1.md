@@ -3,17 +3,17 @@
 Maintains: `backend/apps/core/**`, `backend/apps/accounts/**`, `backend/apps/sales/**`, `backend/apps/promotions/**`, `backend/apps/audit/**`, project settings, the `Makefile`, CI and `infra/**`. Only you change this code. A change your task needs in another lane goes to its maintainer as a handoff message, and one you receive is done here (D-069, `CLAUDE.md` "Lanes and handoffs").
 Start a task: open Claude Code in the repo folder and type **`I am Ragib. Do B1-00.`** (or `I am BE1. Do B1-00.`). Total: 15 tasks, one per milestone.
 
-**Status boxes (D-029):** `[ ]` todo · `[~]` in progress · `[x]` done (merged to `main`).
-- **Start:** change the task's `[ ]` to `[~]`, commit only that line (`<TASK-ID>: start`) and push it straight to `main`. This status-only push is the one exception to the pull-request rule. Then create the task branch.
-- **Finish:** in the task's pull request, change `[~]` to `[x]` and add the Log line. The task is done when the pull request is merged.
-- **Blocked:** leave `[~]` and add a Log line saying what blocks it.
+**Status lives in GitHub Issues (D-074):** one issue per task, titled `<TASK-ID> · <title>`, with this lane's label and the task's milestone ([open tasks](https://github.com/Ragib100/pos/issues?q=is%3Aissue+label%3Atask)). This file holds the spec; it has no status.
+- **Start:** check the `Depends` milestones have no open issues, add the `in progress` label to the task's issue, then create the task branch.
+- **Finish:** the task's pull request says `Closes #<issue>` and adds the Log line below. The task is done when the pull request is merged.
+- **Blocked:** keep the label and comment on the issue saying what blocks it.
 
 Sizes are relative (S, M, L) and will be re-estimated after M0. Support tasks are one step smaller than their milestone.
 Frontend tasks build against **mocks generated from the OpenAPI schema** until the matching backend task is merged. Backend tasks publish the schema for their endpoints before building them (`CONTRACTS.md`).
 
 ---
 
-### B1-00 · Django skeleton, DB roles, tenant context, CI `[x]`
+### B1-00 · Django skeleton, DB roles, tenant context, CI
 
 Size M · Milestone M0 (Foundations) · Depends: none · Unblocks: M1, M2 · Gate: G1 (frontend tasks)
 
@@ -30,16 +30,15 @@ Size M · Milestone M0 (Foundations) · Depends: none · Unblocks: M1, M2 · Gat
 - Staging: one DigitalOcean Droplet in Singapore (2 vCPU / 4 GB, D-061) with Docker Compose, reseeded with demo shops after each release (D-066), published only through Cloudflare Tunnel (no open ports), behind Cloudflare WAF; CD from `main` through GitHub Actions and GitHub Container Registry, deploying over SSH through Cloudflare Access (D-056).
 - Secrets from GitHub Actions secrets into a root-only `.env` on the VM; `.env.example` lists the names (D-061).
 - ruff and mypy (on `services.py` and `selectors.py`) and `make lint`, enforced in CI (D-062).
-- GitHub rules for `main` and a CI check that direct pushes change only status boxes (D-064).
+- GitHub rules for `main`: pull request, one approval and green CI, no bypass (D-064, changed by D-074).
 - CI workflows with path filters (D-022), running backend and frontend unit and integration tests (D-030).
 - Test layout `apps/<app>/tests/unit/` and `tests/integration/`, tags `unit` and `integration`, and `make test`, `make test-unit`, `make test-integration` (D-030).
 - The `pos_auth` role for pre-context lookups and the shared RLS policy helper with the null-safe `app.shop_ids` form (D-031).
-- Allow status-only pushes to `main` for the task boxes (D-029).
 - Create `contracts/` with the OpenAPI schema generation and the generated TypeScript types.
 - **API operations (you publish the schema and build them, `API.md` section 2):** `health.live`, `health.ready`.
 - **Done when:** unit tests cover the task's logic and integration tests cover its endpoints (as the app role, with RLS and a cross-shop case) (D-030), your part of the M0 exit criteria passes (see `PLAN.md`), tests are green, the OpenAPI schema is current, and the docs are updated.
 
-### B1-01 · Auth, sessions, tenancy models and platform admin `[ ]`
+### B1-01 · Auth, sessions, tenancy models and platform admin
 
 Size L · Milestone M1 (Identity, tenancy and admin) · Depends: M0 · Unblocks: M4 · Gate: G2
 
@@ -57,7 +56,7 @@ Size L · Milestone M1 (Identity, tenancy and admin) · Depends: M0 · Unblocks:
 - **API operations (you publish the schema and build them, `API.md` section 2):** all `auth.*`; `platform.shops.*`; `branches`, `registers`, `registers.rotate_device`, `roles`, `permissions`, `members`, `members.set_pin`, `members.reset_password`, `audit_logs`.
 - **Done when:** unit tests cover the task's logic and integration tests cover its endpoints (as the app role, with RLS and a cross-shop case) (D-030), your part of the M1 exit criteria passes (see `PLAN.md`), tests are green, the OpenAPI schema is current, and the docs are updated.
 
-### B1-02 · Pricing resolution service and catalog review `[ ]`
+### B1-02 · Pricing resolution service and catalog review
 
 Size M · Milestone M2 (Catalog and pricing) · Depends: M0 · Unblocks: M3
 
@@ -66,7 +65,7 @@ Size M · Milestone M2 (Catalog and pricing) · Depends: M0 · Unblocks: M3
 - **API operations (you publish the schema and build them, `API.md` section 2):** `variants.lookup`, `branch_variants.list`, `branch_variants.put`.
 - **Done when:** unit tests cover the task's logic and integration tests cover its endpoints (as the app role, with RLS and a cross-shop case) (D-030), your part of the M2 exit criteria passes (see `PLAN.md`), tests are green, the OpenAPI schema is current, and the docs are updated.
 
-### B1-03 · Stock-posting service and ledger protection `[ ]`
+### B1-03 · Stock-posting service and ledger protection
 
 Size M · Milestone M3 (Inventory) · Depends: M2 · Unblocks: M5 · Gate: G3
 
@@ -76,7 +75,7 @@ Size M · Milestone M3 (Inventory) · Depends: M2 · Unblocks: M5 · Gate: G3
 - **API operations (you publish the schema and build them, `API.md` section 2):** none (services used by B2-03 and B1-05).
 - **Done when:** unit tests cover the task's logic and integration tests cover its endpoints (as the app role, with RLS and a cross-shop case) (D-030), your part of the M3 exit criteria passes (see `PLAN.md`), tests are green, the OpenAPI schema is current, and the docs are updated.
 
-### B1-04 · Shifts, cash movements and Z-report `[ ]`
+### B1-04 · Shifts, cash movements and Z-report
 
 Size M · Milestone M4 (Shifts and cash) · Depends: M1 · Unblocks: M5
 
@@ -89,7 +88,7 @@ Size M · Milestone M4 (Shifts and cash) · Depends: M1 · Unblocks: M5
 - **API operations (you publish the schema and build them, `API.md` section 2):** all of sections 4.2 and 4.7.
 - **Done when:** unit tests cover the task's logic and integration tests cover its endpoints (as the app role, with RLS and a cross-shop case) (D-030), your part of the M4 exit criteria passes (see `PLAN.md`), tests are green, the OpenAPI schema is current, and the docs are updated.
 
-### B1-05 · Sales, payments and the sale transaction `[ ]`
+### B1-05 · Sales, payments and the sale transaction
 
 Size L · Milestone M5 (Billing and payments) · Depends: M3, M4 · Unblocks: M6, M7, M9 · Gate: G4
 
@@ -112,7 +111,7 @@ Size L · Milestone M5 (Billing and payments) · Depends: M3, M4 · Unblocks: M6
 - **API operations (you publish the schema and build them, `API.md` section 2):** all of section 4.8 except `sales.list` and `sales.get`.
 - **Done when:** unit tests cover the task's logic and integration tests cover its endpoints (as the app role, with RLS and a cross-shop case) (D-030), your part of the M5 exit criteria passes (see `PLAN.md`), tests are green, the OpenAPI schema is current, and the docs are updated.
 
-### B1-06 · Receipt data and reprint rules `[ ]`
+### B1-06 · Receipt data and reprint rules
 
 Size M · Milestone M6 (Receipts and hardware) · Depends: M5 · Unblocks: M7 · Gate: G5
 
@@ -122,7 +121,7 @@ Size M · Milestone M6 (Receipts and hardware) · Depends: M5 · Unblocks: M7 ·
 - **API operations (you publish the schema and build them, `API.md` section 2):** `receipts.get`, `receipts.printed`, `receipt_templates.get`, `receipt_templates.put`, `receipt_templates.logo`.
 - **Done when:** unit tests cover the task's logic and integration tests cover its endpoints (as the app role, with RLS and a cross-shop case) (D-030), your part of the M6 exit criteria passes (see `PLAN.md`), tests are green, the OpenAPI schema is current, and the docs are updated.
 
-### B1-07 · Dashboard queries `[ ]`
+### B1-07 · Dashboard queries
 
 Size S · Milestone M7 (Reports v1) · Depends: M5, M6 · Unblocks: M8, M10, M11
 
@@ -130,7 +129,7 @@ Size S · Milestone M7 (Reports v1) · Depends: M5, M6 · Unblocks: M8, M10, M11
 - **API operations (you publish the schema and build them, `API.md` section 2):** `reports.dashboard`.
 - **Done when:** unit tests cover the task's logic and integration tests cover its endpoints (as the app role, with RLS and a cross-shop case) (D-030), your part of the M7 exit criteria passes (see `PLAN.md`), tests are green, the OpenAPI schema is current, and the docs are updated.
 
-### B1-08 · Credit sales, gift cards and store credit payments `[ ]`
+### B1-08 · Credit sales, gift cards and store credit payments
 
 Size L · Milestone M8 (Customers, credit and loyalty) · Depends: M7 · Unblocks: M9, M12
 
@@ -143,7 +142,7 @@ Size L · Milestone M8 (Customers, credit and loyalty) · Depends: M7 · Unblock
 - **API operations (you publish the schema and build them, `API.md` section 2):** `due_collections.create`, and credit, gift card, loyalty and store-credit payments inside `sales.create` and `sales.complete`.
 - **Done when:** unit tests cover the task's logic and integration tests cover its endpoints (as the app role, with RLS and a cross-shop case) (D-030), your part of the M8 exit criteria passes (see `PLAN.md`), tests are green, the OpenAPI schema is current, and the docs are updated.
 
-### B1-09 · Returns and refunds `[ ]`
+### B1-09 · Returns and refunds
 
 Size M · Milestone M9 (Returns and exchanges) · Depends: M5, M8 · Unblocks: M12
 
@@ -159,7 +158,7 @@ Size M · Milestone M9 (Returns and exchanges) · Depends: M5, M8 · Unblocks: M
 - **API operations (you publish the schema and build them, `API.md` section 2):** all of section 4.12.
 - **Done when:** unit tests cover the task's logic and integration tests cover its endpoints (as the app role, with RLS and a cross-shop case) (D-030), your part of the M9 exit criteria passes (see `PLAN.md`), tests are green, the OpenAPI schema is current, and the docs are updated.
 
-### B1-10 · Purchasing posting review and supplier payments `[ ]`
+### B1-10 · Purchasing posting review and supplier payments
 
 Size M · Milestone M10 (Suppliers and purchasing) · Depends: M7 · Unblocks: M12
 
@@ -168,7 +167,7 @@ Size M · Milestone M10 (Suppliers and purchasing) · Depends: M7 · Unblocks: M
 - **API operations (you publish the schema and build them, `API.md` section 2):** `supplier_payments.create`.
 - **Done when:** unit tests cover the task's logic and integration tests cover its endpoints (as the app role, with RLS and a cross-shop case) (D-030), your part of the M10 exit criteria passes (see `PLAN.md`), tests are green, the OpenAPI schema is current, and the docs are updated.
 
-### B1-11 · Promotion engine and coupons `[ ]`
+### B1-11 · Promotion engine and coupons
 
 Size M · Milestone M11 (Promotions and coupons) · Depends: M7 · Unblocks: M12
 
@@ -179,7 +178,7 @@ Size M · Milestone M11 (Promotions and coupons) · Depends: M7 · Unblocks: M12
 - **API operations (you publish the schema and build them, `API.md` section 2):** all of section 4.14.
 - **Done when:** unit tests cover the task's logic and integration tests cover its endpoints (as the app role, with RLS and a cross-shop case) (D-030), your part of the M11 exit criteria passes (see `PLAN.md`), tests are green, the OpenAPI schema is current, and the docs are updated.
 
-### B1-12 · Background jobs, alerts and expenses `[ ]`
+### B1-12 · Background jobs, alerts and expenses
 
 Size L · Milestone M12 (Expenses, reports and alerts) · Depends: M8, M9, M10, M11 · Unblocks: M13
 
@@ -192,7 +191,7 @@ Size L · Milestone M12 (Expenses, reports and alerts) · Depends: M8, M9, M10, 
 - **API operations (you publish the schema and build them, `API.md` section 2):** `expense_categories`, `expenses`, `notifications.*`, `jobs.get`.
 - **Done when:** unit tests cover the task's logic and integration tests cover its endpoints (as the app role, with RLS and a cross-shop case) (D-030), your part of the M12 exit criteria passes (see `PLAN.md`), tests are green, the OpenAPI schema is current, and the docs are updated.
 
-### B1-13 · End-to-end acceptance suite per preset `[ ]`
+### B1-13 · End-to-end acceptance suite per preset
 
 Size M · Milestone M13 (Shop-type presets) · Depends: M12 · Unblocks: M14
 
@@ -200,7 +199,7 @@ Size M · Milestone M13 (Shop-type presets) · Depends: M12 · Unblocks: M14
 - Test data builders shared with the unit and integration suites (D-030).
 - **Done when:** unit tests cover the task's logic and integration tests cover its endpoints (as the app role, with RLS and a cross-shop case) (D-030), your part of the M13 exit criteria passes (see `PLAN.md`), tests are green, the OpenAPI schema is current, and the docs are updated.
 
-### B1-14 · Security, load tests, monitoring and deployment `[ ]`
+### B1-14 · Security, load tests, monitoring and deployment
 
 Size L · Milestone M14 (Hardening and launch readiness) · Depends: M13 · Unblocks: none
 

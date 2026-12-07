@@ -1,6 +1,6 @@
 # Plan
 
-The planned order of work from an empty repository to launch, for the three-person team (two backend, one frontend; D-057). Task status is tracked **in the task files** (`docs/tasks/<LANE>.md`) with a status box on each task: `[ ]` todo, `[~]` in progress, `[x]` done (D-029). The task files also hold the specification. This page shows the order, the dependencies, the gates (with their state) and the exit criteria. A milestone is done when all four of its tasks are `[x]` on `main`.
+The planned order of work from an empty repository to launch, for the three-person team (two backend, one frontend; D-057). Task status is tracked **in GitHub Issues**, one issue per task with a lane label and its milestone (D-074). The task files (`docs/tasks/<LANE>.md`) hold the specification. This page shows the order, the dependencies, the gates (with their state) and the exit criteria. A milestone is done when its GitHub milestone has no open issues.
 
 **Launch scope (D-021):** Phases 1 and 2 of `REQUIREMENTS.md` complete for all four shop-type presets (generic, grocery, pharmacy, clothing). Phase 3 and the deferred items come after launch (section 10).
 
@@ -26,7 +26,7 @@ Hardware work (printers, scanner, cash drawer, scale) belongs to Ariful with Rag
 
 - **Contract first.** Before a backend endpoint group is built, BE publishes its OpenAPI schema (drf-spectacular, committed). FE generates its API client from it and works against a mock until the real endpoint lands. A contract change needs a heads-up to the other lane and a schema update in the same pull request.
 - **Cross-review.** Ragib and Rashed review each other's migrations and RLS policies. Frontend pull requests are reviewed by Ragib or Rashed. At least one review per pull request.
-- **Task status (D-029):** when you start a task, change its box to `[~]`, commit only that change and push it straight to `main` (the only direct push allowed). The task's pull request changes the box to `[x]` and adds the Log line.
+- **Task status (D-074):** when you start a task, add the `in progress` label to its issue. The task's pull request says `Closes #<issue>` and adds the Log line. Nobody pushes to `main`.
 - **Integration:** one short branch per task off `main`, merged by pull request after review and a green CI. CD deploys from `main`; frontend and backend deploy independently (D-022).
 - **Definition of done** for every task: code, **unit tests** for its logic and **integration tests** for its endpoints or pages (D-030), OpenAPI schema updated, docs updated (`ER-DIAGRAM.md`, `DATA-DICTIONARY.md`, `DECISIONS.md` where relevant), and the task's box set to `[x]` in its merged pull request.
 - **CI gates:** unit and integration tests pass (backend and frontend), every shop-owned table has RLS enabled and forced, no app imports another app's models, schema file is up to date, lint passes.
@@ -299,6 +299,6 @@ Every launch requirement from `REQUIREMENTS.md` has a milestone.
 
 ## 11. Keeping this plan current
 
-- Change this file only when scope, order, gates or ownership change. Task progress is tracked by the status boxes in `docs/tasks/` (D-029).
+- Change this file only when scope, order, gates or ownership change. Task progress is tracked in GitHub Issues (D-074).
 - When a gate is answered, record the answer in `DECISIONS.md` and mark the gate answered in section 3.
 - After M0, re-estimate sizes with real velocity and update section 5 and the sizes in the task files.

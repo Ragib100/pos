@@ -41,7 +41,7 @@ A record of the choices that shape the system, with the reasons, so they are not
 | D-026 | Bill numbers and VAT rounding (gate G4) | Accepted |
 | D-027 | Delivery format and receipt printing (gate G5) | Accepted (printer test timing changed by D-059) |
 | D-028 | Out of scope for now: offline selling, restaurant mode, shift rosters | Accepted |
-| D-029 | Task progress is tracked with checkboxes in the task files | Accepted |
+| D-029 | Task progress is tracked with checkboxes in the task files | Superseded by D-074 |
 | D-030 | Testing: unit and integration tests | Accepted |
 | D-031 | Lookups before a shop context, and platform access, under RLS | Accepted |
 | D-032 | Idempotency key on every stock or money document | Accepted |
@@ -76,7 +76,7 @@ A record of the choices that shape the system, with the reasons, so they are not
 | D-061 | VM provider, region and secrets | Accepted |
 | D-062 | Code quality tools and frontend libraries | Accepted |
 | D-063 | First platform admin, forced password change and owner password reset | Accepted |
-| D-064 | GitHub rules for status commits | Accepted |
+| D-064 | GitHub rules for status commits | Superseded by D-074 |
 | D-065 | Print service, Android printing, labels, scales and customer display | Accepted |
 | D-066 | Business day and staging data | Accepted |
 | D-067 | Shop billing, terms and privacy, support | Accepted |
@@ -86,6 +86,7 @@ A record of the choices that shape the system, with the reasons, so they are not
 | D-071 | Database roles, the core app and running tests as the app role | Accepted |
 | D-072 | Staging and the Vercel project come at the end; M0 checks the proxy without `/me` | Accepted |
 | D-073 | M0 checks: shop-first indexes, import boundaries, test fixtures and seed steps | Accepted |
+| D-074 | Task status moves to GitHub Issues | Accepted |
 
 ---
 
@@ -460,7 +461,7 @@ A record of the choices that shape the system, with the reasons, so they are not
 ---
 
 ## D-029: Task progress is tracked with checkboxes in the task files
-**Status:** Accepted. Supersedes the "Task tracking" row of D-022 and the GitHub Issues and Project setup.
+**Status:** Superseded by D-074 (task status in GitHub Issues). Originally supersedes the "Task tracking" row of D-022 and the GitHub Issues and Project setup.
 
 **Context:** The team wants progress visible in the repository itself, next to the task specification, instead of in GitHub Issues.
 
@@ -859,7 +860,7 @@ A record of the choices that shape the system, with the reasons, so they are not
 ---
 
 ## D-064: GitHub rules for status commits
-**Status:** Accepted. Supports D-029.
+**Status:** Superseded by D-074 (no status commits, so no bypass). Supported D-029.
 
 **Decision:** If the repository's GitHub plan supports rulesets on private repositories, `main` gets a ruleset that requires a pull request with one approval and green CI, with a bypass for the three team members used only for status-box commits. On a plan without rulesets, `main` has no protection, and the rule is kept by agreement: direct pushes to `main` change only status boxes. CI on `main` checks that a direct push touched only `docs/tasks/*.md` status boxes and flags it otherwise.
 
@@ -975,6 +976,23 @@ A record of the choices that shape the system, with the reasons, so they are not
 - **Seeding:** `manage.py seed` (`make seed`) refuses to run when `APP_ENV=production` and runs the functions listed in `settings.SEED_STEPS` in order, each `step(rng, log)` with one `random.Random` of a fixed seed (`--random-seed` to change it). Each task that owns demo data adds its step (presets B2-01, shops B1-01, catalogs B2-13).
 
 **Consequences:** Every tenant table migration needs `enable_rls` and a `shop_index`, or the coverage tests fail. Cross-app shortcuts fail the unit tests in CI. Seed data stays in the app that owns it.
+
+---
+
+## D-074: Task status moves to GitHub Issues
+**Status:** Accepted. Supersedes D-029 and D-064; changes the status-box wording of D-069.
+
+**Context:** Status boxes in the task files needed a commit pushed straight to `main` to start a task, an exception to the pull-request rule and a CI job to police it. Progress was hard to see at a glance.
+
+**Decision:**
+- **One GitHub issue per task ID** (60 issues), titled `<TASK-ID> · <title>`, labelled `task` plus the lane (`BE1`, `BE2`, `FE`), assigned to the lane owner, in a GitHub milestone `M0: Foundations` to `M14: Hardening and launch readiness`. The body links to the task's section in `docs/tasks/<LANE>.md`.
+- **States:** open = todo; open with the `in progress` label = started; closed = done. Start a task by adding the label. The task's pull request says `Closes #<issue>`, so the issue closes when it merges.
+- **Dependencies:** a milestone is done when it has no open issues (`gh issue list --label task --milestone "<milestone>" --state open`).
+- **The task files keep the specs and the Log**, without status boxes. Old Log lines stay as written. A blocked task gets a comment on its issue; a task waiting on a handoff keeps its label and gets a comment.
+- **Nobody pushes to `main`.** The CI job that checked direct pushes for status-only changes is removed. The ruleset for `main` (still deferred, D-072) has no bypass list.
+- Done tasks at the switch (B1-00, B2-00, F2-00) were created closed; F1-00 was created with the `in progress` label.
+
+**Consequences:** Claude Code reads and sets task status with the `gh` CLI. A project board can be added later on top of the labels and milestones (it needs the `project` scope on the GitHub token).
 
 ---
 

@@ -80,9 +80,9 @@ Done once by the infrastructure maintainer (Ragib). Accounts: DigitalOcean, Clou
 - Require a pull request with **1 approval**.
 - Require status check **CI** (the final job of `ci.yml`).
 - Block force pushes and deletion.
-- Bypass list: the three team members, used only for the `[~]` status commits (D-029).
+- No bypass list: every change goes through a pull request, status included (D-074).
 
-The repository is public, so rulesets are available. Without rulesets, `main` would stay unprotected and the rule is kept by agreement; the `Direct push changes only status boxes` job in CI flags any other direct push.
+The repository is public, so rulesets are available. Until the ruleset exists (deferred to the end, D-072), `main` is protected only by agreement: nobody pushes to it directly.
 
 ## Changing things later
 
