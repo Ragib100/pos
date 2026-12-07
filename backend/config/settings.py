@@ -36,16 +36,6 @@ DEBUG = env_bool("DJANGO_DEBUG", APP_ENV == "development")
 SECRET_KEY = env("DJANGO_SECRET_KEY", "dev-insecure-key" if DEBUG else None)
 ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1")
 
-# Staging and production sit behind Cloudflare Tunnel (D-056): TLS ends at Cloudflare and
-# cloudflared, the only way in (no open ports), forwards X-Forwarded-Proto. Browser requests come
-# through the Next.js proxy, so its origin must be trusted for CSRF (D-045).
-CSRF_TRUSTED_ORIGINS = env_list("DJANGO_CSRF_TRUSTED_ORIGINS", "")
-if not DEBUG:
-    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
-    CSRF_COOKIE_SECURE = True
-    SECURE_CONTENT_TYPE_NOSNIFF = True
-    SECURE_HSTS_SECONDS = 60 * 60 * 24 * 365
-
 # No Django admin, Django sessions or messages: API sessions are our own (D-020), and the admin
 # could not see tenant rows under RLS anyway (D-071).
 INSTALLED_APPS = [
@@ -172,15 +162,4 @@ SPECTACULAR_SETTINGS = {
     "TITLE": "POS API",
     "VERSION": "1.0.0",
     "SERVE_INCLUDE_SCHEMA": False,
-}
-
-# Logs go to stdout for Docker to collect (D-055). Never log tokens or passwords (D-020).
-LOGGING = {
-    "version": 1,
-    "disable_existing_loggers": False,
-    "formatters": {
-        "plain": {"format": "%(asctime)s %(levelname)s %(name)s %(message)s"},
-    },
-    "handlers": {"console": {"class": "logging.StreamHandler", "formatter": "plain"}},
-    "root": {"handlers": ["console"], "level": env("DJANGO_LOG_LEVEL", "INFO")},
 }
