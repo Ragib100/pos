@@ -13,7 +13,7 @@ Frontend tasks build against **mocks generated from the OpenAPI schema** until t
 
 ---
 
-### B1-00 · Django skeleton, DB roles, tenant context, CI `[ ]`
+### B1-00 · Django skeleton, DB roles, tenant context, CI `[~]`
 
 Size M · Milestone M0 (Foundations) · Depends: none · Unblocks: M1, M2 · Gate: G1 (frontend tasks)
 
