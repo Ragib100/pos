@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Local toolchain from scripts/setup-venv.*
+    ".venv/**",
   ]),
 ]);
 
