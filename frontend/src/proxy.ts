@@ -1,5 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 
+import { backendRequestHeaders } from "@/lib/proxy-headers";
+
 // Forwards /api/* to Django (D-056). Both values are server-only and read at request time:
 // set them in .env.local or Vercel (see .env.example), never with a NEXT_PUBLIC_ prefix.
 //   BACKEND_URL   the Django origin, for example http://localhost:8000
@@ -10,7 +12,13 @@ export function proxy(request: NextRequest) {
   if (!backendUrl || !proxySecret) {
     console.error("Proxy misconfigured: BACKEND_URL and PROXY_SECRET must both be set.");
     return NextResponse.json(
-      { error: { code: "PROXY_MISCONFIGURED", message: "The API proxy is not configured.", details: {} } },
+      {
+        error: {
+          code: "PROXY_MISCONFIGURED",
+          message: "The API proxy is not configured.",
+          details: {},
+        },
+      },
       { status: 500 },
     );
   }
@@ -18,11 +26,9 @@ export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
   const target = new URL(pathname + search, backendUrl);
 
-  const headers = new Headers(request.headers);
-  // set() replaces any value the client sent, so a browser cannot supply its own secret.
-  headers.set("X-Proxy-Secret", proxySecret);
-
-  return NextResponse.rewrite(target, { request: { headers } });
+  return NextResponse.rewrite(target, {
+    request: { headers: backendRequestHeaders(request.headers, proxySecret) },
+  });
 }
 
 export const config = {

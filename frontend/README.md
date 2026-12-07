@@ -1,15 +1,22 @@
 # Frontend
 
-Next.js (App Router, TypeScript strict) on Node.js 24 LTS with pnpm, Tailwind CSS and shadcn/ui (D-023, D-044, D-062).
+Next.js (App Router, TypeScript strict) on Node.js 24 LTS with pnpm, Tailwind CSS and shadcn/ui-style components (D-023, D-044, D-062, D-070).
 
-- `src/app/(terminal)` cashier terminal screens, `/pos/**` (F1 tasks)
-- `src/app/(admin)` shop back office, `/admin/**` (F2 tasks)
-- `src/components`, `src/lib` shared UI and helpers
-- `messages/` next-intl text for `bn` and `en`
+- `src/app/(terminal)` cashier terminal, `/pos/**` (F1 tasks); `src/app/(admin)` back office, `/admin/**`; `src/app/(platform)` platform admin; `src/app/(auth)` sign-in pages (F2 tasks)
+- `src/components/ui` base components; `src/components/shared` building blocks (DataTable, Field and FormField, MoneyInput and QuantityInput, AttributeFields, PinKeypad); `src/components/shell` header, toolbar, navigation
+- `src/lib` decimal parsing, number formatting, URL filters, proxy headers
+- `src/i18n`, `messages/` next-intl, `bn` (default) and `en`; the choice is kept in a cookie
+- `/design-system` shows every shared component
 
-The browser talks only to this app; it proxies `/api` to Django. API types come from `../contracts/`. See `docs/PAGES.md` and `docs/tasks/FE.md`.
+The browser talks only to this app; `src/proxy.ts` forwards `/api/*` to Django with `X-Proxy-Secret` and the client IP. API types come from `../contracts/`. See `docs/PAGES.md` and `docs/tasks/FE.md`.
 
 ```bash
 pnpm install
-pnpm dev     # http://localhost:3000
+cp .env.example .env.local    # set BACKEND_URL and PROXY_SECRET
+pnpm dev                      # http://localhost:3000
+pnpm mock:api                 # Prism mock API on :4010 (set BACKEND_URL=http://127.0.0.1:4010)
+pnpm lint                     # ESLint and Prettier check; `pnpm format` fixes formatting
+pnpm typecheck
+pnpm test:unit                # Vitest
+pnpm test:integration         # Playwright against the Prism mock (builds the app first)
 ```

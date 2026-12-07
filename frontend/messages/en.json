@@ -1,0 +1,83 @@
+{
+  "app": {
+    "name": "POS",
+    "loading": "Loading...",
+    "retry": "Try again"
+  },
+  "shell": {
+    "language": "Language",
+    "switchLanguage": "বাংলা",
+    "openNavigation": "Open menu",
+    "lock": "Lock",
+    "logOut": "Log out",
+    "myAccount": "My account",
+    "switchShop": "Switch shop",
+    "shift": "Shift",
+    "shiftOpen": "Shift open",
+    "noShift": "No open shift",
+    "openShift": "Open shift",
+    "closeShift": "Close shift"
+  },
+  "nav": {
+    "pos": "Sales counter",
+    "dashboard": "Dashboard",
+    "catalog": "Products",
+    "stock": "Stock",
+    "sales": "Sales",
+    "customers": "Customers",
+    "purchasing": "Purchasing",
+    "reports": "Reports",
+    "settings": "Settings",
+    "shops": "Shops",
+    "shopTypes": "Shop types"
+  },
+  "pinKeypad": {
+    "label": "PIN",
+    "clear": "Clear",
+    "backspace": "Delete last digit",
+    "submit": "Unlock",
+    "digitsEntered": "{count, plural, =0 {No digits entered} one {# digit entered} other {# digits entered}}"
+  },
+  "form": {
+    "required": "Required",
+    "optional": "optional",
+    "save": "Save",
+    "cancel": "Cancel",
+    "invalidNumber": "Enter a number",
+    "tooManyDecimals": "Use at most {places, plural, one {# decimal place} other {# decimal places}}",
+    "negativeNotAllowed": "Must not be negative",
+    "yes": "Yes",
+    "no": "No",
+    "choose": "Choose...",
+    "invalidOption": "Choose one of the listed options"
+  },
+  "table": {
+    "empty": "Nothing to show yet.",
+    "loadMore": "Load more",
+    "loadingMore": "Loading..."
+  },
+  "errors": {
+    "generic": "Something went wrong.",
+    "requestId": "Reference for support: {id}",
+    "throttled": "Too many tries. Try again shortly."
+  },
+  "home": {
+    "title": "POS system",
+    "subtitle": "Frontend foundations are in place. Sign-in arrives in milestone M1.",
+    "designSystem": "Open the design system"
+  },
+  "designSystem": {
+    "title": "Design system",
+    "subtitle": "Tokens, touch sizes and building blocks shared by the terminal and the back office.",
+    "buttons": "Buttons",
+    "touch": "Touch sizes (terminal)",
+    "inputs": "Inputs",
+    "badges": "Badges and alerts",
+    "numbers": "Numbers and money",
+    "table": "Table",
+    "form": "Generated form",
+    "pin": "PIN keypad",
+    "sampleAmount": "Sample amount",
+    "pinEntered": "PIN accepted ({length} digits)"
+  }
+}
