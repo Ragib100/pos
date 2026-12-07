@@ -82,6 +82,8 @@ jobs:
       DB_MIGRATION_PASSWORD: postgres
       DB_APP_USER: postgres
       DB_APP_PASSWORD: postgres
+      # Required by settings.py when DEBUG is off (D-056). Not a real secret.
+      PROXY_SECRET: ci-not-secret
     steps:
       - uses: actions/checkout@v4
 
@@ -153,8 +155,12 @@ jobs:
       - name: Lint (ESLint)
         run: pnpm lint
 
+      # next typegen writes the route types (LayoutProps, PageProps) into .next/types,
+      # which tsc needs on a fresh checkout.
       - name: Type check (TypeScript)
-        run: pnpm exec tsc --noEmit
+        run: |
+          pnpm exec next typegen
+          pnpm exec tsc --noEmit
 
       # Vitest (unit) and Playwright against the Prism mock (integration), D-030.
       # These run once the scripts exist in package.json.
