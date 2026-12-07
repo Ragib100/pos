@@ -6,7 +6,7 @@ info:
   title: POS API (frontend stand-in)
   version: 0.0.0
 paths:
-  /api/v1/health/live/:
+  /api/v1/health/live:
     get:
       operationId: health.live
       responses:

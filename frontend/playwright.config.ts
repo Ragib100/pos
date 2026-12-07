@@ -23,7 +23,7 @@ export default defineConfig({
   webServer: [
     {
       command: "pnpm mock:api",
-      url: "http://127.0.0.1:4010/api/v1/health/live/",
+      url: "http://127.0.0.1:4010/api/v1/health/live",
       reuseExistingServer: !process.env.CI,
     },
     {
