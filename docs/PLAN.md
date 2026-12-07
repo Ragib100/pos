@@ -52,7 +52,8 @@ These open questions block specific milestones. Answer them before the milestone
 Mark a gate **answered** in the State column when it is decided, and record the answer in `DECISIONS.md`.
 
 **Known risks**
-- No code exists yet, so the design is untested. Expect small changes to the docs during M0 to M2.
+- Only the M0 foundations are built so far, so most of the design is still untested. Expect small changes to the docs during M1 and M2.
+- Staging and the Vercel project come late (D-072). Until then nothing is tested on real hosting, so leave time before M14 to find hosting problems.
 - Offline selling is out of scope (D-028). Selling needs an internet connection, so shops with unreliable internet are outside the launch audience.
 - Constraints that Django cannot express (RLS, "same shop" references, ledger protection) live in raw SQL migrations and need careful review.
 - Task sizes are estimates until M0 gives real velocity.
@@ -135,7 +136,7 @@ These are the demo scripts for the end of each milestone. Work per member is in 
 ### M0: Foundations
 **Goal:** a working skeleton on both sides, talking to each other, with the safety rails in place before any feature work.
 **Depends on:** G1.
-**Exit criteria:** CI is green for both applications, running unit and integration tests. A stub login reaches a `/me` endpoint through the Next.js proxy. The RLS coverage test fails on a table without RLS and passes otherwise. A cross-shop read test passes (it fails to read).
+**Exit criteria:** CI is green for both applications, running unit and integration tests. An API call (`health.live`) reaches the backend through the Next.js proxy; the `/me` check through the proxy moves to M1, where `auth.me` is built (D-072). The RLS coverage test fails on a table without RLS and passes otherwise. A cross-shop read test passes (it fails to read).
 **Tasks:** [B1-00](tasks/BE1.md), [B2-00](tasks/BE2.md), [F1-00](tasks/FE.md), [F2-00](tasks/FE.md)
 
 ### M1: Identity, tenancy and admin
