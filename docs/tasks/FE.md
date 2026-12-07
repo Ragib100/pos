@@ -15,7 +15,7 @@ Frontend tasks build against **mocks generated from the OpenAPI schema** until t
 
 ---
 
-### F2-00 · Design system, i18n and form building blocks `[ ]`
+### F2-00 · Design system, i18n and form building blocks `[x]`
 
 Size M · Milestone M0 (Foundations) · Depends: none · Unblocks: M1, M2 · Gate: G1 (frontend tasks)
 
@@ -388,4 +388,4 @@ Size L · Milestone M14 (Hardening and launch readiness) · Depends: M13 · Unbl
 
 ## Log (newest last: date · task · what changed · notes for next task)
 
-_No entries yet._
+- 2026-12-07 · F2-00 · Design system, i18n, building blocks, Prism mock and tests merged in PR #4 (40 unit, 7 integration). Marked done by Ragib at the team's request · The Vercel project in `sin1` is deferred until the staging VM exists (set up together with B1-00 staging).
