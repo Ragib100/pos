@@ -30,7 +30,7 @@ Size M · Milestone M0 (Foundations) · Depends: none · Unblocks: M1, M2 · Gat
 - UI library: shadcn/ui with Tailwind CSS (D-023). Define touch-sized variants of buttons, inputs and the PIN keypad in the design tokens, and choose the Bangla font.
 - **Done when:** unit tests cover the task's logic and integration tests cover its pages against the mock API (D-030), your part of the M0 exit criteria passes (see `PLAN.md`), tests are green, the OpenAPI schema is current, and the docs are updated.
 
-### F1-00 · App shell, proxy, API client and shortcuts `[ ]`
+### F1-00 · App shell, proxy, API client and shortcuts `[~]`
 
 Size M · Milestone M0 (Foundations) · Depends: none · Unblocks: M1, M2 · Gate: G1 (frontend tasks)
 
