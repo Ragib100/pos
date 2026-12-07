@@ -3,10 +3,10 @@
 Maintains: all of `frontend/` — terminal screens `frontend/src/app/(terminal)/**`, admin screens `frontend/src/app/(admin)/**`, the shared design system and shared components — and the local print service (D-057). Only you change this code. A change your task needs in another lane goes to its maintainer as a handoff message, and one you receive is done here (D-069, `CLAUDE.md` "Lanes and handoffs").
 Start a task: open Claude Code in the repo folder and type **`I am Ariful. Do F2-00.`** (or `I am FE. Do F2-00.`). Total: 30 tasks, two per milestone: `F1-nn` (terminal, formerly lane FE1) and `F2-nn` (admin, formerly lane FE2). The IDs did not change.
 
-**Status boxes (D-029):** `[ ]` todo · `[~]` in progress · `[x]` done (merged to `main`).
-- **Start:** change the task's `[ ]` to `[~]`, commit only that line (`<TASK-ID>: start`) and push it straight to `main`. This status-only push is the one exception to the pull-request rule. Then create the task branch.
-- **Finish:** in the task's pull request, change `[~]` to `[x]` and add the Log line. The task is done when the pull request is merged.
-- **Blocked:** leave `[~]` and add a Log line saying what blocks it.
+**Status lives in GitHub Issues (D-074):** one issue per task, titled `<TASK-ID> · <title>`, with this lane's label and the task's milestone ([open tasks](https://github.com/Ragib100/pos/issues?q=is%3Aissue+label%3Atask)). This file holds the spec; it has no status.
+- **Start:** check the `Depends` milestones have no open issues, add the `in progress` label to the task's issue, then create the task branch.
+- **Finish:** the task's pull request says `Closes #<issue>` and adds the Log line below. The task is done when the pull request is merged.
+- **Blocked:** keep the label and comment on the issue saying what blocks it.
 
 **Order inside a milestone:** do the `F2` task first when the `F1` task uses components it builds (for example the approval dialog, F2-04), otherwise follow the critical path in `PLAN.md`. Frontend pull requests are reviewed by Ragib or Rashed (D-057).
 
@@ -15,7 +15,7 @@ Frontend tasks build against **mocks generated from the OpenAPI schema** until t
 
 ---
 
-### F2-00 · Design system, i18n and form building blocks `[x]`
+### F2-00 · Design system, i18n and form building blocks
 
 Size M · Milestone M0 (Foundations) · Depends: none · Unblocks: M1, M2 · Gate: G1 (frontend tasks)
 
@@ -30,7 +30,7 @@ Size M · Milestone M0 (Foundations) · Depends: none · Unblocks: M1, M2 · Gat
 - UI library: shadcn/ui with Tailwind CSS (D-023). Define touch-sized variants of buttons, inputs and the PIN keypad in the design tokens, and choose the Bangla font.
 - **Done when:** unit tests cover the task's logic and integration tests cover its pages against the mock API (D-030), your part of the M0 exit criteria passes (see `PLAN.md`), tests are green, the OpenAPI schema is current, and the docs are updated.
 
-### F1-00 · App shell, proxy, API client and shortcuts `[~]`
+### F1-00 · App shell, proxy, API client and shortcuts
 
 Size M · Milestone M0 (Foundations) · Depends: none · Unblocks: M1, M2 · Gate: G1 (frontend tasks)
 
@@ -44,7 +44,7 @@ Size M · Milestone M0 (Foundations) · Depends: none · Unblocks: M1, M2 · Gat
 - **API operations:** section 4.16 of `API.md`.
 - **Done when:** unit tests cover the task's logic and integration tests cover its pages against the mock API (D-030), your part of the M0 exit criteria passes (see `PLAN.md`), tests are green, the OpenAPI schema is current, and the docs are updated.
 
-### F2-01 · Login, platform admin and user management `[ ]`
+### F2-01 · Login, platform admin and user management
 
 Size L · Milestone M1 (Identity, tenancy and admin) · Depends: M0 · Unblocks: M4 · Gate: G2
 
@@ -59,7 +59,7 @@ Size L · Milestone M1 (Identity, tenancy and admin) · Depends: M0 · Unblocks:
 - **API operations:** section 4.1 to 4.4 of `API.md`.
 - **Done when:** unit tests cover the task's logic and integration tests cover its pages against the mock API (D-030), your part of the M1 exit criteria passes (see `PLAN.md`), tests are green, the OpenAPI schema is current, and the docs are updated.
 
-### F1-01 · Terminal login, PIN login and context selection `[ ]`
+### F1-01 · Terminal login, PIN login and context selection
 
 Size L · Milestone M1 (Identity, tenancy and admin) · Depends: M0 · Unblocks: M4 · Gate: G2
 
@@ -72,7 +72,7 @@ Size L · Milestone M1 (Identity, tenancy and admin) · Depends: M0 · Unblocks:
 - **API operations:** section 4.1 to 4.4 of `API.md`.
 - **Done when:** unit tests cover the task's logic and integration tests cover its pages against the mock API (D-030), your part of the M1 exit criteria passes (see `PLAN.md`), tests are green, the OpenAPI schema is current, and the docs are updated.
 
-### F2-02 · Catalog screens and import wizard `[ ]`
+### F2-02 · Catalog screens and import wizard
 
 Size L · Milestone M2 (Catalog and pricing) · Depends: M0 · Unblocks: M3
 
@@ -87,7 +87,7 @@ Size L · Milestone M2 (Catalog and pricing) · Depends: M0 · Unblocks: M3
 - **API operations:** section 4.5 of `API.md`.
 - **Done when:** unit tests cover the task's logic and integration tests cover its pages against the mock API (D-030), your part of the M2 exit criteria passes (see `PLAN.md`), tests are green, the OpenAPI schema is current, and the docs are updated.
 
-### F1-02 · POS product lookup `[ ]`
+### F1-02 · POS product lookup
 
 Size L · Milestone M2 (Catalog and pricing) · Depends: M0 · Unblocks: M3
 
@@ -98,7 +98,7 @@ Size L · Milestone M2 (Catalog and pricing) · Depends: M0 · Unblocks: M3
 - **Pages:** the search and scan box of PG-40 (and the product picker, section 19 of `PAGES.md`).
 - **Done when:** unit tests cover the task's logic and integration tests cover its pages against the mock API (D-030), your part of the M2 exit criteria passes (see `PLAN.md`), tests are green, the OpenAPI schema is current, and the docs are updated.
 
-### F2-03 · Inventory screens `[ ]`
+### F2-03 · Inventory screens
 
 Size L · Milestone M3 (Inventory) · Depends: M2 · Unblocks: M5 · Gate: G3
 
@@ -113,7 +113,7 @@ Size L · Milestone M3 (Inventory) · Depends: M2 · Unblocks: M5 · Gate: G3
 - **API operations:** section 4.6 of `API.md`.
 - **Done when:** unit tests cover the task's logic and integration tests cover its pages against the mock API (D-030), your part of the M3 exit criteria passes (see `PLAN.md`), tests are green, the OpenAPI schema is current, and the docs are updated.
 
-### F1-03 · Terminal stock lookup `[ ]`
+### F1-03 · Terminal stock lookup
 
 Size M · Milestone M3 (Inventory) · Depends: M2 · Unblocks: M5 · Gate: G3
 
@@ -123,7 +123,7 @@ Size M · Milestone M3 (Inventory) · Depends: M2 · Unblocks: M5 · Gate: G3
 - **Pages:** the stock and batch hint of PG-40 in `PAGES.md`.
 - **Done when:** unit tests cover the task's logic and integration tests cover its pages against the mock API (D-030), your part of the M3 exit criteria passes (see `PLAN.md`), tests are green, the OpenAPI schema is current, and the docs are updated.
 
-### F2-04 · Shift history and approval dialog `[ ]`
+### F2-04 · Shift history and approval dialog
 
 Size M · Milestone M4 (Shifts and cash) · Depends: M1 · Unblocks: M5
 
@@ -134,7 +134,7 @@ Size M · Milestone M4 (Shifts and cash) · Depends: M1 · Unblocks: M5
 - **API operations:** section 4.2 and 4.7 of `API.md`.
 - **Done when:** unit tests cover the task's logic and integration tests cover its pages against the mock API (D-030), your part of the M4 exit criteria passes (see `PLAN.md`), tests are green, the OpenAPI schema is current, and the docs are updated.
 
-### F1-04 · Open-shift, cash and Z-report screens `[ ]`
+### F1-04 · Open-shift, cash and Z-report screens
 
 Size M · Milestone M4 (Shifts and cash) · Depends: M1 · Unblocks: M5
 
@@ -147,7 +147,7 @@ Size M · Milestone M4 (Shifts and cash) · Depends: M1 · Unblocks: M5
 - **API operations:** section 4.2 and 4.7 of `API.md`.
 - **Done when:** unit tests cover the task's logic and integration tests cover its pages against the mock API (D-030), your part of the M4 exit criteria passes (see `PLAN.md`), tests are green, the OpenAPI schema is current, and the docs are updated.
 
-### F2-05 · Payment settings and sales list `[ ]`
+### F2-05 · Payment settings and sales list
 
 Size L · Milestone M5 (Billing and payments) · Depends: M3, M4 · Unblocks: M6, M7, M9 · Gate: G4
 
@@ -160,7 +160,7 @@ Size L · Milestone M5 (Billing and payments) · Depends: M3, M4 · Unblocks: M6
 - **API operations:** section 4.8 of `API.md`.
 - **Done when:** unit tests cover the task's logic and integration tests cover its pages against the mock API (D-030), your part of the M5 exit criteria passes (see `PLAN.md`), tests are green, the OpenAPI schema is current, and the docs are updated.
 
-### F1-05 · POS screen and payments `[ ]`
+### F1-05 · POS screen and payments
 
 Size L · Milestone M5 (Billing and payments) · Depends: M3, M4 · Unblocks: M6, M7, M9 · Gate: G4
 
@@ -172,7 +172,7 @@ Size L · Milestone M5 (Billing and payments) · Depends: M3, M4 · Unblocks: M6
 - **API operations:** section 4.8 of `API.md`.
 - **Done when:** unit tests cover the task's logic and integration tests cover its pages against the mock API (D-030), your part of the M5 exit criteria passes (see `PLAN.md`), tests are green, the OpenAPI schema is current, and the docs are updated.
 
-### F2-06 · Receipt template editor and label designer `[ ]`
+### F2-06 · Receipt template editor and label designer
 
 Size M · Milestone M6 (Receipts and hardware) · Depends: M5 · Unblocks: M7 · Gate: G5
 
@@ -184,7 +184,7 @@ Size M · Milestone M6 (Receipts and hardware) · Depends: M5 · Unblocks: M7 ·
 - **API operations:** section 4.9 of `API.md`.
 - **Done when:** unit tests cover the task's logic and integration tests cover its pages against the mock API (D-030), your part of the M6 exit criteria passes (see `PLAN.md`), tests are green, the OpenAPI schema is current, and the docs are updated.
 
-### F1-06 · Receipt printing and hardware `[ ]`
+### F1-06 · Receipt printing and hardware
 
 Size M · Milestone M6 (Receipts and hardware) · Depends: M5 · Unblocks: M7 · Gate: G5
 
@@ -200,7 +200,7 @@ Size M · Milestone M6 (Receipts and hardware) · Depends: M5 · Unblocks: M7 ·
 - **API operations:** section 4.9 of `API.md`.
 - **Done when:** unit tests cover the task's logic and integration tests cover its pages against the mock API (D-030), your part of the M6 exit criteria passes (see `PLAN.md`), tests are green, the OpenAPI schema is current, and the docs are updated.
 
-### F2-07 · Dashboard and sales reports `[ ]`
+### F2-07 · Dashboard and sales reports
 
 Size S · Milestone M7 (Reports v1) · Depends: M5, M6 · Unblocks: M8, M10, M11
 
@@ -212,7 +212,7 @@ Size S · Milestone M7 (Reports v1) · Depends: M5, M6 · Unblocks: M8, M10, M11
 - **API operations:** section 4.10 of `API.md`.
 - **Done when:** unit tests cover the task's logic and integration tests cover its pages against the mock API (D-030), your part of the M7 exit criteria passes (see `PLAN.md`), tests are green, the OpenAPI schema is current, and the docs are updated.
 
-### F1-07 · End-of-shift summary `[ ]`
+### F1-07 · End-of-shift summary
 
 Size S · Milestone M7 (Reports v1) · Depends: M5, M6 · Unblocks: M8, M10, M11
 
@@ -222,7 +222,7 @@ Size S · Milestone M7 (Reports v1) · Depends: M5, M6 · Unblocks: M8, M10, M11
 - **API operations:** section 4.10 of `API.md`.
 - **Done when:** unit tests cover the task's logic and integration tests cover its pages against the mock API (D-030), your part of the M7 exit criteria passes (see `PLAN.md`), tests are green, the OpenAPI schema is current, and the docs are updated.
 
-### F2-08 · Customer and gift card screens `[ ]`
+### F2-08 · Customer and gift card screens
 
 Size L · Milestone M8 (Customers, credit and loyalty) · Depends: M7 · Unblocks: M9, M12
 
@@ -235,7 +235,7 @@ Size L · Milestone M8 (Customers, credit and loyalty) · Depends: M7 · Unblock
 - **API operations:** section 4.11 of `API.md`.
 - **Done when:** unit tests cover the task's logic and integration tests cover its pages against the mock API (D-030), your part of the M8 exit criteria passes (see `PLAN.md`), tests are green, the OpenAPI schema is current, and the docs are updated.
 
-### F1-08 · Customer attach, credit and loyalty at the counter `[ ]`
+### F1-08 · Customer attach, credit and loyalty at the counter
 
 Size L · Milestone M8 (Customers, credit and loyalty) · Depends: M7 · Unblocks: M9, M12
 
@@ -248,7 +248,7 @@ Size L · Milestone M8 (Customers, credit and loyalty) · Depends: M7 · Unblock
 - **API operations:** section 4.11 of `API.md`.
 - **Done when:** unit tests cover the task's logic and integration tests cover its pages against the mock API (D-030), your part of the M8 exit criteria passes (see `PLAN.md`), tests are green, the OpenAPI schema is current, and the docs are updated.
 
-### F2-09 · Return history and settings `[ ]`
+### F2-09 · Return history and settings
 
 Size M · Milestone M9 (Returns and exchanges) · Depends: M5, M8 · Unblocks: M12
 
@@ -259,7 +259,7 @@ Size M · Milestone M9 (Returns and exchanges) · Depends: M5, M8 · Unblocks: M
 - **API operations:** section 4.12 of `API.md`.
 - **Done when:** unit tests cover the task's logic and integration tests cover its pages against the mock API (D-030), your part of the M9 exit criteria passes (see `PLAN.md`), tests are green, the OpenAPI schema is current, and the docs are updated.
 
-### F1-09 · Returns at the counter `[ ]`
+### F1-09 · Returns at the counter
 
 Size M · Milestone M9 (Returns and exchanges) · Depends: M5, M8 · Unblocks: M12
 
@@ -269,7 +269,7 @@ Size M · Milestone M9 (Returns and exchanges) · Depends: M5, M8 · Unblocks: M
 - **API operations:** section 4.12 of `API.md`.
 - **Done when:** unit tests cover the task's logic and integration tests cover its pages against the mock API (D-030), your part of the M9 exit criteria passes (see `PLAN.md`), tests are green, the OpenAPI schema is current, and the docs are updated.
 
-### F2-10 · Supplier and purchasing screens `[ ]`
+### F2-10 · Supplier and purchasing screens
 
 Size L · Milestone M10 (Suppliers and purchasing) · Depends: M7 · Unblocks: M12
 
@@ -283,7 +283,7 @@ Size L · Milestone M10 (Suppliers and purchasing) · Depends: M7 · Unblocks: M
 - **API operations:** section 4.13 of `API.md`.
 - **Done when:** unit tests cover the task's logic and integration tests cover its pages against the mock API (D-030), your part of the M10 exit criteria passes (see `PLAN.md`), tests are green, the OpenAPI schema is current, and the docs are updated.
 
-### F1-10 · Goods receipt at the terminal `[ ]`
+### F1-10 · Goods receipt at the terminal
 
 Size M · Milestone M10 (Suppliers and purchasing) · Depends: M7 · Unblocks: M12
 
@@ -293,7 +293,7 @@ Size M · Milestone M10 (Suppliers and purchasing) · Depends: M7 · Unblocks: M
 - **API operations:** section 4.13 of `API.md`.
 - **Done when:** unit tests cover the task's logic and integration tests cover its pages against the mock API (D-030), your part of the M10 exit criteria passes (see `PLAN.md`), tests are green, the OpenAPI schema is current, and the docs are updated.
 
-### F2-11 · Promotion and coupon screens `[ ]`
+### F2-11 · Promotion and coupon screens
 
 Size M · Milestone M11 (Promotions and coupons) · Depends: M7 · Unblocks: M12
 
@@ -304,7 +304,7 @@ Size M · Milestone M11 (Promotions and coupons) · Depends: M7 · Unblocks: M12
 - **API operations:** section 4.14 of `API.md`.
 - **Done when:** unit tests cover the task's logic and integration tests cover its pages against the mock API (D-030), your part of the M11 exit criteria passes (see `PLAN.md`), tests are green, the OpenAPI schema is current, and the docs are updated.
 
-### F1-11 · Offers and coupons at the counter `[ ]`
+### F1-11 · Offers and coupons at the counter
 
 Size M · Milestone M11 (Promotions and coupons) · Depends: M7 · Unblocks: M12
 
@@ -315,7 +315,7 @@ Size M · Milestone M11 (Promotions and coupons) · Depends: M7 · Unblocks: M12
 - **Pages:** the offers banner and coupon box of PG-40 in `PAGES.md`.
 - **Done when:** unit tests cover the task's logic and integration tests cover its pages against the mock API (D-030), your part of the M11 exit criteria passes (see `PLAN.md`), tests are green, the OpenAPI schema is current, and the docs are updated.
 
-### F2-12 · Notification centre, expenses and reports `[ ]`
+### F2-12 · Notification centre, expenses and reports
 
 Size L · Milestone M12 (Expenses, reports and alerts) · Depends: M8, M9, M10, M11 · Unblocks: M13
 
@@ -327,7 +327,7 @@ Size L · Milestone M12 (Expenses, reports and alerts) · Depends: M8, M9, M10, 
 - **API operations:** section 4.15 of `API.md`.
 - **Done when:** unit tests cover the task's logic and integration tests cover its pages against the mock API (D-030), your part of the M12 exit criteria passes (see `PLAN.md`), tests are green, the OpenAPI schema is current, and the docs are updated.
 
-### F1-12 · In-app alerts and expense entry `[ ]`
+### F1-12 · In-app alerts and expense entry
 
 Size L · Milestone M12 (Expenses, reports and alerts) · Depends: M8, M9, M10, M11 · Unblocks: M13
 
@@ -338,7 +338,7 @@ Size L · Milestone M12 (Expenses, reports and alerts) · Depends: M8, M9, M10, 
 - **API operations:** section 4.15 of `API.md`.
 - **Done when:** unit tests cover the task's logic and integration tests cover its pages against the mock API (D-030), your part of the M12 exit criteria passes (see `PLAN.md`), tests are green, the OpenAPI schema is current, and the docs are updated.
 
-### F2-13 · Preset-specific admin forms `[ ]`
+### F2-13 · Preset-specific admin forms
 
 Size M · Milestone M13 (Shop-type presets) · Depends: M12 · Unblocks: M14
 
@@ -347,7 +347,7 @@ Size M · Milestone M13 (Shop-type presets) · Depends: M12 · Unblocks: M14
 - **Pages:** PG-12, PG-21, PG-23, PG-32 in `PAGES.md`.
 - **Done when:** unit tests cover the task's logic and integration tests cover its pages against the mock API (D-030), your part of the M13 exit criteria passes (see `PLAN.md`), tests are green, the OpenAPI schema is current, and the docs are updated.
 
-### F1-13 · Preset behaviour at the counter `[ ]`
+### F1-13 · Preset behaviour at the counter
 
 Size M · Milestone M13 (Shop-type presets) · Depends: M12 · Unblocks: M14
 
@@ -356,7 +356,7 @@ Size M · Milestone M13 (Shop-type presets) · Depends: M12 · Unblocks: M14
 - **Pages:** the module-dependent parts of PG-40 (see section 18 of `PAGES.md`): weight prompt, batch choice, variant picker.
 - **Done when:** unit tests cover the task's logic and integration tests cover its pages against the mock API (D-030), your part of the M13 exit criteria passes (see `PLAN.md`), tests are green, the OpenAPI schema is current, and the docs are updated.
 
-### F2-14 · Bangla QA, usability and accessibility `[ ]`
+### F2-14 · Bangla QA, usability and accessibility
 
 Size L · Milestone M14 (Hardening and launch readiness) · Depends: M13 · Unblocks: none
 
@@ -369,7 +369,7 @@ Size L · Milestone M14 (Hardening and launch readiness) · Depends: M13 · Unbl
 - **API operations:** section 4.16 of `API.md`.
 - **Done when:** unit tests cover the task's logic and integration tests cover its pages against the mock API (D-030), your part of the M14 exit criteria passes (see `PLAN.md`), tests are green, the OpenAPI schema is current, and the docs are updated.
 
-### F1-14 · Counter performance and hardware QA `[ ]`
+### F1-14 · Counter performance and hardware QA
 
 Size L · Milestone M14 (Hardening and launch readiness) · Depends: M13 · Unblocks: none
 

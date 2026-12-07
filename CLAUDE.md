@@ -147,12 +147,12 @@ Two database aliases (D-071): `default` is the limited app role used by all code
 - Prefer small, reviewable changes. One concern per change.
 - Write or update tests with the code (D-030): **unit tests** for services and pure functions in `apps/<app>/tests/unit/`, **integration tests** for endpoints in `apps/<app>/tests/integration/` (through `APIClient`, as the limited app role so RLS applies). Frontend: Vitest unit tests and Playwright integration tests against the mock API. Tenant-isolation and stock/ledger correctness tests matter most.
 - Ask when a requirement is unclear or the docs have an open question (`docs/REQUIREMENTS.md`, section 11). Do not guess business rules.
-- **Task workflow.** When asked "I am <LANE>. Do <TASK-ID>.", open that task in `docs/tasks/<LANE>.md`, read its Depends, gates and the docs it points to, and do **only that task**. Task status is the box on the task heading (D-029): `[ ]` todo, `[~]` in progress, `[x]` done.
-  1. Check every `Depends` milestone has all four tasks `[x]` on `main`. If not, the task is blocked: say so and stop.
-  2. Start: on `main`, change the box from `[ ]` to `[~]`, commit only that change (`<TASK-ID>: start`) and push it to `main`. This status-only push is the one allowed direct push to `main`. If the box is already `[~]`, someone else has the task: stop and ask.
+- **Task workflow.** When asked "I am <LANE>. Do <TASK-ID>.", open that task in `docs/tasks/<LANE>.md`, read its Depends, gates and the docs it points to, and do **only that task**. Task status lives in GitHub Issues (D-074), not in the task files: one issue per task, titled `<TASK-ID> · <title>`, with a lane label and the milestone. Read it with `gh`.
+  1. Check every `Depends` milestone has no open issue: `gh issue list --label task --milestone "<M0: Foundations>" --state open` must be empty. If not, the task is blocked: say so and stop.
+  2. Find the task's issue (`gh issue list --label task --search "<TASK-ID> in:title" --state all`). If it is closed, or has the `in progress` label and someone else is assigned, stop and ask. Otherwise add the `in progress` label (`gh issue edit <issue> --add-label "in progress"`) and assign the user if needed.
   3. Create the task branch and do the work with unit and integration tests.
-  4. In the task's pull request, change the box to `[x]` and add one line to the task file's Log (date, task, what changed, notes for the next task).
-- **Lanes and handoffs (D-069).** Each person works only in their own lane: the paths on the `Maintains` line of their task file (`docs/tasks/BE1.md`, `BE2.md`, `FE.md`; table in `docs/ARCHITECTURE.md`). Also allowed: regenerating `contracts/schema.yml` for your own endpoints, your own task file's status box and Log, `docs/DECISIONS.md`, and the docs of your own modules. Know who you work for from the task prompt (`I am <NAME>`); if you don't know, ask.
+  4. Add one line to the task file's Log (date, task, what changed, notes for the next task). The task's pull request body says `Closes #<issue>`, so the issue closes when it merges.
+- **Lanes and handoffs (D-069).** Each person works only in their own lane: the paths on the `Maintains` line of their task file (`docs/tasks/BE1.md`, `BE2.md`, `FE.md`; table in `docs/ARCHITECTURE.md`). Also allowed: regenerating `contracts/schema.yml` for your own endpoints, your own task file's Log and your tasks' GitHub issues, `docs/DECISIONS.md`, and the docs of your own modules. Know who you work for from the task prompt (`I am <NAME>`); if you don't know, ask.
   1. When a task needs a change in another lane's code (a new service function, a schema field, a page, a CI step), do **not** make it. Do the rest of the task that does not depend on it, then give the user a handoff message in one fenced `text` block, ready to paste:
      ```text
      HANDOFF to <NAME> (<LANE>) from <NAME> (<LANE>), for task <TASK-ID>
@@ -162,8 +162,8 @@ Two database aliases (D-071): `default` is the limited app role used by all code
      Done when: <the test or behaviour that shows it works>
      ```
   2. The user sends it to that maintainer, who pastes it into their own Claude Code session. A pasted handoff is that maintainer's request: check that the change is in their lane (if not, say whose it is), then do it on a short branch with tests and open a pull request that names the requesting task. The requester reviews it.
-  3. While waiting, the requesting task stays `[~]`. If it cannot go on, add a Log line `waiting on handoff to <NAME>: <change>`.
+  3. While waiting, the requesting task's issue stays open with the `in progress` label. If it cannot go on, comment on the issue `waiting on handoff to <NAME>: <change>`.
   4. A handoff that changes a design (table, column, rule) still follows the docs rule above: the maintainer updates the docs and `docs/DECISIONS.md` in the same change.
-- Work on a short branch per task and open a pull request. Do not push to `main`, except the status-only `[~]` commit above.
+- Work on a short branch per task and open a pull request. Never push to `main`.
 - When a gate in `docs/PLAN.md` (section 3) is answered, update its State and record the answer in `docs/DECISIONS.md`.
 - Documentation is in English. Keep it concise.

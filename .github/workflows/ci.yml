@@ -180,59 +180,10 @@ jobs:
       - name: Build
         run: pnpm build
 
-  status-push:
-    # D-029 / D-064: a direct push to main (not a merged pull request) may only change the
-    # status box on task headings in docs/tasks/*.md.
-    name: Direct push changes only status boxes
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      pull-requests: read
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
-      - name: Check the push
-        env:
-          GH_TOKEN: ${{ github.token }}
-          BEFORE: ${{ github.event.before }}
-          AFTER: ${{ github.sha }}
-        run: |
-          set -euo pipefail
-          if [ "$BEFORE" = "0000000000000000000000000000000000000000" ]; then
-            echo "New branch push; nothing to compare."
-            exit 0
-          fi
-          prs=$(gh api "repos/$GITHUB_REPOSITORY/commits/$AFTER/pulls" --jq '[.[] | select(.merged_at != null)] | length')
-          if [ "$prs" -gt 0 ]; then
-            echo "Commit comes from a merged pull request."
-            exit 0
-          fi
-
-          bad_files=$(git diff --name-only "$BEFORE" "$AFTER" | grep -Ev '^docs/tasks/[^/]+\.md$' || true)
-          if [ -n "$bad_files" ]; then
-            echo "::error::Direct push to main changed files outside docs/tasks/*.md:"
-            echo "$bad_files"
-            exit 1
-          fi
-
-          # Every added or removed line must be a task heading ending in a status box: `[ ]`, `[~]` or `[x]`.
-          bad_lines=$(git diff -U0 "$BEFORE" "$AFTER" -- 'docs/tasks/*.md' \
-            | grep -E '^[+-]' | grep -Ev '^(\+\+\+|---) ' \
-            | grep -Ev '^[+-]### .*`\[[ ~x]\]`$' || true)
-          if [ -n "$bad_lines" ]; then
-            echo "::error::Direct push to main changed more than status boxes:"
-            echo "$bad_lines"
-            exit 1
-          fi
-          echo "Direct push changes only status boxes."
-
   ci:
     name: CI
     if: always()
-    needs: [changes, backend, frontend, status-push]
+    needs: [changes, backend, frontend]
     runs-on: ubuntu-latest
     steps:
       - name: All jobs passed or were skipped
