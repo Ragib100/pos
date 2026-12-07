@@ -13,7 +13,7 @@ Frontend tasks build against **mocks generated from the OpenAPI schema** until t
 
 ---
 
-### B2-00 · RLS migration helpers, CI checks, OpenAPI and fixtures `[ ]`
+### B2-00 · RLS migration helpers, CI checks, OpenAPI and fixtures `[~]`
 
 Size M · Milestone M0 (Foundations) · Depends: none · Unblocks: M1, M2 · Gate: G1 (frontend tasks)
 
