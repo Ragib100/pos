@@ -52,7 +52,7 @@ One Django project, one deployable. Each domain is a Django app under `backend/a
 | `promotions` | promotions, promotion_targets, coupons, coupon_redemptions (4) | Ragib (BE1) |
 | `audit` | audit_logs, app_settings_history, notification_logs (deferred) (3) | Ragib (BE1) |
 | `reports` | no tables; read-only queries over the other apps | Rashed (BE2) |
-| `core` | no business tables; shared base models (UUIDv7 keys, `TenantModel`), tenant context (`tenancy.py`), RLS helper and coverage check (`rls.py`), the app role's table privileges, health checks (D-071) | Ragib (BE1) |
+| `core` | no business tables; shared base models (UUIDv7 keys, `TenantModel`), tenant context (`tenancy.py`), RLS helper and coverage check (`rls.py`), `shop_id`-first index helper and check (`indexes.py`), the import-boundary check (`import_rules.py`), multi-shop test fixtures (`testing.py`), the `seed` command, the app role's table privileges, health checks (D-071, D-073) | Ragib (BE1) |
 
 That is 73 tables, matching `DATA-DICTIONARY.md` (ownership changes in D-034).
 

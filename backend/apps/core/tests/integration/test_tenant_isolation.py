@@ -2,8 +2,6 @@
 (coverage check), and a cross-shop read finds nothing. These run as the app role, like every test
 (config/test_runner.py); DDL for throwaway tables goes through a migration-role connection."""
 
-from collections.abc import Iterator
-from contextlib import contextmanager
 from uuid import UUID
 
 from django.conf import settings
@@ -12,24 +10,7 @@ from django.test import TestCase, TransactionTestCase, tag
 
 from apps.core.rls import rls_sql, tables_missing_rls
 from apps.core.tenancy import TenantContextError, set_shop_context, shop_context
-from config.test_runner import migrator_connection
-
-SHOP_A = UUID("0192f0c1-0000-7000-8000-00000000000a")
-SHOP_B = UUID("0192f0c1-0000-7000-8000-00000000000b")
-
-
-@contextmanager
-def migrator_table(create_sql: str, table: str) -> Iterator[None]:
-    """Create a table as the migration role (committed), and drop it afterwards."""
-    conn = migrator_connection()
-    try:
-        with conn.cursor() as cursor:
-            cursor.execute(create_sql)
-        yield
-    finally:
-        with conn.cursor() as cursor:
-            cursor.execute(f'DROP TABLE IF EXISTS "{table}"')
-        conn.close()
+from apps.core.testing import SHOP_A, SHOP_B, TenantTestCase, migrator_table
 
 
 def _visible_shops(table: str) -> list[UUID]:
@@ -103,13 +84,14 @@ PROBE_SQL = (
     f"CREATE TABLE {PROBE} (shop_id uuid NOT NULL, note text NOT NULL);"
     + rls_sql(PROBE)
     # The owner is subject to forced RLS too, so it must set a context to seed both shops.
-    + f"SELECT set_config('app.shop_ids', '{{{SHOP_A},{SHOP_B}}}', true);"
-    + f"INSERT INTO {PROBE} VALUES ('{SHOP_A}', 'a1'), ('{SHOP_A}', 'a2'), ('{SHOP_B}', 'b1');"
+    + f"SELECT set_config('app.shop_ids', '{{{SHOP_A.id},{SHOP_B.id}}}', true);"
+    + f"INSERT INTO {PROBE} VALUES "
+    + f"('{SHOP_A.id}', 'a1'), ('{SHOP_A.id}', 'a2'), ('{SHOP_B.id}', 'b1');"
 )
 
 
 @tag("integration")
-class CrossShopIsolationTests(TestCase):
+class CrossShopIsolationTests(TenantTestCase):
     """A table protected by the shared policy: one shop's context never reaches another's rows."""
 
     # The probe table is created before the class transaction opens and dropped after it ends:
@@ -129,38 +111,46 @@ class CrossShopIsolationTests(TestCase):
         self.assertEqual(_visible_shops(PROBE), [])
 
     def test_shop_a_sees_only_its_rows(self) -> None:
-        set_shop_context([SHOP_A])
-        self.assertEqual(_visible_shops(PROBE), [SHOP_A, SHOP_A])
+        set_shop_context([SHOP_A.id])
+        self.assertEqual(_visible_shops(PROBE), [SHOP_A.id, SHOP_A.id])
 
     def test_cross_shop_read_finds_nothing(self) -> None:
-        set_shop_context([SHOP_A])
+        set_shop_context([SHOP_A.id])
         with connection.cursor() as cursor:
-            cursor.execute(f"SELECT count(*) FROM {PROBE} WHERE shop_id = %s", [SHOP_B])
+            cursor.execute(f"SELECT count(*) FROM {PROBE} WHERE shop_id = %s", [SHOP_B.id])
             self.assertEqual(cursor.fetchone()[0], 0)
 
+    def test_fixture_helpers_switch_the_context(self) -> None:
+        self.use_shops(self.shop_b)
+        self.assertOnlyShops(PROBE, self.shop_b)
+        self.use_shops(self.shop_a, self.shop_b)
+        self.assertOnlyShops(PROBE, self.shop_a, self.shop_b)
+        self.use_shops(self.shop_c)
+        self.assertOnlyShops(PROBE)
+
     def test_both_shops_for_a_multi_shop_owner(self) -> None:
-        set_shop_context([SHOP_A, SHOP_B])
+        set_shop_context([SHOP_A.id, SHOP_B.id])
         self.assertEqual(len(_visible_shops(PROBE)), 3)
 
     def test_cannot_write_into_another_shop(self) -> None:
-        set_shop_context([SHOP_A])
+        set_shop_context([SHOP_A.id])
         with self.assertRaises(DatabaseError), transaction.atomic():
             with connection.cursor() as cursor:
-                cursor.execute(f"INSERT INTO {PROBE} VALUES (%s, 'x')", [SHOP_B])
+                cursor.execute(f"INSERT INTO {PROBE} VALUES (%s, 'x')", [SHOP_B.id])
 
     def test_cannot_update_or_delete_another_shops_rows(self) -> None:
-        set_shop_context([SHOP_A])
+        set_shop_context([SHOP_A.id])
         with connection.cursor() as cursor:
-            cursor.execute(f"UPDATE {PROBE} SET note = 'hacked' WHERE shop_id = %s", [SHOP_B])
+            cursor.execute(f"UPDATE {PROBE} SET note = 'hacked' WHERE shop_id = %s", [SHOP_B.id])
             self.assertEqual(cursor.rowcount, 0)
-            cursor.execute(f"DELETE FROM {PROBE} WHERE shop_id = %s", [SHOP_B])
+            cursor.execute(f"DELETE FROM {PROBE} WHERE shop_id = %s", [SHOP_B.id])
             self.assertEqual(cursor.rowcount, 0)
 
     def test_cannot_move_a_row_to_another_shop(self) -> None:
-        set_shop_context([SHOP_A])
+        set_shop_context([SHOP_A.id])
         with self.assertRaises(DatabaseError), transaction.atomic():
             with connection.cursor() as cursor:
-                cursor.execute(f"UPDATE {PROBE} SET shop_id = %s", [SHOP_B])
+                cursor.execute(f"UPDATE {PROBE} SET shop_id = %s", [SHOP_B.id])
 
 
 @tag("integration")
@@ -174,9 +164,9 @@ class TenantContextTransactionTests(TransactionTestCase):
 
     def test_refused_outside_a_transaction(self) -> None:
         with self.assertRaises(TenantContextError):
-            set_shop_context([SHOP_A])
+            set_shop_context([SHOP_A.id])
 
     def test_ends_with_the_transaction(self) -> None:
-        with shop_context([SHOP_A]):
-            self.assertEqual(self._current_setting(), f"{{{SHOP_A}}}")
+        with shop_context([SHOP_A.id]):
+            self.assertEqual(self._current_setting(), f"{{{SHOP_A.id}}}")
         self.assertIn(self._current_setting(), (None, ""))

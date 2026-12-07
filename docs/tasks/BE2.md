@@ -13,7 +13,7 @@ Frontend tasks build against **mocks generated from the OpenAPI schema** until t
 
 ---
 
-### B2-00 · RLS migration helpers, CI checks, OpenAPI and fixtures `[~]`
+### B2-00 · RLS migration helpers, CI checks, OpenAPI and fixtures `[x]`
 
 Size M · Milestone M0 (Foundations) · Depends: none · Unblocks: M1, M2 · Gate: G1 (frontend tasks)
 
@@ -189,4 +189,4 @@ Size L · Milestone M14 (Hardening and launch readiness) · Depends: M13 · Unbl
 
 ## Log (newest last: date · task · what changed · notes for next task)
 
-_No entries yet._
+- 2026-12-07 · B2-00 · Done by Ragib for Rashed (agreed). In `apps/core`: `shop_index` and the shop-first index coverage test (`indexes.py`), the import-boundary test (`import_rules.py`, layers in `LAYERS`), multi-shop fixtures `TenantTestCase` with `use_shops` and `assertOnlyShops` (`testing.py`), and `manage.py seed` / `make seed` running `settings.SEED_STEPS` with a fixed random seed and refusing production; `SHOP_DEFAULT_TIMEZONE`; D-073. RLS helpers, drf-spectacular and the schema check were already in B1-00. · Fixture shops are ids only until B1-01 creates `shops` rows with the same ids. B2-01: add the preset seed step to `SEED_STEPS`, use `shop_index` and `enable_rls` in every tenant migration. TypeScript types in `contracts/` are generated in F1-00 (Ariful).
