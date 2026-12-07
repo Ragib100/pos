@@ -74,7 +74,7 @@ Rules (checked in CI):
 - Foreign keys between apps are allowed (for example `sale_items.variant_id`).
 - The `shop_id` and `branch_id` of any related object must match (enforced by database constraints, see D-017).
 
-**Other modules and maintainers** (one designated maintainer each; anyone may change a module through a pull request, and its maintainer reviews it):
+**Other modules and maintainers** (one designated maintainer each; only the maintainer changes a module, and other lanes ask for changes with a handoff message, D-069):
 
 | Module | Where | Maintainer |
 |---|---|---|

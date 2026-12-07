@@ -1,6 +1,6 @@
 # BE1 · Core and transactions · Ragib
 
-Maintains: `backend/apps/accounts/**`, `backend/apps/sales/**`, `backend/apps/promotions/**`, `backend/apps/audit/**`, project settings, CI and `infra/**`. Anyone else changes this code through a pull request that you review. In other lanes' code, change only what a task in your file needs, and have its maintainer review it.
+Maintains: `backend/apps/accounts/**`, `backend/apps/sales/**`, `backend/apps/promotions/**`, `backend/apps/audit/**`, project settings, CI and `infra/**`. Only you change this code. A change your task needs in another lane goes to its maintainer as a handoff message, and one you receive is done here (D-069, `CLAUDE.md` "Lanes and handoffs").
 Start a task: open Claude Code in the repo folder and type **`I am Ragib. Do B1-00.`** (or `I am BE1. Do B1-00.`). Total: 15 tasks, one per milestone.
 
 **Status boxes (D-029):** `[ ]` todo · `[~]` in progress · `[x]` done (merged to `main`).

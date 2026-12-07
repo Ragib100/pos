@@ -1,6 +1,6 @@
 # FE · Frontend (terminal and admin) · Ariful
 
-Maintains: all of `frontend/` — terminal screens `frontend/src/app/(terminal)/**`, admin screens `frontend/src/app/(admin)/**`, the shared design system and shared components — and the local print service (D-057). Anyone else changes this code through a pull request that you review. In other lanes' code, change only what a task in your file needs, and have its maintainer review it.
+Maintains: all of `frontend/` — terminal screens `frontend/src/app/(terminal)/**`, admin screens `frontend/src/app/(admin)/**`, the shared design system and shared components — and the local print service (D-057). Only you change this code. A change your task needs in another lane goes to its maintainer as a handoff message, and one you receive is done here (D-069, `CLAUDE.md` "Lanes and handoffs").
 Start a task: open Claude Code in the repo folder and type **`I am Ariful. Do F2-00.`** (or `I am FE. Do F2-00.`). Total: 30 tasks, two per milestone: `F1-nn` (terminal, formerly lane FE1) and `F2-nn` (admin, formerly lane FE2). The IDs did not change.
 
 **Status boxes (D-029):** `[ ]` todo · `[~]` in progress · `[x]` done (merged to `main`).

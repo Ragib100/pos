@@ -56,7 +56,7 @@ docs/       all documentation (see docs/README.md)
 Makefile    make env, up, down, migrate, test, test-unit, test-integration, lint, schema, seed (created by task B1-00)
 ```
 
-Team and maintainers (D-057; table in `docs/ARCHITECTURE.md`): **Ragib** (lane BE1, `docs/tasks/BE1.md`) maintains accounts, sales, promotions, audit and infra. **Rashed** (lane BE2, `docs/tasks/BE2.md`) maintains catalog, inventory, customers, purchasing, reports and contracts. **Ariful** (lane FE, `docs/tasks/FE.md`, task IDs F1-nn terminal and F2-nn admin) maintains all of `frontend/` and the local print service. Anyone may change a module through a pull request, but its maintainer must review it.
+Team and maintainers (D-057; table in `docs/ARCHITECTURE.md`): **Ragib** (lane BE1, `docs/tasks/BE1.md`) maintains accounts, sales, promotions, audit and infra. **Rashed** (lane BE2, `docs/tasks/BE2.md`) maintains catalog, inventory, customers, purchasing, reports and contracts. **Ariful** (lane FE, `docs/tasks/FE.md`, task IDs F1-nn terminal and F2-nn admin) maintains all of `frontend/` and the local print service. Each person changes only their own lane's code; a change needed in another lane goes to its maintainer as a handoff message (D-069, see "Lanes and handoffs" below).
 
 Frontend and backend are independent applications in one repository: separate dependencies, build, tests and deployment. They meet only through `contracts/`. All database migrations live in `backend/`; nothing else changes the schema. Because they deploy separately, API changes must be backward compatible or use a new path version (`docs/CONTRACTS.md`).
 
@@ -151,6 +151,18 @@ python manage.py spectacular --file ../contracts/schema.yml   # regenerate the O
   2. Start: on `main`, change the box from `[ ]` to `[~]`, commit only that change (`<TASK-ID>: start`) and push it to `main`. This status-only push is the one allowed direct push to `main`. If the box is already `[~]`, someone else has the task: stop and ask.
   3. Create the task branch and do the work with unit and integration tests.
   4. In the task's pull request, change the box to `[x]` and add one line to the task file's Log (date, task, what changed, notes for the next task).
+- **Lanes and handoffs (D-069).** Each person works only in their own lane: the paths on the `Maintains` line of their task file (`docs/tasks/BE1.md`, `BE2.md`, `FE.md`; table in `docs/ARCHITECTURE.md`). Also allowed: regenerating `contracts/schema.yml` for your own endpoints, your own task file's status box and Log, `docs/DECISIONS.md`, and the docs of your own modules. Know who you work for from the task prompt (`I am <NAME>`); if you don't know, ask.
+  1. When a task needs a change in another lane's code (a new service function, a schema field, a page, a CI step), do **not** make it. Do the rest of the task that does not depend on it, then give the user a handoff message in one fenced `text` block, ready to paste:
+     ```text
+     HANDOFF to <NAME> (<LANE>) from <NAME> (<LANE>), for task <TASK-ID>
+     Change: <what to add or change, in which module or files>
+     Why: <what it unblocks in the requesting task>
+     Interface: <function signature, endpoint, fields or behaviour expected>
+     Done when: <the test or behaviour that shows it works>
+     ```
+  2. The user sends it to that maintainer, who pastes it into their own Claude Code session. A pasted handoff is that maintainer's request: check that the change is in their lane (if not, say whose it is), then do it on a short branch with tests and open a pull request that names the requesting task. The requester reviews it.
+  3. While waiting, the requesting task stays `[~]`. If it cannot go on, add a Log line `waiting on handoff to <NAME>: <change>`.
+  4. A handoff that changes a design (table, column, rule) still follows the docs rule above: the maintainer updates the docs and `docs/DECISIONS.md` in the same change.
 - Work on a short branch per task and open a pull request. Do not push to `main`, except the status-only `[~]` commit above.
 - When a gate in `docs/PLAN.md` (section 3) is answered, update its State and record the answer in `docs/DECISIONS.md`.
 - Documentation is in English. Keep it concise.
