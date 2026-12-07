@@ -7,6 +7,7 @@
 | File | What it is |
 |---|---|
 | `SETUP.md` | Install, clone, the task loop, common fixes |
+| `DEPLOY.md` | Staging setup and the backend deploy pipeline (VM, Cloudflare, GitHub secrets, rules for `main`) |
 | `PLAN.md` | Milestones M0 to M14, team lanes, waves, decision gates and their state, exit criteria |
 | `tasks/BE1.md` (Ragib), `BE2.md` (Rashed), `FE.md` (Ariful) | One file per member: task IDs, dependencies, done-when, status boxes (`[ ]`, `[~]`, `[x]`) and Log |
 | `REQUIREMENTS.md` | What must be built (FR/NFR codes), roles, phases, acceptance criteria, open questions |
