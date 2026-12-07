@@ -13,7 +13,7 @@ Frontend tasks build against **mocks generated from the OpenAPI schema** until t
 
 ---
 
-### B1-00 · Django skeleton, DB roles, tenant context, CI `[~]`
+### B1-00 · Django skeleton, DB roles, tenant context, CI `[x]`
 
 Size M · Milestone M0 (Foundations) · Depends: none · Unblocks: M1, M2 · Gate: G1 (frontend tasks)
 
@@ -221,3 +221,4 @@ Size L · Milestone M14 (Hardening and launch readiness) · Depends: M13 · Unbl
 - 2026-12-07 · B1-00 (part 2) · Staging, the Cloudflare Tunnel and CD are deferred by Ragib: for now the project keeps CI only, no deploy pipeline. Added `backend/.dockerignore` so `.env` never goes into an image. · When CD is picked up again, the dropped draft is on branch `b1-00-staging-cd` before this commit (production image with Gunicorn, server compose, deploy workflow, runbook). GitHub rules for `main` are still to set in the repository settings.
 
 - 2026-12-07 · B1-00 (part 3) · CD brought back (reverses the deferral in part 2): production image (Gunicorn, non-root), production settings behind Cloudflare, `infra/compose.server.yml`, deploy workflow to staging (GHCR, SSH through Cloudflare Access, migrate as the migration role, wait for `health.ready`), runbook `docs/DEPLOY.md`. · Left before `[x]`: DEPLOY.md steps 1 to 4 (Droplet, Cloudflare Tunnel and Access, `staging` secrets, `main` ruleset; the repository is public, so rulesets are available), then one deploy. Rashed is not yet a collaborator on the repository. Staging reseed (D-066) waits for `make seed` (M1).
+- 2026-12-07 · B1-00 (done) · Marked `[x]` by Ragib. Code, CI and the deploy pipeline are on `main`; CI is green. · Deferred to the end, before launch: DEPLOY.md steps 1 to 4 (staging VM, Cloudflare Tunnel and Access, `staging` secrets, `main` ruleset) and the first deploy, together with the Vercel project (F2-00). TypeScript types in `contracts/` wait on Rashed. The import-boundary CI check belongs to B2-00. B1-01: inherit `TenantModel`, call `enable_rls` in each tenant migration, and call `set_shop_context` from the session authentication class.
