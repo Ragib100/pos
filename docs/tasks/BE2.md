@@ -1,6 +1,6 @@
 # BE2 · Catalog, stock and back office · Rashed
 
-Maintains: `backend/apps/catalog/**`, `backend/apps/inventory/**`, `backend/apps/customers/**`, `backend/apps/purchasing/**`, `backend/apps/reports/**`, `scripts/**`. Anyone else changes this code through a pull request that you review. In other lanes' code, change only what a task in your file needs, and have its maintainer review it.
+Maintains: `backend/apps/catalog/**`, `backend/apps/inventory/**`, `backend/apps/customers/**`, `backend/apps/purchasing/**`, `backend/apps/reports/**`, `scripts/**`. Only you change this code. A change your task needs in another lane goes to its maintainer as a handoff message, and one you receive is done here (D-069, `CLAUDE.md` "Lanes and handoffs").
 Start a task: open Claude Code in the repo folder and type **`I am Rashed. Do B2-00.`** (or `I am BE2. Do B2-00.`). Total: 15 tasks, one per milestone.
 
 **Status boxes (D-029):** `[ ]` todo · `[~]` in progress · `[x]` done (merged to `main`).
