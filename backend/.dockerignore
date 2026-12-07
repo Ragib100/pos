@@ -1,0 +1,10 @@
+# Never put secrets or local state into an image (D-061).
+.env
+.env.*
+!.env.example
+.venv/
+**/__pycache__/
+.mypy_cache/
+.ruff_cache/
+staticfiles/
+media/
