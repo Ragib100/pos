@@ -10,6 +10,15 @@ Next.js (App Router, TypeScript strict) on Node.js 24 LTS with pnpm, Tailwind CS
 
 The browser talks only to this app; `src/proxy.ts` forwards `/api/*` to Django with `X-Proxy-Secret` and the client IP. API types come from `../contracts/`. See `docs/PAGES.md` and `docs/tasks/FE.md`.
 
+**Isolated toolchain (optional).** To keep Node.js, pnpm, the pnpm store, caches and Playwright's browser out of your user profile, put them all in `frontend/.venv` (git-ignored; needs Python 3, about 1.5 GB):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\setup-venv.ps1   # once (Windows); bash scripts/setup-venv.sh elsewhere
+. .\scripts\venv.ps1                                              # each new terminal; source scripts/venv.sh elsewhere
+```
+
+Delete `frontend/.venv` to remove everything. Without it, install Node.js 24 and pnpm yourself and run:
+
 ```bash
 pnpm install
 cp .env.example .env.local    # set BACKEND_URL and PROXY_SECRET
