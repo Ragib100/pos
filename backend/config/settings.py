@@ -37,7 +37,7 @@ SECRET_KEY = env("DJANGO_SECRET_KEY", "dev-insecure-key" if DEBUG else None)
 ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1")
 
 # No Django admin, Django sessions or messages: API sessions are our own (D-020), and the admin
-# could not see tenant rows under RLS anyway (D-070).
+# could not see tenant rows under RLS anyway (D-071).
 INSTALLED_APPS = [
     "django.contrib.auth",
     "django.contrib.contenttypes",
@@ -46,7 +46,7 @@ INSTALLED_APPS = [
     "rest_framework",
     "django_filters",
     "drf_spectacular",
-    # Shared foundations, below every domain app (D-070)
+    # Shared foundations, below every domain app (D-071)
     "apps.core",
     # Domain apps, in layer order (ARCHITECTURE.md, D-034)
     "apps.audit",
@@ -86,7 +86,7 @@ TEMPLATES = [
 
 WSGI_APPLICATION = "config.wsgi.application"
 
-# PostgreSQL 17 (CLAUDE.md rule 3, D-070). Two aliases on the same database:
+# PostgreSQL 17 (CLAUDE.md rule 3, D-071). Two aliases on the same database:
 #   default   the limited app role. Every request and test runs as it, so RLS applies.
 #   migrator  the migration role, which owns the tables. Only `migrate --database=migrator`
 #             and the test runner's database setup use it; app code never does.

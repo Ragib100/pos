@@ -1,0 +1,83 @@
+{
+  "app": {
+    "name": "পিওএস",
+    "loading": "লোড হচ্ছে...",
+    "retry": "আবার চেষ্টা করুন"
+  },
+  "shell": {
+    "language": "ভাষা",
+    "switchLanguage": "English",
+    "openNavigation": "মেনু খুলুন",
+    "lock": "লক",
+    "logOut": "লগ আউট",
+    "myAccount": "আমার অ্যাকাউন্ট",
+    "switchShop": "দোকান পরিবর্তন",
+    "shift": "শিফট",
+    "shiftOpen": "শিফট চালু",
+    "noShift": "কোনো শিফট চালু নেই",
+    "openShift": "শিফট শুরু",
+    "closeShift": "শিফট বন্ধ"
+  },
+  "nav": {
+    "pos": "বিক্রি কাউন্টার",
+    "dashboard": "ড্যাশবোর্ড",
+    "catalog": "পণ্য",
+    "stock": "স্টক",
+    "sales": "বিক্রি",
+    "customers": "গ্রাহক",
+    "purchasing": "ক্রয়",
+    "reports": "রিপোর্ট",
+    "settings": "সেটিংস",
+    "shops": "দোকান",
+    "shopTypes": "দোকানের ধরন"
+  },
+  "pinKeypad": {
+    "label": "পিন",
+    "clear": "মুছুন",
+    "backspace": "শেষ সংখ্যা মুছুন",
+    "submit": "আনলক",
+    "digitsEntered": "{count, plural, =0 {কোনো সংখ্যা দেওয়া হয়নি} other {#টি সংখ্যা দেওয়া হয়েছে}}"
+  },
+  "form": {
+    "required": "আবশ্যক",
+    "optional": "ঐচ্ছিক",
+    "save": "সংরক্ষণ",
+    "cancel": "বাতিল",
+    "invalidNumber": "একটি সংখ্যা লিখুন",
+    "tooManyDecimals": "দশমিকের পরে সর্বোচ্চ {places}টি অঙ্ক",
+    "negativeNotAllowed": "ঋণাত্মক হতে পারবে না",
+    "yes": "হ্যাঁ",
+    "no": "না",
+    "choose": "বেছে নিন...",
+    "invalidOption": "তালিকার একটি বিকল্প বেছে নিন"
+  },
+  "table": {
+    "empty": "এখনো কিছু নেই।",
+    "loadMore": "আরও দেখুন",
+    "loadingMore": "লোড হচ্ছে..."
+  },
+  "errors": {
+    "generic": "কিছু একটা ভুল হয়েছে।",
+    "requestId": "সাপোর্টের জন্য রেফারেন্স: {id}",
+    "throttled": "অনেকবার চেষ্টা হয়েছে। একটু পরে আবার চেষ্টা করুন।"
+  },
+  "home": {
+    "title": "পিওএস সিস্টেম",
+    "subtitle": "ফ্রন্টএন্ডের ভিত্তি তৈরি। সাইন-ইন আসবে মাইলস্টোন M1-এ।",
+    "designSystem": "ডিজাইন সিস্টেম দেখুন"
+  },
+  "designSystem": {
+    "title": "ডিজাইন সিস্টেম",
+    "subtitle": "টার্মিনাল ও ব্যাক অফিসের জন্য টোকেন, টাচ সাইজ ও বিল্ডিং ব্লক।",
+    "buttons": "বাটন",
+    "touch": "টাচ সাইজ (টার্মিনাল)",
+    "inputs": "ইনপুট",
+    "badges": "ব্যাজ ও সতর্কতা",
+    "numbers": "সংখ্যা ও টাকা",
+    "table": "টেবিল",
+    "form": "স্বয়ংক্রিয় ফর্ম",
+    "pin": "পিন কিপ্যাড",
+    "sampleAmount": "নমুনা পরিমাণ",
+    "pinEntered": "পিন গ্রহণ করা হয়েছে ({length} সংখ্যা)"
+  }
+}

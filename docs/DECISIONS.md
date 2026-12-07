@@ -82,7 +82,8 @@ A record of the choices that shape the system, with the reasons, so they are not
 | D-067 | Shop billing, terms and privacy, support | Accepted |
 | D-068 | Remaining small decisions | Accepted |
 | D-069 | Lanes and handoff messages | Accepted |
-| D-070 | Database roles, the core app and running tests as the app role | Accepted |
+| D-070 | Frontend design system, forms, fonts and language | Accepted |
+| D-071 | Database roles, the core app and running tests as the app role | Accepted |
 
 ---
 
@@ -919,7 +920,23 @@ A record of the choices that shape the system, with the reasons, so they are not
 
 ---
 
-## D-070: Database roles, the core app and running tests as the app role
+## D-070: Frontend design system, forms, fonts and language
+**Status:** Accepted (task F2-00). Fills in the details D-023 and D-062 left to the frontend lane.
+
+**Decision:**
+- **Look:** taken from the team's reference prototype (BikriKhata-ERP): slate surfaces, emerald primary (`#047857`), bordered cards without shadows, a three-zone top bar (brand, one line of navigation, one primary action) with a context toolbar under it. Tokens live in `frontend/src/app/globals.css`; components use the token names, never raw colours.
+- **Touch sizes:** terminal controls are at least 48 px (`size="touch"`), PIN keypad keys 64 px.
+- **Fonts:** Plus Jakarta Sans (Latin), Noto Sans Bengali (Bangla), JetBrains Mono with tabular digits for money and quantities; self-hosted from `@fontsource` packages, so there is no request to Google and the installable app works without it.
+- **Components:** shadcn/ui style components written into `src/components/ui` (Radix primitives through the `radix-ui` package, `class-variance-authority`); native `<select>` for form choices so scanners, tablets and screen readers work without extra code.
+- **Forms:** react-hook-form with zod. Money and quantity inputs accept Bangla or ASCII digits and produce decimal strings; the browser never converts them to floats.
+- **Language:** next-intl without locale routing. The choice is kept in the `NEXT_LOCALE` cookie (default `bn`); Intl formats numbers with Bangladesh grouping (12,34,567.50) and Bangla or ASCII digits.
+- **Mock API:** Prism serves `contracts/schema.yml`; while it has no operations, `frontend/mock/bootstrap-schema.yml` stands in with operations copied from `API.md` (delete it once the real schema has them).
+
+**Consequences:** The reference prototype's offline outbox, browser-side VAT calculation, Bangla ESC/POS receipts and in-memory session token are not taken over (D-028, D-026, D-040, D-020).
+
+---
+
+## D-071: Database roles, the core app and running tests as the app role
 **Status:** Accepted. Implements CLAUDE.md rule 3, D-004 and D-031 (B1-00).
 
 **Decision:**

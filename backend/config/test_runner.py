@@ -1,4 +1,4 @@
-"""Test runner that keeps tests on the limited app role (D-030, D-070).
+"""Test runner that keeps tests on the limited app role (D-030, D-071).
 
 The app role cannot create a database or tables, and its rights come from the migration role's
 default privileges. So the runner creates and migrates the test database as the migration role,

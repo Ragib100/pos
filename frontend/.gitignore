@@ -40,3 +40,10 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# playwright
+/playwright-report/
+/test-results/
+
+# local toolchain (scripts/setup-venv.*): Node.js, pnpm store, caches, browsers
+/.venv/

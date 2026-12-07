@@ -35,7 +35,7 @@ If code and docs disagree, stop and ask. If you change a design (table, column, 
 
 ## Architecture
 
-- **Modular monolith.** One Django project, one deployable. Each domain is a Django app under `backend/apps/`: `accounts` (users, shops, branches, roles, approvals, shifts), `catalog` (including customer-group prices), `inventory`, `sales`, `customers`, `purchasing`, `promotions`, `audit`, and a read-only `reports` app. Below them all, `core` holds shared foundations and no business tables: base models, tenant context, RLS helper, privileges, health checks (D-070). Table ownership and layers per app are in `docs/ARCHITECTURE.md` (D-034).
+- **Modular monolith.** One Django project, one deployable. Each domain is a Django app under `backend/apps/`: `accounts` (users, shops, branches, roles, approvals, shifts), `catalog` (including customer-group prices), `inventory`, `sales`, `customers`, `purchasing`, `promotions`, `audit`, and a read-only `reports` app. Below them all, `core` holds shared foundations and no business tables: base models, tenant context, RLS helper, privileges, health checks (D-071). Table ownership and layers per app are in `docs/ARCHITECTURE.md` (D-034).
 - Apps talk to each other through their `services.py` (writes) and `selectors.py` (reads) only, and only downwards through the layers: `core` < `audit` < `accounts` < `catalog` < `inventory`, `customers`, `promotions` < `sales`, `purchasing` < `reports`. Any app may call `audit.services`. Do not write to another app's models directly. Do not import another app's views or serializers.
 - One shared PostgreSQL database and schema. Tenant isolation uses a `shop_id` column plus Row-Level Security (RLS).
 - No microservices. Notifications, reporting and background jobs may be split out later, not now.
@@ -139,7 +139,7 @@ make lint               # ruff, mypy, ESLint, TypeScript
 make schema             # regenerate contracts/schema.yml (commit it)
 ```
 
-Two database aliases (D-070): `default` is the limited app role used by all code and every test; `migrator` is the migration role, used only by `migrate --database=migrator` and the test runner's database setup. Never point app code at `migrator`. Plain `manage.py migrate` fails by design (the app role cannot create tables).
+Two database aliases (D-071): `default` is the limited app role used by all code and every test; `migrator` is the migration role, used only by `migrate --database=migrator` and the test runner's database setup. Never point app code at `migrator`. Plain `manage.py migrate` fails by design (the app role cannot create tables).
 
 ## How to work
 

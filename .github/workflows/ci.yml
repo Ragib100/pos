@@ -75,7 +75,7 @@ jobs:
       POSTGRES_PORT: "5432"
       POSTGRES_DB: pos
       POSTGRES_PASSWORD: postgres
-      # The same roles as every environment (CLAUDE.md rule 3, D-070): migrations run as
+      # The same roles as every environment (CLAUDE.md rule 3, D-071): migrations run as
       # pos_migrator, tests run as the limited pos_app so RLS applies.
       DB_MIGRATION_USER: pos_migrator
       DB_MIGRATION_PASSWORD: ci-migrator
