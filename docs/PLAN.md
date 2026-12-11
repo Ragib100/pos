@@ -6,7 +6,7 @@ The planned order of work from an empty repository to launch, for the three-pers
 
 **Sizes** are relative, to be re-estimated by the team after M0. S = about 1 to 2 weeks for a lane, M = 3 to 4 weeks, L = 5 weeks or more. No calendar dates are promised here.
 
-**Task IDs** are `<lane prefix>-<milestone number>`, for example `B1-05` is BE1's work in milestone M5. A "session" is one Claude Code conversation: start a fresh one per task (type `/clear`).
+**Task IDs** are `<lane prefix>-<milestone number>`, for example `B1-05` is backend work in milestone M5. IDs never change; since D-075 some backend IDs belong to the other backend lane, so the task file, not the prefix, says who does it. A "session" is one Claude Code conversation: start a fresh one per task (type `/clear`).
 
 ---
 
@@ -16,9 +16,11 @@ Team from D-057.
 
 | Member | Lane | Task file | IDs | Owns |
 |---|---|---|---|---|
-| **Ragib** (BE1) | Core and transactions | [BE1.md](tasks/BE1.md) | B1-00 to B1-14 | Infrastructure, tenancy, auth, shifts, billing, payments, returns, promotions, background jobs, security and performance |
-| **Rashed** (BE2) | Catalog, stock and back office | [BE2.md](tasks/BE2.md) | B2-00 to B2-14 | Catalog, inventory, customers, purchasing, reports, shop-type presets, backup, export and data import |
+| **Ragib** (BE1) | Core and transactions | [BE1.md](tasks/BE1.md) | B1-00, B1-01, B1-04 to B1-06, B1-08, B1-09, B1-11 to B1-14, B2-01, B2-04, B2-05, B2-08 | Infrastructure, tenancy, auth, shop-type presets and settings, shifts and number sequences, customers and their ledgers, billing, payments, returns, promotions, background jobs, security and performance |
+| **Rashed** (BE2) | Catalog, stock and back office | [BE2.md](tasks/BE2.md) | B2-00, B2-02, B2-03, B2-06, B2-07, B2-09 to B2-14, B1-02, B1-03, B1-07, B1-10 | Catalog and pricing, inventory and the stock services, purchasing and supplier payments, reports and the dashboard, the catalog side of presets, backup, export and data import |
 | **Ariful** (FE) | Frontend: terminal and admin | [FE.md](tasks/FE.md) | F1-00 to F1-14 (terminal), F2-00 to F2-14 (admin) | Design system and shared components, POS screen, shifts, payments, receipts, hardware and the local print service, login and admin screens, catalog, inventory, customers, purchasing, reports, settings, shop-type forms, draft-bill safety |
+
+**Backend split (D-075):** each backend lane owns whole modules, including the services the other lane calls, so a lane never has to build inside a module it is waiting for. Backend tasks keep their IDs (an ID no longer says whose task it is; the task file does) and depend on task IDs, not milestones. Each lane works its file top to bottom; the few cross-lane dependencies point at tasks the other lane does early (see section 6).
 
 Hardware work (printers, scanner, cash drawer, scale) belongs to Ariful with Ragib's support. The frontend lane has two tasks per milestone, so it is the likely critical path (D-057).
 
@@ -27,8 +29,8 @@ Hardware work (printers, scanner, cash drawer, scale) belongs to Ariful with Rag
 - **Contract first.** Before a backend endpoint group is built, BE publishes its OpenAPI schema (drf-spectacular, committed). FE generates its API client from it and works against a mock until the real endpoint lands. A contract change needs a heads-up to the other lane and a schema update in the same pull request.
 - **Cross-review.** Ragib and Rashed review each other's migrations and RLS policies. Frontend pull requests are reviewed by Ragib or Rashed. At least one review per pull request.
 - **Task status (D-074):** when you start a task, add the `in progress` label to its issue. The task's pull request says `Closes #<issue>` and adds the Log line. Nobody pushes to `main`.
-- **Integration:** one short branch per task off `main`, merged by pull request after review and a green CI. CD deploys from `main`; frontend and backend deploy independently (D-022).
-- **Definition of done** for every task: code, **unit tests** for its logic and **integration tests** for its endpoints or pages (D-030), OpenAPI schema updated, docs updated (`ER-DIAGRAM.md`, `DATA-DICTIONARY.md`, `DECISIONS.md` where relevant), and the task's box set to `[x]` in its merged pull request.
+- **Integration:** one short branch per task off `main`, merged by pull request after review and a green CI. CD deploys from `main`: Vercel for the frontend, Render for the backend; they deploy independently (D-022, D-076).
+- **Definition of done** for every task: code, **unit tests** for its logic and **integration tests** for its endpoints or pages (D-030), OpenAPI schema updated, docs updated (`ER-DIAGRAM.md`, `DATA-DICTIONARY.md`, `DECISIONS.md` where relevant), and the task's issue closed by its merged pull request.
 - **CI gates:** unit and integration tests pass (backend and frontend), every shop-owned table has RLS enabled and forced, no app imports another app's models, schema file is up to date, lint passes.
 - **Every new tenant table** ships with its RLS policy, a `shop_id`-first index and a cross-shop isolation test (see `CLAUDE.md`).
 - **Demo at the end of each milestone.** The exit criteria below are the demo script.
@@ -46,7 +48,7 @@ These open questions block specific milestones. Answer them before the milestone
 | G4 | VAT rounding rule (per line or per bill). Bill number format and reset rule | M5 | answered (D-026): branch and register bill numbers; VAT rounded once per bill, half up to a whole taka |
 | G5 | Delivery format for Windows desktop and Android tablet (browser, installable web app or wrapper) and the receipt-printing approach (browser print, local print agent, or other) | M6 | answered (D-027); real-printer test in final testing, M14 (D-059) |
 | G6 | Launch-risk check with real shops: is fiscal device (EFD/SDC) support required? Offline selling is out of scope (D-028) | M14 | answered (D-041): not required for launch |
-| G7 | Hosting provider (staging and production, object storage, backups) | M5 | answered (D-056): Vercel for the frontend, a cloud VM behind Cloudflare Tunnel for the backend, Cloudflare R2 for files and backups |
+| G7 | Hosting provider (staging and production, object storage, backups) | M5 | answered (D-056, changed by D-076): Vercel for the frontend, Render for the backend, Neon for PostgreSQL, Cloudflare R2 for files and dumps |
 | G8 | Accountant confirms the VAT model: regimes, supplementary duty, rounding, VAT base, Mushak invoices, credit notes and reports, record-keeping period (D-060) | M2 | open |
 
 Mark a gate **answered** in the State column when it is decided, and record the answer in `DECISIONS.md`.
@@ -59,7 +61,8 @@ Mark a gate **answered** in the State column when it is decided, and record the 
 - Task sizes are estimates until M0 gives real velocity.
 - The VAT model (D-060) is designed before an accountant has confirmed it. Get gate G8 answered before M2; after M5 a change means rework. If it is not answered when M2 starts, build the D-060 columns as designed and adjust only the logic later.
 - One frontend member carries 30 tasks; the frontend lane is the likely critical path (D-057).
-- The backend runs on one VM; uptime depends on a fast rebuild and restore (D-056).
+- Hosting depends on three managed providers (Vercel, Render, Neon, D-076). Check plan limits before launch: Render pre-deploy commands and sleeping free instances, Neon's restore window and scale to zero, and whether Neon allows the `BYPASSRLS` role of D-031.
+- Two backend hand-offs remain on the critical path (D-075): BE1's tenancy tables before BE2's catalog, and BE2's catalog, pricing and stock services before BE1's sales. Deliver those early.
 - Real printers are tested only in final testing (D-059); printer commands follow the common ESC/POS set to keep that risk small.
 
 ## 4. Dependency map
@@ -116,18 +119,33 @@ M1 and M2 run in parallel. M8, M10 and M11 run in parallel after Phase 1.
 
 ## 6. Waves
 
-A task can start as soon as its milestone dependencies are met (see the dependency map). Inside a wave, lanes work in parallel.
+A task can start as soon as its dependencies are met. Inside a wave, lanes work in parallel.
+
+Backend lanes follow their own order (D-075); the frontend lane follows the milestones.
 
 | Wave | Ragib (BE1) | Rashed (BE2) | Ariful (FE): terminal | Ariful (FE): admin |
 |---|---|---|---|---|
 | 1 Foundation | B1-00 | B2-00 | F1-00 | F2-00 |
-| 2 Platform | B1-01, B1-02, B1-03, B1-04 | B2-01, B2-02, B2-03, B2-04 | F1-01, F1-02, F1-03, F1-04 | F2-01, F2-02, F2-03, F2-04 |
-| 3 Sell | B1-05, B1-06, B1-07 | B2-05, B2-06, B2-07 | F1-05, F1-06, F1-07 | F2-05, F2-06, F2-07 |
-| 4 Back office | B1-08, B1-09, B1-10, B1-11, B1-12 | B2-08, B2-09, B2-10, B2-11, B2-12 | F1-08, F1-09, F1-10, F1-11, F1-12 | F2-08, F2-09, F2-10, F2-11, F2-12 |
+| 2 Platform | B1-01 (tenancy tables first), B2-01, B1-04, B2-04, B2-08 | B2-02, B1-02, B2-03, B1-03, B2-09, B2-06 | F1-01, F1-02, F1-03, F1-04 | F2-01, F2-02, F2-03, F2-04 |
+| 3 Sell | B1-05, B2-05, B1-06 | B2-10, B1-10, B1-07, B2-07 | F1-05, F1-06, F1-07 | F2-05, F2-06, F2-07 |
+| 4 Back office | B1-08, B1-11, B1-09, B1-12 | B2-11, B2-12 | F1-08, F1-09, F1-10, F1-11, F1-12 | F2-08, F2-09, F2-10, F2-11, F2-12 |
 | 5 Presets and launch | B1-13, B1-14 | B2-13, B2-14 | F1-13, F1-14 | F2-13, F2-14 |
 | 6 Prove | TM-01 to TM-04 (whole team) | | | |
 
-**Critical path (do these fast):** B1-00 → B1-01 → B1-04 → B1-05, with B2-02 → B2-03 → B1-05. M5 needs both shifts (M4) and inventory (M3). If someone is blocked, others help on the critical path. Waiting on someone? Work on the next task that is not blocked, or build against mocks and fixtures.
+**Cross-lane dependencies (all others stay inside a lane):**
+
+| Waiting task | Needs | Why it rarely waits |
+|---|---|---|
+| B2-02 (BE2) | B1-01's first pull request (tenancy tables) | BE1 merges those tables first, days into B1-01 |
+| B2-08 (BE1) | B2-02 (`customer_groups` table) | BE2's first task; BE1 has B2-01, B1-04 and B2-04 before it |
+| B1-05 (BE1) | B1-02, B1-03 (pricing and stock services) | BE2's second and fourth tasks; BE1 has five tasks before B1-05 |
+| B2-10, B1-10 (BE2) | B2-04, B1-04 (number sequences, shifts) | BE1's third and fourth tasks |
+| B1-09 (BE1) | B2-09 (return stock service) | BE2 builds it right after B1-03 |
+| B1-07, B2-07 (BE2) | B1-05 (sales) | BE2 has seven tasks before them |
+| B2-11, B2-12 (BE2) | B1-11, B1-08, B1-09, B1-12 | late in both lanes |
+| B1-13 (BE1) | B2-13 (catalog seed steps) | late in both lanes |
+
+**Critical path (do these fast):** B1-00 → B1-01 (tenancy tables) → B2-02 → B1-02 and B2-03 → B1-03 → B1-05. If someone is blocked, others help on the critical path. Waiting on someone? Work on your next task that is not blocked, or build against mocks and fixtures.
 
 ## 7. Milestone goals and exit criteria
 
@@ -143,31 +161,31 @@ These are the demo scripts for the end of each milestone. Work per member is in 
 **Goal:** shops, owners, staff and sessions work as designed, and a platform admin can create a shop from a preset.
 **Depends on:** M0, G2. **Requirements:** FR-T-01 to 04, 06, 09, 10, FR-CFG-01 to 04, FR-ST-01, 03, 04, 05, NFR-05, 06, 17.
 **Exit criteria:** tenant isolation tests pass through the real API. A shop with two owners works and removing the last owner is blocked. A platform admin creates a new shop of each preset and its owner can log in. Revoking a session or removing a membership fails the next request.
-**Tasks:** [B1-01](tasks/BE1.md), [B2-01](tasks/BE2.md), [F1-01](tasks/FE.md), [F2-01](tasks/FE.md)
+**Tasks:** [B1-01](tasks/BE1.md), [B2-01](tasks/BE1.md), [F1-01](tasks/FE.md), [F2-01](tasks/FE.md)
 
 ### M2: Catalog and pricing
 **Goal:** products for every shop type, with search that is fast on Bangla names.
 **Depends on:** M0, G8 (tax rate structure). Can run in parallel with M1. **Requirements:** FR-PR-01 to 07, FR-CFG-03.
 **Exit criteria:** a product with variants, barcodes and unit conversions can be created in all four presets with their custom fields and no backend change. Search over 50,000 products returns within 1 second. Import round-trips a product file.
-**Tasks:** [B1-02](tasks/BE1.md), [B2-02](tasks/BE2.md), [F1-02](tasks/FE.md), [F2-02](tasks/FE.md)
+**Tasks:** [B1-02](tasks/BE2.md), [B2-02](tasks/BE2.md), [F1-02](tasks/FE.md), [F2-02](tasks/FE.md)
 
 ### M3: Inventory
 **Goal:** stock that is always explainable from the ledger.
 **Depends on:** M2, G3. **Requirements:** FR-I-01 to 05, 07, 08 (weighted average), FR-RP-06.
 **Exit criteria:** rebuilding `stock_levels` from `stock_movements` gives the same numbers. Two simultaneous adjustments never corrupt stock. A batch-tracked item is picked first-expiring-first-out. Updates and deletes on `stock_movements` are rejected by the database.
-**Tasks:** [B1-03](tasks/BE1.md), [B2-03](tasks/BE2.md), [F1-03](tasks/FE.md), [F2-03](tasks/FE.md)
+**Tasks:** [B1-03](tasks/BE2.md), [B2-03](tasks/BE2.md), [F1-03](tasks/FE.md), [F2-03](tasks/FE.md)
 
 ### M4: Shifts and cash
 **Goal:** cash accountability per register and per cashier.
 **Depends on:** M1. **Requirements:** FR-SH-01 to 03, 05, FR-T-07.
 **Exit criteria:** a cashier works shifts in two branches and two shops one after the other, each with its own opening cash and Z-report. A second open shift for the same user or register is refused. The cash difference is correct. A closed shift and its Z-report cannot be changed.
-**Tasks:** [B1-04](tasks/BE1.md), [B2-04](tasks/BE2.md), [F1-04](tasks/FE.md), [F2-04](tasks/FE.md)
+**Tasks:** [B1-04](tasks/BE1.md), [B2-04](tasks/BE1.md), [F1-04](tasks/FE.md), [F2-04](tasks/FE.md)
 
 ### M5: Billing and payments
 **Goal:** the core sale, fast and safe. This is the heart of the product.
 **Depends on:** M3, M4, G4. **Requirements:** FR-S-01 to 06, 12, 13, FR-P-01 to 04, FR-ST-02, NFR-15, 16.
 **Exit criteria:** a 10-item bill completes within 30 seconds by an average user. Sending the same sale twice creates one bill. Stock, payments and shift totals always agree after concurrent sales. A void works only while the shift is open and writes reversing entries. A refreshed browser keeps the bill in progress.
-**Tasks:** [B1-05](tasks/BE1.md), [B2-05](tasks/BE2.md), [F1-05](tasks/FE.md), [F2-05](tasks/FE.md)
+**Tasks:** [B1-05](tasks/BE1.md), [B2-05](tasks/BE1.md), [F1-05](tasks/FE.md), [F2-05](tasks/FE.md)
 
 ### M6: Receipts and hardware
 **Goal:** the physical counter works.
@@ -179,13 +197,13 @@ These are the demo scripts for the end of each milestone. Work per member is in 
 **Goal:** the owner sees the day. Completes Phase 1.
 **Depends on:** M5, M6. **Requirements:** FR-RP-01, 02, 06.
 **Exit criteria:** at the end of a day the stock report and sales report reconcile 100%. The generic preset runs the whole flow: set up shop, add products, receive opening stock, open shift, sell, close shift, read the reports. A cashier cannot see profit.
-**Tasks:** [B1-07](tasks/BE1.md), [B2-07](tasks/BE2.md), [F1-07](tasks/FE.md), [F2-07](tasks/FE.md)
+**Tasks:** [B1-07](tasks/BE2.md), [B2-07](tasks/BE2.md), [F1-07](tasks/FE.md), [F2-07](tasks/FE.md)
 
 ### M8: Customers, credit and loyalty
 **Goal:** repeat customers, credit sales and points.
 **Depends on:** Phase 1. **Requirements:** FR-C-01 to 05 (list), FR-S-07, FR-P-05, 06.
 **Exit criteria:** customer balance equals the sum of its ledger. A credit sale over the limit needs approval. Points earn and redeem correctly. A due payment reduces the balance and appears in the shift's cash.
-**Tasks:** [B1-08](tasks/BE1.md), [B2-08](tasks/BE2.md), [F1-08](tasks/FE.md), [F2-08](tasks/FE.md)
+**Tasks:** [B1-08](tasks/BE1.md), [B2-08](tasks/BE1.md), [F1-08](tasks/FE.md), [F2-08](tasks/FE.md)
 
 ### M9: Returns and exchanges
 **Goal:** safe returns with correct stock and money.
@@ -197,7 +215,7 @@ These are the demo scripts for the end of each milestone. Work per member is in 
 **Goal:** stock comes in properly with cost, batch, expiry and purchase VAT.
 **Depends on:** Phase 1 (needs M3). **Requirements:** FR-PU-01 to 06.
 **Exit criteria:** a partial receipt updates the order status and stock. Supplier balance equals its ledger. Average cost updates correctly. Purchase VAT is recorded for the VAT report.
-**Tasks:** [B1-10](tasks/BE1.md), [B2-10](tasks/BE2.md), [F1-10](tasks/FE.md), [F2-10](tasks/FE.md)
+**Tasks:** [B1-10](tasks/BE2.md), [B2-10](tasks/BE2.md), [F1-10](tasks/FE.md), [F2-10](tasks/FE.md)
 
 ### M11: Promotions and coupons
 **Goal:** discounts the shop can plan.

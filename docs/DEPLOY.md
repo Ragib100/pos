@@ -1,82 +1,77 @@
-# Deploying the backend (staging)
+# Deploying (staging and production)
 
-How the staging backend is set up and deployed (D-056, D-061, D-066). Production uses the same files on its own VM; its deploy job and zero-downtime restarts come with M14 (`make deploy`).
+How the system is hosted and deployed (D-076, which replaces the VM and Cloudflare Tunnel of D-056; secrets D-061; staging data D-066). Staging is set up at the end, before M14 (D-072); production the same way in M14 (B1-14).
 
 ```
-GitHub Actions ──build──> GitHub Container Registry (ghcr.io/<owner>/pos-backend:<sha>)
-      │
-      └─SSH via Cloudflare Access──> VM /opt/pos: compose.yml, .env (root-only), init-roles.sh
-                                       db (PostgreSQL 17) ← app (Gunicorn, 127.0.0.1:8000) ← cloudflared service ← Cloudflare ← Vercel / native
+Browser / terminal ──> Vercel (Next.js, sin1) ──/api + X-Proxy-Secret──> Render web service (Django, Gunicorn, Singapore)
+                                                                            │  app role, pooled connection
+                                                                            ▼
+                                            Neon PostgreSQL 17 (AWS ap-southeast-1) <── migrations: migration role, direct connection
+Files and daily database dumps ──> Cloudflare R2
 ```
 
-- The VM has **no open inbound ports**. The API is reached only through the Cloudflare Tunnel; SSH only through Cloudflare Access.
-- Every push to `main` that passes CI builds the image and deploys it ([deploy-staging.yml](../.github/workflows/deploy-staging.yml)). It can also be run by hand from the Actions tab.
-- Each deploy: install the files, pull the image, start the database, **migrate as the migration role**, start the app and wait for `health.ready` ([remote-deploy.sh](../infra/deploy/remote-deploy.sh)). Migrations run before the new app starts, so they must work with the version still running.
-- Until the secrets below exist, the deploy job is skipped and CI stays green.
+- **Frontend:** a Vercel project (frontend lane). Pull requests get preview deployments that call the staging API; `main` deploys to production.
+- **Backend:** a Render web service built from the production image (`infra/backend.Dockerfile`, target `prod`, Gunicorn, non-root). Render's health check calls `/api/v1/health/ready`; a new version takes traffic only once it passes, so a release does not stop sales (NFR-13).
+- **Database:** one Neon project per environment, PostgreSQL 17, in Singapore. The app connects as the limited app role through Neon's **pooled** connection string; migrations run as the migration role on the **direct** one (rule 3, D-071).
+- **Migrations** run before each release (`python manage.py migrate --database=migrator`), so they must work with the version still running.
+- Later (M12): a Celery worker as a Render background worker, and Render Key Value as Redis.
 
-## One-time setup
+## One-time setup per environment
 
-Done once by the infrastructure maintainer (Ragib). Accounts: DigitalOcean, Cloudflare (with the project's domain), GitHub admin on the repository.
+Done by the infrastructure maintainer (Ragib). Accounts: Neon, Render and Vercel (team), Cloudflare (R2), GitHub admin on the repository. Check each provider's current screens and plan limits while doing this; the steps below say what is needed, not every click.
 
-### 1. VM
+### 1. Neon (database)
 
-1. DigitalOcean Droplet: Ubuntu 24.04 LTS, **Singapore (SGP1)**, 2 vCPU / 4 GB (D-061). Add your own SSH key for the first login.
-2. In the Droplet's firewall (or a DigitalOcean Cloud Firewall): **no inbound rules** once step 2 works. Keep port 22 open only until Cloudflare SSH works.
-3. Install Docker Engine and the Compose plugin (Docker's apt repository).
-4. Create the deploy user and give it Docker through sudo:
-   ```bash
-   sudo adduser --disabled-password --gecos "" deploy
-   echo 'deploy ALL=(root) NOPASSWD: ALL' | sudo tee /etc/sudoers.d/deploy
-   sudo -u deploy ssh-keygen -t ed25519 -N "" -f /home/deploy/.ssh/id_ed25519   # or generate locally
-   sudo -u deploy sh -c 'cat ~/.ssh/id_ed25519.pub >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys'
+1. Create a project `pos-staging`: PostgreSQL **17**, region **AWS Asia Pacific (Singapore)**. For production, turn off scale to zero so the first sale of the day does not wait for the database to wake up.
+2. The role Neon creates (or one made in the console) is the **migration role**: it owns the database and the tables.
+3. Create the app role and `pos_auth` with `infra/postgres/init-roles.sh`'s SQL, run once as the migration role on the **direct** connection. The app role must not own tables and must not have `BYPASSRLS` (check with `\du`). `pos_auth` needs `BYPASSRLS` for the D-031 lookup functions: confirm Neon allows it before B1-01's functions go live; if it does not, record the alternative in `DECISIONS.md` (B1-14 checks this).
+4. Note both connection strings with `sslmode=require`: the **pooled** host (contains `-pooler`) for the app role, the **direct** host for the migration role.
+
+The tenant context is local to each transaction (`set_config(..., true)`), so it works through Neon's pooler, which works in transaction mode. Code must not rely on session state (no session-level `SET`, no server-side cursors on the pooled connection).
+
+### 2. Render (backend)
+
+1. New **web service** from this repository (or from the image the CI builds), region **Singapore**, Docker, Dockerfile `infra/backend.Dockerfile` with target `prod` and context `backend/`.
+2. **Health check path:** `/api/v1/health/ready`.
+3. **Pre-deploy command:** `python manage.py migrate --database=migrator` (needs a paid instance type; on a free instance, run migrations from a one-off job before deploying).
+4. **Auto-deploy** only after CI passes on `main` (Render's setting, or a deploy hook called by GitHub Actions after green CI).
+5. **Environment variables** (new random values for each environment, never development values):
    ```
-   The private key becomes the `STAGING_SSH_PRIVATE_KEY` secret. Delete it from the VM afterwards.
-
-### 2. Cloudflare
-
-1. **Zero Trust → Networks → Tunnels:** create a tunnel (`pos-staging`, type cloudflared). On the VM, install `cloudflared` from Cloudflare's apt repository and run the install command the dashboard shows (`sudo cloudflared service install <token>`). It runs as a system service, outside Docker, so SSH keeps working while containers are replaced.
-2. Add two **public hostnames** to the tunnel:
-   - `api.staging.<domain>` → service `http://localhost:8000`
-   - `ssh.staging.<domain>` → service `ssh://localhost:22`
-3. **Zero Trust → Access → Applications:** a self-hosted application for `ssh.staging.<domain>` with a policy that allows a **service token** (create it under Access → Service credentials). Its ID and secret are `CF_ACCESS_CLIENT_ID` and `CF_ACCESS_CLIENT_SECRET`. Add a second policy for the team's emails if you want to SSH in yourselves (`cloudflared access ssh`).
-4. **Security → WAF:** enable the managed rules and a rate-limiting rule for `api.staging.<domain>` (D-056). **SSL/TLS → Edge Certificates:** turn on *Always Use HTTPS*; Django does not redirect itself, because its own health check calls it over plain HTTP inside the VM.
-5. Now remove the port 22 inbound rule from the VM's firewall.
-
-### 3. GitHub
-
-1. **Settings → Environments → New environment** `staging`, with these secrets:
-
-   | Secret | Value |
-   |---|---|
-   | `STAGING_SSH_HOST` | `ssh.staging.<domain>` |
-   | `STAGING_SSH_USER` | `deploy` |
-   | `STAGING_SSH_PRIVATE_KEY` | the deploy user's private key |
-   | `CF_ACCESS_CLIENT_ID`, `CF_ACCESS_CLIENT_SECRET` | the Access service token |
-   | `STAGING_BACKEND_ENV` | the whole staging `.env` (below) |
-
-2. `STAGING_BACKEND_ENV`, generated once with new random values (never reuse development values):
-   ```
-   APP_ENV=staging
+   APP_ENV=staging                      # production in production (make seed refuses it, D-058)
    DJANGO_DEBUG=false
    DJANGO_SECRET_KEY=<random>
-   DJANGO_ALLOWED_HOSTS=api.staging.<domain>,127.0.0.1,localhost
-   DJANGO_CSRF_TRUSTED_ORIGINS=https://<vercel staging origin>
-   POSTGRES_DB=pos
-   POSTGRES_PASSWORD=<random>
-   DB_MIGRATION_USER=pos_migrator
-   DB_MIGRATION_PASSWORD=<random>
+   DJANGO_ALLOWED_HOSTS=<render hostname>
+   DJANGO_CSRF_TRUSTED_ORIGINS=https://<vercel origin>
+   POSTGRES_DB=<neon database>
    DB_APP_USER=pos_app
    DB_APP_PASSWORD=<random>
-   PROXY_SECRET=<random, same value in Vercel's PROXY_SECRET>
-      GUNICORN_WORKERS=2
+   DB_MIGRATION_USER=<neon owner role>
+   DB_MIGRATION_PASSWORD=<from Neon>
+   # pooled host for the app role, direct host for the migration role (settings change below)
+   PROXY_SECRET=<random, the same value in Vercel>
+   GUNICORN_WORKERS=2
    ```
    `python3 -c 'import secrets; print(secrets.token_urlsafe(32))'` makes a random value.
-3. **Vercel** (frontend lane): `BACKEND_URL=https://api.staging.<domain>` and the same `PROXY_SECRET` for preview deployments.
-4. Run **Actions → Deploy staging → Run workflow** once, then open `https://api.staging.<domain>/api/v1/health/ready`.
+6. Free Render instances sleep when idle; use a paid instance for production and for any staging that people test on.
 
-### 4. Rules for `main` (D-064)
+**Backend changes this needs** (BE1, before the first deploy): separate host settings for the app role (pooled) and the migration role (direct), `sslmode=require`, `DISABLE_SERVER_SIDE_CURSORS` on the pooled connection, and the client IP taken from the address Render adds when the proxy secret is missing (B1-01). The VM files (`infra/compose.server.yml`, `infra/deploy/`) and the VM deploy workflow are replaced by the Render setup.
+
+### 3. Vercel (frontend, frontend lane)
+
+Project with functions in **Singapore (`sin1`)**; `BACKEND_URL=https://<render hostname>` and the same `PROXY_SECRET` for preview (staging) and production.
+
+### 4. Cloudflare R2 (files and dumps)
+
+One bucket per environment for files (D-036) and one for database dumps. Its keys go into Render's environment (`R2_*`, see `backend/.env.example`).
+
+### 5. Check
+
+Open `https://<render hostname>/api/v1/health/ready` (expects 200), then the Vercel URL.
+
+### 6. Rules for `main` (D-064)
 
 **Settings → Rules → Rulesets → New branch ruleset** for `main`, if the plan offers rulesets on this repository:
+
 - Require a pull request with **1 approval**.
 - Require status check **CI** (the final job of `ci.yml`).
 - Block force pushes and deletion.
@@ -84,8 +79,14 @@ Done once by the infrastructure maintainer (Ragib). Accounts: DigitalOcean, Clou
 
 The repository is public, so rulesets are available. Until the ruleset exists (deferred to the end, D-072), `main` is protected only by agreement: nobody pushes to it directly.
 
+## Backups (D-053, D-076)
+
+- Neon keeps a history window for point-in-time restore (its length depends on the plan; production needs at least 7 days).
+- A daily encrypted `pg_dump` goes to the R2 dumps bucket and is kept 30 days (B2-14).
+- Monthly restore drill: restore a dump or a Neon branch at a past time into a new database and check it (15 minutes of data loss at most, 4 hours to restore).
+
 ## Changing things later
 
-- **A secret:** edit `STAGING_BACKEND_ENV` and rerun the deploy. Database role passwords also need `infra/postgres/init-roles.sh` run again on the VM (`sudo docker compose -f /opt/pos/compose.yml exec db ...`), because the database keeps the old ones.
+- **A secret:** change it in Render or Vercel and redeploy. A database role password is also changed in Neon (or with `ALTER ROLE` as the migration role).
 - **Rotate** the proxy secret, R2 keys and database passwords yearly and when a member leaves (D-061).
-- **Reset staging** (it never holds real data, D-066): `sudo docker compose -f /opt/pos/compose.yml down --volumes`, then rerun the deploy.
+- **Reset staging** (it never holds real data, D-066): reset the Neon staging branch, redeploy (migrations run), then `make seed` against staging.

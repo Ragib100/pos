@@ -10,7 +10,7 @@ Multi-shop, multi-branch point-of-sale backend for Bangladesh retail (grocery, p
 - Tests: unit and integration tests (D-030). Backend: Django's built-in test runner (pytest-django not adopted). Frontend: Vitest with React Testing Library (unit), Playwright against the mock API (integration).
 - Frontend: Next.js on Node.js 24 LTS. It proxies API calls to Django, so the browser only talks to the Next.js origin (no CORS for the web app). UI: shadcn/ui with Tailwind CSS; terminal screens use the touch-sized variants (D-023).
 - API authentication: server-side sessions on `auth_sessions` (see Authentication below). Not JWT.
-- Hosting (D-056): frontend on Vercel; backend (Django, PostgreSQL, later Celery and Redis) in Docker Compose on one cloud VM per environment, published only through Cloudflare Tunnel; files and backups on Cloudflare R2.
+- Hosting (D-076, replaces the VM of D-056): frontend on Vercel; backend on Render (a Docker web service; later a Celery worker and Render Key Value for Redis); PostgreSQL 17 on Neon; files and database dumps on Cloudflare R2. All in Singapore.
 
 ## Read before you design or change anything
 
@@ -56,7 +56,7 @@ docs/       all documentation (see docs/README.md)
 Makefile    make env, up, down, migrate, test, test-unit, test-integration, lint, schema, seed (created by task B1-00)
 ```
 
-Team and maintainers (D-057; table in `docs/ARCHITECTURE.md`): **Ragib** (lane BE1, `docs/tasks/BE1.md`) maintains accounts, sales, promotions, audit and infra. **Rashed** (lane BE2, `docs/tasks/BE2.md`) maintains catalog, inventory, customers, purchasing, reports and contracts. **Ariful** (lane FE, `docs/tasks/FE.md`, task IDs F1-nn terminal and F2-nn admin) maintains all of `frontend/` and the local print service. Each person changes only their own lane's code; a change needed in another lane goes to its maintainer as a handoff message (D-069, see "Lanes and handoffs" below).
+Team and maintainers (D-057; table in `docs/ARCHITECTURE.md`): **Ragib** (lane BE1, `docs/tasks/BE1.md`) maintains core, accounts, customers, sales, promotions, audit and infra. **Rashed** (lane BE2, `docs/tasks/BE2.md`) maintains catalog, inventory, purchasing, reports and contracts (D-075). **Ariful** (lane FE, `docs/tasks/FE.md`, task IDs F1-nn terminal and F2-nn admin) maintains all of `frontend/` and the local print service. Each person changes only their own lane's code; a change needed in another lane goes to its maintainer as a handoff message (D-069, see "Lanes and handoffs" below).
 
 Frontend and backend are independent applications in one repository: separate dependencies, build, tests and deployment. They meet only through `contracts/`. All database migrations live in `backend/`; nothing else changes the schema. Because they deploy separately, API changes must be backward compatible or use a new path version (`docs/CONTRACTS.md`).
 
@@ -148,7 +148,7 @@ Two database aliases (D-071): `default` is the limited app role used by all code
 - Write or update tests with the code (D-030): **unit tests** for services and pure functions in `apps/<app>/tests/unit/`, **integration tests** for endpoints in `apps/<app>/tests/integration/` (through `APIClient`, as the limited app role so RLS applies). Frontend: Vitest unit tests and Playwright integration tests against the mock API. Tenant-isolation and stock/ledger correctness tests matter most.
 - Ask when a requirement is unclear or the docs have an open question (`docs/REQUIREMENTS.md`, section 11). Do not guess business rules.
 - **Task workflow.** When asked "I am <LANE>. Do <TASK-ID>.", open that task in `docs/tasks/<LANE>.md`, read its Depends, gates and the docs it points to, and do **only that task**. Task status lives in GitHub Issues (D-074), not in the task files: one issue per task, titled `<TASK-ID> · <title>`, with a lane label and the milestone. Read it with `gh`.
-  1. Check every `Depends` milestone has no open issue: `gh issue list --label task --milestone "<M0: Foundations>" --state open` must be empty. If not, the task is blocked: say so and stop.
+  1. Check everything in `Depends` is done. Backend tasks name task IDs (D-075): each one's issue must be closed. Frontend tasks name milestones: `gh issue list --label task --milestone "<M0: Foundations>" --state open` must be empty. If not, the task is blocked: say so and stop.
   2. Find the task's issue (`gh issue list --label task --search "<TASK-ID> in:title" --state all`). If it is closed, or has the `in progress` label and someone else is assigned, stop and ask. Otherwise add the `in progress` label (`gh issue edit <issue> --add-label "in progress"`) and assign the user if needed.
   3. Create the task branch and do the work with unit and integration tests.
   4. Add one line to the task file's Log (date, task, what changed, notes for the next task). The task's pull request body says `Closes #<issue>`, so the issue closes when it merges.

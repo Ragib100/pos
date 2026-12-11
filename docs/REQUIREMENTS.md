@@ -320,7 +320,7 @@ Per-branch stock, prices, member branch restriction and per-branch reports are p
 | NFR-04 | Reliability | Cloud uptime of at least 99.5%. A bill in progress must not be lost on a sudden power cut or page refresh. |
 | NFR-05 | Security | Passwords are stored hashed. All data in transit is encrypted with HTTPS/TLS. |
 | NFR-06 | Security | An account is locked for 15 minutes after 5 wrong login attempts, doubling on repeats. A PIN is locked for 5 minutes after 5 wrong attempts (D-043). *(Two-factor authentication for owners was removed.)* |
-| NFR-07 | Backup | Automatic daily cloud backup with continuous WAL archiving, kept for 30 days, with restore. Recovery point 15 minutes, recovery time 4 hours (D-053). A way to export one shop's data is also provided. |
+| NFR-07 | Backup | Automatic daily cloud backup kept for 30 days, plus point-in-time restore, with restore drills (D-076). Recovery point 15 minutes, recovery time 4 hours (D-053). A way to export one shop's data is also provided. |
 | NFR-08 | Usability | A new cashier can bill after 30 minutes of training. Touchscreen-friendly with large buttons. |
 | NFR-09 | Language | Full Bangla Unicode support in the interface, receipts, reports and search |
 | NFR-10 | Scalability | Up to 50 branches and 10,000 bills per day without slowing down |
@@ -468,10 +468,10 @@ These are decisions that affect how the requirements are built.
 14. **Session lifetimes and lockouts.** Values in D-043.
 15. **Phase assignments.** Confirmed as written (D-055).
 16. **Versions, transport, barcodes, VAT base, costing, numbering, loyalty, refunds, discount order, recovery and retention.** D-044 to D-054.
-17. **Hosting.** Vercel for the frontend, a cloud VM behind Cloudflare Tunnel for the backend (D-056).
+17. **Hosting.** Vercel for the frontend, Render for the backend, Neon for PostgreSQL, Cloudflare R2 for files (D-056, changed by D-076).
 18. **Team.** Ragib (BE1), Rashed (BE2), Ariful (frontend) (D-057).
 19. **Presets for testing.** Demo shops for every preset in development and staging; production holds real shops only (D-058).
-20. **Operations and tooling.** VM provider and region, secrets, code tools, platform-admin bootstrap and password resets, GitHub rules, print service and hardware scope, business day, staging data, shop billing, terms, support (D-061 to D-068).
+20. **Operations and tooling.** Hosting region, secrets, code tools, platform-admin bootstrap and password resets, GitHub rules, print service and hardware scope, business day, staging data, shop billing, terms, support (D-061 to D-068).
 
 **Still open:**
 
@@ -507,7 +507,7 @@ These are decisions that affect how the requirements are built.
 | Gate decisions | Gates G1 to G5 answered and offline taken fully out of scope (D-023 to D-028). Branch basics moved into launch (FR-T-05, FR-B-01, FR-B-02); stock transfers (FR-I-06) and the cross-shop view (FR-T-08) stay after launch. |
 | VAT and UI | VAT is rounded once per bill, half up to a whole taka (FR-S-05, D-026), and the UI library is shadcn/ui (D-023). |
 | VAT model | VAT regimes, tax types, supplementary duty, buyer BIN, credit notes and Mushak reports (D-060), pending an accountant (gate G8). |
-| Hosting, team, demo shops, printer test | D-056 to D-059: Vercel and a VM behind Cloudflare Tunnel; three-person team; demo shops per preset outside production; real-printer test in final testing. |
+| Hosting, team, demo shops, printer test | D-056 to D-059 (hosting changed by D-076): Vercel, Render and Neon; three-person team; demo shops per preset outside production; real-printer test in final testing. |
 | More decisions | NFR-18 (data retention) added; FR-S-05, FR-PR-03, FR-C-03, FR-R-02, FR-D-04 and NFR-07 detailed (D-044 to D-055). |
 | Later decisions | English receipt printing first (FR-S-10, D-040); no fiscal device at launch (NFR-12, D-041); card and MFS confirmation (D-042); session and lockout values (NFR-06, D-043). |
 | Later design fixes | No rounding settings (FR-ST-02, D-037); branch receipt template and price overrides in launch (FR-ST-06); branch basics no longer listed under Phase 3; unit and integration testing required (D-030). |
