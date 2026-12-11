@@ -68,12 +68,12 @@ A record of the choices that shape the system, with the reasons, so they are not
 | D-053 | Backups and recovery targets | Accepted |
 | D-054 | Data retention and customer deletion | Accepted (confirm record-keeping period with an accountant) |
 | D-055 | Hosting timing, monitoring and load testing; phase assignments confirmed | Accepted |
-| D-056 | Hosting: Vercel for the frontend, a cloud VM behind Cloudflare Tunnel for the backend (gate G7) | Accepted |
-| D-057 | Team: three members, one frontend lane | Accepted |
+| D-056 | Hosting: Vercel for the frontend, a cloud VM behind Cloudflare Tunnel for the backend (gate G7) | Accepted (backend hosting superseded by D-076) |
+| D-057 | Team: three members, one frontend lane | Accepted (backend task split changed by D-075) |
 | D-058 | Demo shops for every preset; only real shops in production | Accepted |
 | D-059 | Real-printer test moves to final testing | Accepted |
 | D-060 | VAT model: regimes, supplementary duty, tax types, buyer BIN, credit notes, Mushak reports | Accepted (to be confirmed by an accountant, gate G8) |
-| D-061 | VM provider, region and secrets | Accepted |
+| D-061 | VM provider, region and secrets | Accepted (VM superseded by D-076; secrets rule kept) |
 | D-062 | Code quality tools and frontend libraries | Accepted |
 | D-063 | First platform admin, forced password change and owner password reset | Accepted |
 | D-064 | GitHub rules for status commits | Superseded by D-074 |
@@ -87,6 +87,9 @@ A record of the choices that shape the system, with the reasons, so they are not
 | D-072 | Staging and the Vercel project come at the end; M0 checks the proxy without `/me` | Accepted |
 | D-073 | M0 checks: shop-first indexes, import boundaries, test fixtures and seed steps | Accepted |
 | D-074 | Task status moves to GitHub Issues | Accepted |
+| D-075 | Backend lanes own whole modules; tasks depend on task IDs | Accepted |
+| D-076 | Hosting for now: Vercel, Render and Neon | Accepted |
+| D-077 | Ruleset for `main` now, approvals later | Accepted |
 
 ---
 
@@ -744,7 +747,7 @@ A record of the choices that shape the system, with the reasons, so they are not
 ---
 
 ## D-056: Hosting: Vercel for the frontend, a cloud VM behind Cloudflare Tunnel for the backend (gate G7)
-**Status:** Accepted. Answers gate G7.
+**Status:** Accepted. Answers gate G7. The backend part (VM, Cloudflare Tunnel, WAF, deploy over SSH, WAL backups) is superseded by D-076; the Vercel frontend, the proxy secret and R2 for files stay.
 
 **Decision:**
 - **Frontend:** the Next.js app is deployed on **Vercel**. Pull requests get Vercel preview deployments that call the staging API; `main` deploys to production.
@@ -831,7 +834,7 @@ A record of the choices that shape the system, with the reasons, so they are not
 ---
 
 ## D-061: VM provider, region and secrets
-**Status:** Accepted. Completes D-056.
+**Status:** Accepted. Completes D-056. The DigitalOcean VMs are superseded by D-076; Singapore and the secrets rules (nothing committed, yearly rotation) stay, with Render and Vercel environment variables as the source.
 
 **Decision:**
 - Backend VMs are **DigitalOcean Droplets in Singapore (SGP1)**: production 4 vCPU and 8 GB RAM, staging 2 vCPU and 4 GB RAM, resized after the M14 load test. Vercel functions are pinned to Singapore (`sin1`) so the proxy and the API are close to each other and to Bangladesh.
@@ -955,7 +958,7 @@ A record of the choices that shape the system, with the reasons, so they are not
 ---
 
 ## D-072: Staging and the Vercel project come at the end; M0 checks the proxy without `/me`
-**Status:** Accepted. Changes when D-056 and D-061 are set up and the M0 exit criteria in `PLAN.md`; the hosting choice itself is unchanged.
+**Status:** Accepted. Changes when D-056 and D-061 are set up and the M0 exit criteria in `PLAN.md`; the hosting choice itself is unchanged. The `main` ruleset part is brought forward by D-077.
 
 **Decision:**
 - **Staging is set up at the end, not in M0.** The staging VM, Cloudflare Tunnel and Access, the `staging` GitHub secrets, the ruleset for `main`, the first backend deploy (`docs/DEPLOY.md` steps 1 to 4) and the Vercel project in `sin1` are done by Ragib after the feature milestones, and at the latest before M14, whose final testing runs on the staging demo shops (D-058). The deploy pipeline is already on `main` and skips while the secrets are missing.
@@ -989,10 +992,52 @@ A record of the choices that shape the system, with the reasons, so they are not
 - **States:** open = todo; open with the `in progress` label = started; closed = done. Start a task by adding the label. The task's pull request says `Closes #<issue>`, so the issue closes when it merges.
 - **Dependencies:** a milestone is done when it has no open issues (`gh issue list --label task --milestone "<milestone>" --state open`).
 - **The task files keep the specs and the Log**, without status boxes. Old Log lines stay as written. A blocked task gets a comment on its issue; a task waiting on a handoff keeps its label and gets a comment.
-- **Nobody pushes to `main`.** The CI job that checked direct pushes for status-only changes is removed. The ruleset for `main` (still deferred, D-072) has no bypass list.
+- **Nobody pushes to `main`.** The CI job that checked direct pushes for status-only changes is removed. The ruleset for `main` has no bypass list (active since D-077).
 - Done tasks at the switch (B1-00, B2-00, F2-00) were created closed; F1-00 was created with the `in progress` label.
 
 **Consequences:** Claude Code reads and sets task status with the `gh` CLI. A project board can be added later on top of the labels and milestones (it needs the `project` scope on the GitHub token).
+
+---
+
+## D-075: Backend lanes own whole modules; tasks depend on task IDs
+**Status:** Accepted. Changes the backend task split of D-057 and the module maintainers of D-069; task IDs are unchanged (codes are stable).
+
+**Context:** Every milestone had one BE1 and one BE2 task, and many were support work inside the other lane's module (the pricing service in `catalog`, the stock-posting service in `inventory`, presets in `accounts`, stock deduction in `sales`). Each lane waited on the other inside the same milestone, and milestone-wide `Depends` meant a late task in one lane held up every task of the next milestone in both.
+
+**Decision:**
+- **Each backend lane owns whole modules**, including the services the other lane calls. Ragib (BE1): `core`, `audit`, `accounts`, `customers` (moved from BE2), `sales`, `promotions`, infra. Rashed (BE2): `catalog`, `inventory`, `purchasing`, `reports`, `contracts`, `scripts`.
+- **Tasks move with their module, keeping their IDs:** B2-01 (presets and settings), B2-04 (number sequences), B2-05 (sale flow, `sales.list`, `sales.get`) and B2-08 (customers) go to BE1; B1-02 (pricing, variant lookup, now also the `customer_groups` endpoints), B1-03 (stock-posting service and ledger protection), B1-07 (dashboard) and B1-10 (supplier payments) go to BE2. The GitHub issues are relabelled and reassigned; titles say nothing about "review" any more.
+- **Smaller moves inside tasks:** the expiry and low-stock alert jobs move from B1-12 to B2-12 (inventory owns them, D-034); demo-data seed steps are split by owner (B1-13 for shops, staff, customers, sales; B2-13 for catalog, stock, suppliers); B2-09 (return stock service) is built right after B1-03.
+- **Backend `Depends` name task IDs, not milestones.** A backend task can start when the tasks it names are merged. Each lane works its task file top to bottom; that order puts the lane's own unblocked work first. Milestones stay as demo groupings and for the frontend.
+- **Remaining cross-lane points** are few and early: BE1 merges the tenancy tables (`shop_types`, `shops`, `branches`, `registers`) as B1-01's first pull request so BE2's catalog can start; BE2's catalog, pricing and stock services (B2-02, B1-02, B2-03, B1-03) come before BE1's sales (B1-05). The full list is in `PLAN.md`, section 6.
+
+**Consequences:** BE1 carries more work than before (it took four tasks, including three L, and gave four, none L), in exchange for never building inside a module it waits for. A task ID no longer says who does it; the task file and the issue's label do. Cross-review of migrations and RLS stays as before.
+
+---
+
+## D-076: Hosting for now: Vercel, Render and Neon
+**Status:** Accepted. Supersedes the backend hosting of D-056 and the VMs of D-061. "For now": revisit when load tests (M14) or costs say otherwise.
+
+**Decision:**
+- **Frontend:** Vercel, functions in Singapore (`sin1`), as before.
+- **Backend:** a Render web service in Singapore, built from the production image (`infra/backend.Dockerfile`, target `prod`). Render's health check calls `health.ready`, and a new version takes traffic only once it passes. Migrations run before each release as the migration role (pre-deploy command). From M12, a Celery worker as a Render background worker and Render Key Value as Redis.
+- **Database:** PostgreSQL 17 on Neon, AWS `ap-southeast-1` (Singapore), one project per environment. The app role connects through Neon's pooled (transaction-mode) connection; the tenant context is already transaction-local, so it works through the pooler. Migrations use the direct connection as the migration role. Production keeps the database awake (no scale to zero).
+- **Files:** Cloudflare R2, unchanged (D-036).
+- **Backups:** Neon's point-in-time restore, plus a daily encrypted `pg_dump` to R2 kept 30 days, and monthly restore drills (meets D-053's 15 minutes and 4 hours; replaces WAL archiving to R2).
+- **Network:** the Render service has a public HTTPS address; Cloudflare Tunnel, WAF and Access are not used. The proxy secret and Bearer-token rule of D-056 stay. The client IP comes from the first `X-Forwarded-For` entry when the proxy secret matches, otherwise from the address Render adds.
+- **Secrets:** environment variables in Render and Vercel; nothing committed (D-061).
+- **Still to do (BE1):** settings for separate app (pooled) and migration (direct) hosts with `sslmode=require` and no server-side cursors on the pooled connection; replace the VM deploy files (`infra/compose.server.yml`, `infra/deploy/`, the VM deploy workflow) with the Render setup. Staging and production are still set up at the end (D-072), in B1-14.
+
+**Consequences:** No server to patch, no tunnel, and releases without downtime come from Render. Three providers' plan limits matter: Render pre-deploy commands need a paid instance and free instances sleep; Neon's restore window depends on the plan. Whether Neon allows the `pos_auth` role with `BYPASSRLS` (D-031) must be checked before the D-031 functions go live; if not, the alternative is recorded here. The deploy runbook is `DEPLOY.md`.
+
+---
+
+## D-077: Ruleset for `main` now, approvals later
+**Status:** Accepted. Brings the `main` ruleset forward from the end (D-072); changes the approval count of D-064.
+
+**Decision:** The repository ruleset **main** is active from 2026-12-12 on the default branch: pull request required, status check `CI` required, no force pushes, no deletion, no bypass list. It requires **no approving review** for now, because GitHub does not let authors approve their own pull requests and not every member is active on the repository yet. Once all three are, required approvals go to 1.
+
+**Consequences:** Nobody can push to `main` or merge with failing CI. Reviews stay expected by agreement (D-057) until the approval rule is turned on.
 
 ---
 

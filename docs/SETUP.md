@@ -69,7 +69,7 @@ A blocked task keeps its `in progress` label, with a comment on the issue explai
 
 **Reviews:** Ragib and Rashed review each other's migrations and RLS policies. Frontend pull requests (Ariful) are reviewed by Ragib or Rashed. At least one review per pull request (D-057).
 
-**Before you start a task**, check that its `Depends` milestones are done (no open issues: `gh issue list --label task --milestone "M0: Foundations" --state open` is empty) and that any gate it lists is answered (`PLAN.md`, section 3). Frontend tasks can start from the OpenAPI schema and a mock before the backend endpoints exist.
+**Before you start a task**, check that its `Depends` are done: a backend task names task IDs, whose issues must be closed (D-075); a frontend task names milestones, which must have no open issues (`gh issue list --label task --milestone "M0: Foundations" --state open` is empty) and that any gate it lists is answered (`PLAN.md`, section 3). Frontend tasks can start from the OpenAPI schema and a mock before the backend endpoints exist.
 
 ## D. What every pull request must pass
 
@@ -92,7 +92,7 @@ A blocked task keeps its `in progress` label, with a comment on the issue explai
 | two migrations for one app conflict | tell Claude Code; it will merge them with a new migration. Never edit a migration that is already merged |
 | CI says "table has no RLS" | the new table's migration is missing its policy: add it (see `ER-DIAGRAM.md` and `CLAUDE.md`) |
 | CI says "schema out of date" | run `make schema` and commit the result |
-| Claude says a task is blocked | its `Depends` milestone is not done yet. Pick your next unblocked task, or build against the mock |
+| Claude says a task is blocked | something in its `Depends` is not done yet. Pick your next unblocked task, or build against the mock |
 | Want an older version back | backend: `make deploy VERSION=<tag>` (added in M14); frontend: promote the earlier deployment in Vercel |
 
 ## F. Tracking tasks

@@ -12,17 +12,15 @@ flowchart LR
     end
     A[Admin and owner<br/>browser or mobile]
     N[Next.js on Vercel<br/>proxy + UI]
-    CF[Cloudflare<br/>WAF + Tunnel]
-    D[Django + DRF on a cloud VM<br/>modular monolith]
-    O[(Cloudflare R2<br/>files + backups)]
-    P[(PostgreSQL<br/>shared schema, RLS)]
-    R[(Redis)]
-    C[Celery workers]
+    D[Django + DRF on Render<br/>modular monolith]
+    O[(Cloudflare R2<br/>files + dumps)]
+    P[(PostgreSQL on Neon<br/>shared schema, RLS)]
+    R[(Render Key Value<br/>Redis)]
+    C[Celery worker on Render]
     T --> N
     A --> N
     T --- H
-    N -->|/api, proxy secret| CF
-    CF -->|tunnel, no open ports| D
+    N -->|/api, HTTPS, proxy secret| D
     D --> O
     D --> P
     D -.->|when first job is added| R
@@ -47,14 +45,14 @@ One Django project, one deployable. Each domain is a Django app under `backend/a
 | `catalog` | categories, brands, units, tax_rates, attribute_definitions, products, product_variants, variant_barcodes, unit_conversions, combo_items, branch_variants, customer_groups, group_prices (13) | Rashed (BE2) |
 | `inventory` | stock_batches, stock_levels, stock_movements, stock_adjustment_reasons, stock_adjustments, stock_adjustment_items, stock_counts, stock_count_items, stock_transfers, stock_transfer_items (10) | Rashed (BE2) |
 | `sales` | sales, sale_items, sale_promotions, payment_methods, payments, sale_returns, sale_return_items, expense_categories, expenses, receipt_templates (10) | Ragib (BE1) |
-| `customers` | customers, customer_ledger, due_collections, loyalty_transactions, gift_cards, gift_card_transactions (6) | Rashed (BE2) |
+| `customers` | customers, customer_ledger, due_collections, loyalty_transactions, gift_cards, gift_card_transactions (6) | Ragib (BE1) |
 | `purchasing` | suppliers, purchase_orders, purchase_order_items, goods_receipts, goods_receipt_items, purchase_returns, purchase_return_items, supplier_payments, supplier_ledger (9) | Rashed (BE2) |
 | `promotions` | promotions, promotion_targets, coupons, coupon_redemptions (4) | Ragib (BE1) |
 | `audit` | audit_logs, app_settings_history, notification_logs (deferred) (3) | Ragib (BE1) |
 | `reports` | no tables; read-only queries over the other apps | Rashed (BE2) |
 | `core` | no business tables; shared base models (UUIDv7 keys, `TenantModel`), tenant context (`tenancy.py`), RLS helper and coverage check (`rls.py`), `shop_id`-first index helper and check (`indexes.py`), the import-boundary check (`import_rules.py`), multi-shop test fixtures (`testing.py`), the `seed` command, the app role's table privileges, health checks (D-071, D-073) | Ragib (BE1) |
 
-That is 73 tables, matching `DATA-DICTIONARY.md` (ownership changes in D-034).
+That is 73 tables, matching `DATA-DICTIONARY.md` (ownership changes in D-034; maintainers changed in D-075).
 
 **Layering.** An app may call the `services.py` (writes) and `selectors.py` (reads) of apps in layers below it, never above:
 
@@ -162,20 +160,20 @@ Product images, receipt logos and export files go through Django's storage API: 
 
 ## 9. Deployment
 
-Hosting (D-056):
-- Environments: development (Docker on each PC), staging and production. Staging and production each have a Vercel environment and one DigitalOcean Droplet in Singapore (production 4 vCPU / 8 GB, staging 2 vCPU / 4 GB); Vercel functions run in Singapore (`sin1`) (D-061).
-- Secrets come from GitHub Actions secrets: written to a root-only `.env` on each VM by the deploy job, and set as Vercel environment variables for the frontend (D-061).
+Hosting (D-076, replacing the VM and Cloudflare Tunnel of D-056; set up at the end, D-072):
+- Environments: development (Docker on each PC), staging and production. Each of staging and production has a Vercel environment, a Render web service and a Neon project, all in Singapore: Vercel functions in `sin1`, Render's Singapore region, Neon on AWS `ap-southeast-1`.
+- Secrets are environment variables in Render and Vercel (D-061); none are committed. Neon gives two connection strings per environment: the pooled one for the app role and the direct one for the migration role.
 - Staging is reseeded with demo shops after each release (D-066).
 - **Frontend:** Next.js on Vercel. Pull requests get preview deployments that call the staging API.
-- **Backend:** Django (Gunicorn), PostgreSQL 17, and from M12 Celery and Redis, in Docker Compose on the VM. The VM has no open inbound ports; Cloudflare Tunnel (`cloudflared`) publishes `api.<domain>`, behind Cloudflare WAF and rate limiting.
-- The Next.js proxy adds a shared `X-Proxy-Secret` header and forwards the client IP. Requests without the secret must carry a Bearer token (native clients).
-- Files and database backups (WAL archive and daily base backups) go to Cloudflare R2.
-- Deploys: GitHub Actions builds the backend image, pushes it to GitHub Container Registry, and deploys over SSH through Cloudflare Access: migrations first (migration role), then a graceful restart of the two app containers one at a time.
+- **Backend:** Django (Gunicorn) as a Render web service built from the production image (`infra/backend.Dockerfile`, target `prod`), with Render's health check on `health.ready`. From M12, a Celery worker as a Render background worker and Render Key Value as Redis.
+- **Database:** PostgreSQL 17 on Neon. The app role connects through Neon's pooler (transaction mode); the tenant context is transaction-local (`set_config(..., true)`), so it works through the pooler. Migrations use the direct connection as the migration role. The roles of D-031 are created once per Neon project.
+- The Render service has a public HTTPS address. The Next.js proxy adds the shared `X-Proxy-Secret` header and forwards the client IP; requests without the secret must carry a Bearer token (native clients).
+- Files go to Cloudflare R2 (D-036).
+- Deploys: after a green CI on `main`, Render deploys the new backend image: migrations first (migration role), then the new instances take traffic once `health.ready` passes, so a release does not stop sales.
 - Demo shops are seeded in development, CI and staging only; production holds real shops only (D-058).
 - The frontend and the backend are built, versioned and deployed **independently** (D-022). The committed OpenAPI contract keeps them compatible: every API change is backward compatible, or uses a new path version. For an additive change, deploy the backend first, then the frontend.
-- CI (unit and integration tests, D-030, and repository checks, see `SETUP.md`, section D) runs on every pull request, with path filters so a frontend-only change does not rebuild the backend, and the reverse. CD deploys from `main` automatically: Vercel for the frontend, the backend VM through GitHub Actions. Any approval step for production is set up in M14.
+- CI (unit and integration tests, D-030, and repository checks, see `SETUP.md`, section D) runs on every pull request, with path filters so a frontend-only change does not rebuild the backend, and the reverse. CD deploys from `main` automatically: Vercel for the frontend, Render for the backend. Any approval step for production is set up in M14.
 - Releases must not stop sales (NFR-13). Errors go to Sentry (backend and frontend, personal data scrubbed), logs are structured JSON collected centrally, and an uptime check calls `health.ready` (D-055).
-- The hosting provider is chosen before M5 (gate G7).
-- Backups: continuous WAL archiving plus a daily base backup, kept 30 days, encrypted and stored off the database host; monthly restore drills (NFR-07, D-053).
+- Backups: point-in-time restore on Neon within its history window, plus a daily encrypted `pg_dump` to R2 kept 30 days; monthly restore drills (NFR-07, D-053).
 - Retention: business records and audit logs kept at least 6 years; expired sessions deleted after 90 days (D-054).
 - Versions: Python 3.14, Django 5.2 LTS, PostgreSQL 17, Node.js 24 LTS (D-044).

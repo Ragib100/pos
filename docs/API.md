@@ -34,7 +34,7 @@ Milestones (M1 to M14) say when each group is built. Backend task IDs are in the
 | `X-Device-Id` | terminal endpoints only (`auth.device_check`, `auth.terminal_staff`, `auth.pin_login`) | Secret device code of a registered register. The server stores only its SHA-256 hash (D-033). |
 | `X-Client-Type` | login endpoints only | `web` (default, token in cookie) or `native` (token also returned in the body) |
 | `X-Request-ID` | optional | Echoed back; also appears in error bodies |
-| `X-Proxy-Secret` | added by the Next.js proxy on Vercel, never by the browser | Shared secret that marks a request as coming through the proxy. Only then is `X-Forwarded-For` trusted for the client IP; otherwise `CF-Connecting-IP` is used. Requests without it need a Bearer token (D-056). |
+| `X-Proxy-Secret` | added by the Next.js proxy on Vercel, never by the browser | Shared secret that marks a request as coming through the proxy. Only then is the first `X-Forwarded-For` entry trusted for the client IP; otherwise the address Render adds is used. Requests without it need a Bearer token (D-056, D-076). |
 
 Response headers: `X-Request-ID` always. `Set-Cookie` on `auth.login`, `auth.pin_login` and `auth.context` (web).
 
@@ -53,14 +53,14 @@ Response headers: `X-Request-ID` always. `Set-Cookie` on `auth.login`, `auth.pin
 
 ### Who builds which operation
 
-Each operation has one backend task that publishes its schema and builds it. The frontend tasks of the same milestone consume it.
+Each operation has one backend task that publishes its schema and builds it. Since D-075 some backend IDs belong to the other backend lane: the task files say who does each. The frontend tasks of the same milestone consume it.
 
 | Task | Operations |
 |---|---|
 | B1-00 | `health.live`, `health.ready` |
 | B1-01 | all `auth.*`; `platform.shops.*`; `platform.users.reset_password`; `branches`, `registers`, `registers.rotate_device`, `roles`, `permissions`, `members`, `members.set_pin`, `members.unlock_pin`, `members.reset_password`, `audit_logs`, `platform.users.unlock` |
 | B2-01 | `platform.shop_types.*`, `shop.get`, `shop.accept_terms`, `shop.update`, `settings.get`, `settings.update`, `settings.modules_update` |
-| B1-02 | `variants.lookup`, `branch_variants.list`, `branch_variants.put` |
+| B1-02 | `variants.lookup`, `branch_variants.list`, `branch_variants.put`, `customer_groups`, `customer_groups.prices_get`, `customer_groups.prices_put` |
 | B2-02 | every other operation in 4.5 |
 | B2-03 | all of 4.6 except `transfers` and `transfers.*` (post-launch, D-025) |
 | B1-04 | all of 4.2 and 4.7 |
@@ -71,7 +71,7 @@ Each operation has one backend task that publishes its schema and builds it. The
 | B1-07 | `reports.dashboard` |
 | B2-07 | `reports.sales`, `reports.stock` |
 | B1-08 | `due_collections.create` (and credit, gift card, loyalty and store-credit payments inside `sales.create` and `sales.complete`) |
-| B2-08 | every other operation in 4.11 (including `customers.anonymize`) |
+| B2-08 | every other operation in 4.11 except the `customer_groups` operations (B1-02) (including `customers.anonymize`) |
 | B1-09 | all of 4.12 |
 | B1-10 | `supplier_payments.create` |
 | B2-10 | every other operation in 4.13 |
@@ -289,7 +289,7 @@ Other operations. The **sale line** input used by several operations is `{varian
 | `reports.sales` | GET `/reports/sales` | `report.sales` | query: `group_by*` ({day, week, month}), `date_from*`, `date_to*`, `branch_id`, `cashier_id`, `payment_method_id` | `{rows [ {period, bills, sales_total, discount_total, tax_total, returns_total, net_total} ], totals}` | |
 | `reports.stock` | GET `/reports/stock` | `report.stock` | query: `branch_id`, `category_id`, `as_of` | `{items [ {variant, quantity, avg_cost, stock_value, expiry_status} ], total_value}` (cost and value need `product.cost.view`) | |
 
-### 4.11 Customers, credit and loyalty (M8, B1-08 and B2-08)
+### 4.11 Customers, credit and loyalty (M8, B1-08 and B2-08; `customer_groups` operations in B1-02)
 
 Standard resource operations:
 
