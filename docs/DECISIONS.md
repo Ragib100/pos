@@ -89,6 +89,7 @@ A record of the choices that shape the system, with the reasons, so they are not
 | D-074 | Task status moves to GitHub Issues | Accepted |
 | D-075 | Backend lanes own whole modules; tasks depend on task IDs | Accepted |
 | D-076 | Hosting for now: Vercel, Render and Neon | Accepted |
+| D-077 | Ruleset for `main` now, approvals later | Accepted |
 
 ---
 
@@ -957,7 +958,7 @@ A record of the choices that shape the system, with the reasons, so they are not
 ---
 
 ## D-072: Staging and the Vercel project come at the end; M0 checks the proxy without `/me`
-**Status:** Accepted. Changes when D-056 and D-061 are set up and the M0 exit criteria in `PLAN.md`; the hosting choice itself is unchanged.
+**Status:** Accepted. Changes when D-056 and D-061 are set up and the M0 exit criteria in `PLAN.md`; the hosting choice itself is unchanged. The `main` ruleset part is brought forward by D-077.
 
 **Decision:**
 - **Staging is set up at the end, not in M0.** The staging VM, Cloudflare Tunnel and Access, the `staging` GitHub secrets, the ruleset for `main`, the first backend deploy (`docs/DEPLOY.md` steps 1 to 4) and the Vercel project in `sin1` are done by Ragib after the feature milestones, and at the latest before M14, whose final testing runs on the staging demo shops (D-058). The deploy pipeline is already on `main` and skips while the secrets are missing.
@@ -991,7 +992,7 @@ A record of the choices that shape the system, with the reasons, so they are not
 - **States:** open = todo; open with the `in progress` label = started; closed = done. Start a task by adding the label. The task's pull request says `Closes #<issue>`, so the issue closes when it merges.
 - **Dependencies:** a milestone is done when it has no open issues (`gh issue list --label task --milestone "<milestone>" --state open`).
 - **The task files keep the specs and the Log**, without status boxes. Old Log lines stay as written. A blocked task gets a comment on its issue; a task waiting on a handoff keeps its label and gets a comment.
-- **Nobody pushes to `main`.** The CI job that checked direct pushes for status-only changes is removed. The ruleset for `main` (still deferred, D-072) has no bypass list.
+- **Nobody pushes to `main`.** The CI job that checked direct pushes for status-only changes is removed. The ruleset for `main` has no bypass list (active since D-077).
 - Done tasks at the switch (B1-00, B2-00, F2-00) were created closed; F1-00 was created with the `in progress` label.
 
 **Consequences:** Claude Code reads and sets task status with the `gh` CLI. A project board can be added later on top of the labels and milestones (it needs the `project` scope on the GitHub token).
@@ -1028,6 +1029,15 @@ A record of the choices that shape the system, with the reasons, so they are not
 - **Still to do (BE1):** settings for separate app (pooled) and migration (direct) hosts with `sslmode=require` and no server-side cursors on the pooled connection; replace the VM deploy files (`infra/compose.server.yml`, `infra/deploy/`, the VM deploy workflow) with the Render setup. Staging and production are still set up at the end (D-072), in B1-14.
 
 **Consequences:** No server to patch, no tunnel, and releases without downtime come from Render. Three providers' plan limits matter: Render pre-deploy commands need a paid instance and free instances sleep; Neon's restore window depends on the plan. Whether Neon allows the `pos_auth` role with `BYPASSRLS` (D-031) must be checked before the D-031 functions go live; if not, the alternative is recorded here. The deploy runbook is `DEPLOY.md`.
+
+---
+
+## D-077: Ruleset for `main` now, approvals later
+**Status:** Accepted. Brings the `main` ruleset forward from the end (D-072); changes the approval count of D-064.
+
+**Decision:** The repository ruleset **main** is active from 2026-12-12 on the default branch: pull request required, status check `CI` required, no force pushes, no deletion, no bypass list. It requires **no approving review** for now, because GitHub does not let authors approve their own pull requests and not every member is active on the repository yet. Once all three are, required approvals go to 1.
+
+**Consequences:** Nobody can push to `main` or merge with failing CI. Reviews stay expected by agreement (D-057) until the approval rule is turned on.
 
 ---
 

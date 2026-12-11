@@ -68,16 +68,14 @@ One bucket per environment for files (D-036) and one for database dumps. Its key
 
 Open `https://<render hostname>/api/v1/health/ready` (expects 200), then the Vercel URL.
 
-### 6. Rules for `main` (D-064)
+### 6. Rules for `main` (D-077)
 
-**Settings → Rules → Rulesets → New branch ruleset** for `main`, if the plan offers rulesets on this repository:
-
-- Require a pull request with **1 approval**.
-- Require status check **CI** (the final job of `ci.yml`).
-- Block force pushes and deletion.
-- No bypass list: every change goes through a pull request, status included (D-074).
-
-The repository is public, so rulesets are available. Until the ruleset exists (deferred to the end, D-072), `main` is protected only by agreement: nobody pushes to it directly.
+Active since 2026-12-12 as the repository ruleset **main** (Settings → Rules → Rulesets), for the default branch:
+- Changes only through a pull request (no direct pushes).
+- Required status check **CI** (the final job of `ci.yml`).
+- No force pushes, no deletion.
+- No bypass list (D-074).
+- **No required approval yet.** Raise "Required approvals" to 1 once all three members are active on the repository (D-077).
 
 ## Backups (D-053, D-076)
 

@@ -32,7 +32,7 @@ Size M · Milestone M0 (Foundations) · Depends: none · Unblocks: B1-01 · Gate
 - Staging: deferred to the end (D-072) and moved to Vercel, Render and Neon (D-076); now part of B1-14.
 - `.env.example` lists the backend's environment variable names (D-061).
 - ruff and mypy (on `services.py` and `selectors.py`) and `make lint`, enforced in CI (D-062).
-- GitHub rules for `main`: pull request, one approval and green CI, no bypass (D-064, changed by D-074).
+- GitHub rules for `main`: pull request and green CI, no force push or deletion, no bypass; one approval once the whole team is active (D-064, D-074, D-077).
 - CI workflows with path filters (D-022), running backend and frontend unit and integration tests (D-030).
 - Test layout `apps/<app>/tests/unit/` and `tests/integration/`, tags `unit` and `integration`, and `make test`, `make test-unit`, `make test-integration` (D-030).
 - The `pos_auth` role for pre-context lookups and the shared RLS policy helper with the null-safe `app.shop_ids` form (D-031).
