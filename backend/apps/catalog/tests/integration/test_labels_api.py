@@ -33,6 +33,12 @@ class LabelsApiTests(CatalogApiTestCase):
             (response.data[0]["barcode"], response.data[0]["barcode_format"]), (None, None)
         )
 
+    def test_a_printed_label_scans_back_to_its_item(self) -> None:
+        """M6 exit criterion: a scanned barcode adds the right item."""
+        (row,) = self.owner.get(LABELS, {"variant_ids": self.tea}).data
+        (found,) = self.owner.get("/api/v1/variants/lookup", {"barcode": row["barcode"]}).data
+        self.assertEqual((found["variant_id"], found["price"]), (row["variant_id"], row["price"]))
+
     def test_price_of_the_session_branch(self) -> None:
         BranchVariant.objects.create(
             shop_id=self.shop_a.id, branch=self.a1, variant_id=self.tea, sale_price="48.00"
