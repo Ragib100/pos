@@ -4,6 +4,9 @@ Next.js (App Router, TypeScript strict) on Node.js 24 LTS with pnpm, Tailwind CS
 
 - `src/app/(terminal)` cashier terminal, `/pos/**` (F1 tasks); `src/app/(admin)` back office, `/admin/**`; `src/app/(platform)` platform admin; `src/app/(auth)` sign-in pages (F2 tasks)
 - `src/components/ui` base components; `src/components/shared` building blocks (DataTable, Field and FormField, MoneyInput and QuantityInput, AttributeFields, PinKeypad); `src/components/shell` header, toolbar, navigation
+- `src/lib/api` typed client (`api`, `call`), `ApiError`, field errors, app-wide error routing; the types are `contracts/schema.d.ts` (import `@contracts/schema`), generated from `contracts/schema.yml` with `pnpm gen:api`
+- `src/lib/session` `useMe()`, `can()`, redirect rules; `src/components/session` the guard used by every signed-in layout
+- `src/lib/shortcuts` keyboard shortcuts (`useShortcut("F2", ...)`, Ctrl + / lists them); `src/lib/draft` IndexedDB drafts (`useDraft`) and `newClientRequestId()`
 - `src/lib` decimal parsing, number formatting, URL filters, proxy headers
 - `src/i18n`, `messages/` next-intl, `bn` (default) and `en`; the choice is kept in a cookie
 - `/design-system` shows every shared component
@@ -23,7 +26,8 @@ Delete `frontend/.venv` to remove everything. Without it, install Node.js 24 and
 pnpm install
 cp .env.example .env.local    # set BACKEND_URL and PROXY_SECRET
 pnpm dev                      # http://localhost:3000
-pnpm mock:api                 # Prism mock API on :4010 (set BACKEND_URL=http://127.0.0.1:4010)
+pnpm mock:api                 # Prism mock of contracts/schema.yml on :4010 (set BACKEND_URL=http://127.0.0.1:4010)
+pnpm gen:api                  # after contracts/schema.yml changes: regenerate contracts/schema.d.ts
 pnpm lint                     # ESLint and Prettier check; `pnpm format` fixes formatting
 pnpm typecheck
 pnpm test:unit                # Vitest
