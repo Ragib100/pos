@@ -60,3 +60,20 @@ export function rememberChoice(choice: ContextChoice) {
     // Storage can be unavailable (private mode); remembering is only a convenience.
   }
 }
+
+/**
+ * After password sign-in (PG-01): exactly one shop, one branch and at most one register there means
+ * nothing to choose, so the context is set straight away. Otherwise null (go to /select-context).
+ */
+export function singleContextChoice(memberships: Membership[]): ContextChoice | null {
+  if (memberships.length !== 1) return null;
+  const [membership] = memberships;
+  if (membership.branches.length !== 1) return null;
+  const registers = registersOf(membership, membership.branches[0].id);
+  if (registers.length > 1) return null;
+  return {
+    membership_id: membership.membership_id,
+    branch_id: membership.branches[0].id,
+    register_id: registers[0]?.id ?? null,
+  };
+}

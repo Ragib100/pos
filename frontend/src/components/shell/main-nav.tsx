@@ -17,7 +17,11 @@ export function MainNav({ items, label }: { items: NavItem[]; label: string }) {
   const pathname = usePathname();
   const t = useTranslations("nav");
   const { data: me } = useMe();
-  const visible = items.filter((item) => me?.user.is_platform_admin || can(me, item.permission));
+  const visible = items.filter(
+    (item) =>
+      me?.user.is_platform_admin ||
+      (item.anyOf ? item.anyOf.some((code) => can(me, code)) : can(me, item.permission)),
+  );
 
   return (
     <nav aria-label={label} className="flex min-w-0 items-center gap-1 overflow-x-auto">

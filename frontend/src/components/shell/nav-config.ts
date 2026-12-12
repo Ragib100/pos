@@ -7,7 +7,20 @@ export type NavItem = {
   href: string;
   /** Permission code from auth.me (API.md section 3); the item is hidden without it. */
   permission?: string;
+  /** Shown when the user has any one of these permissions (instead of `permission`). */
+  anyOf?: readonly string[];
 };
+
+/** Any of these opens the shop administration section (PG-11 to PG-16). */
+export const SHOP_ADMIN_PERMISSIONS = [
+  "shop.settings.update",
+  "branch.manage",
+  "register.manage",
+  "role.manage",
+  "member.manage",
+  "member.unlock_pin",
+  "audit.view",
+] as const;
 
 /** Back office (/admin/**), routes from PAGES.md. */
 export const adminNav: NavItem[] = [
@@ -18,7 +31,7 @@ export const adminNav: NavItem[] = [
   { key: "customers", href: "/admin/customers", permission: "customer.view" },
   { key: "purchasing", href: "/admin/purchase-orders", permission: "purchase.manage" },
   { key: "reports", href: "/admin/reports/sales", permission: "report.sales" },
-  { key: "settings", href: "/admin/settings/shop", permission: "shop.settings.update" },
+  { key: "settings", href: "/admin/settings", anyOf: SHOP_ADMIN_PERMISSIONS },
 ];
 
 /** Platform admin (/platform/**); platform admins see all of it. */
