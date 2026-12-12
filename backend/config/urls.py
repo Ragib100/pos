@@ -6,4 +6,5 @@ urlpatterns = [
     path("api/docs/", SpectacularSwaggerView.as_view(url_name="schema"), name="api-docs"),
     # API routes live under /api/v1/ (CONTRACTS.md); each app adds its urls here.
     path("api/v1/", include("apps.core.urls")),
+    path("api/v1/", include("apps.accounts.urls")),
 ]

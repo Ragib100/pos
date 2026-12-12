@@ -72,6 +72,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "apps.core.errors.RequestIdMiddleware",
     "apps.accounts.middleware.ProxySecretMiddleware",
     "django.middleware.locale.LocaleMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -157,21 +158,41 @@ CSRF_HEADER_NAME = "HTTP_X_CSRFTOKEN"
 # Shared secret the Next.js proxy sends as X-Proxy-Secret (D-056). /api/ requests must carry it
 # or a Bearer token (native clients). Required outside development.
 PROXY_SECRET = env("PROXY_SECRET", "" if DEBUG else None)
-# /api/ paths that need neither: the public health checks, called by the uptime monitor.
-PROXY_SECRET_EXEMPT_PATHS = ["/api/v1/health/"]
+# /api/ paths that need neither: the public health checks (uptime monitor) and password login,
+# which a native client calls before it has a token (D-080). A secret that is sent is still
+# checked, so web logins through the proxy keep the browser's IP.
+PROXY_SECRET_EXEMPT_PATHS = ["/api/v1/health/", "/api/v1/auth/login"]
 if DEBUG:  # open the API docs straight from Django in development
     PROXY_SECRET_EXEMPT_PATHS += ["/api/schema/", "/api/docs/"]
 
 REST_FRAMEWORK = {
-    # The session authentication class arrives in B1-01 (D-020). Until then, and for any view
-    # that forgets to choose, nothing is authenticated and everything but public views is denied.
-    "DEFAULT_AUTHENTICATION_CLASSES": [],
-    "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
+    # Opaque session tokens on auth_sessions (D-020). The default permission needs a signed-in
+    # user with a chosen shop context; auth views that work before that choose their own.
+    "DEFAULT_AUTHENTICATION_CLASSES": ["apps.accounts.authentication.SessionTokenAuthentication"],
+    "DEFAULT_PERMISSION_CLASSES": ["apps.accounts.permissions.HasShopContext"],
     "UNAUTHENTICATED_USER": None,
+    "EXCEPTION_HANDLER": "apps.core.errors.exception_handler",
+    "DEFAULT_THROTTLE_RATES": {"login": env("LOGIN_THROTTLE_RATE", "20/minute")},
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     "DEFAULT_FILTER_BACKENDS": ["django_filters.rest_framework.DjangoFilterBackend"],
     "COERCE_DECIMAL_TO_STRING": True,  # money and quantity are strings in the API
 }
+
+# Sessions (D-020, D-043, D-045). The cookie is set through the Next.js proxy, so it is
+# first-party for the browser. Lifetimes and idle limits per client type, in minutes (idle None:
+# no server-side idle expiry; the terminal's screen lock covers it).
+AUTH_SESSION_COOKIE = "__Host-pos_session"
+AUTH_SESSION_LIMITS: dict[str, dict[str, int | None]] = {
+    "terminal": {"lifetime": 12 * 60, "idle": None},
+    "web": {"lifetime": 12 * 60, "idle": 2 * 60},
+    "platform": {"lifetime": 8 * 60, "idle": 30},
+    "mobile": {"lifetime": 30 * 24 * 60, "idle": 7 * 24 * 60},
+}
+# Password lockout (D-043): 5 wrong passwords lock the account 15 minutes, doubling each time in a
+# row, up to 24 hours.
+LOGIN_MAX_FAILURES = 5
+LOGIN_LOCK_MINUTES = 15
+LOGIN_LOCK_MAX_MINUTES = 24 * 60
 
 SPECTACULAR_SETTINGS = {
     "TITLE": "POS API",

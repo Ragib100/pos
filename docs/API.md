@@ -34,7 +34,7 @@ Milestones (M1 to M14) say when each group is built. Backend task IDs are in the
 | `X-Device-Id` | terminal endpoints only (`auth.device_check`, `auth.terminal_staff`, `auth.pin_login`) | Secret device code of a registered register. The server stores only its SHA-256 hash (D-033). |
 | `X-Client-Type` | login endpoints only | `web` (default, token in cookie) or `native` (token also returned in the body) |
 | `X-Request-ID` | optional | Echoed back; also appears in error bodies |
-| `X-Proxy-Secret` | added by the Next.js proxy on Vercel, never by the browser | Shared secret that marks a request as coming through the proxy. Only then is the first `X-Forwarded-For` entry trusted for the client IP; otherwise the address Render adds is used. Requests without it need a Bearer token (D-056, D-076). |
+| `X-Proxy-Secret` | added by the Next.js proxy on Vercel, never by the browser | Shared secret that marks a request as coming through the proxy. Only then is the first `X-Forwarded-For` entry trusted for the client IP; otherwise the address Render adds is used. Requests without it need a Bearer token (D-056, D-076), except the public endpoints: health checks and the login endpoints (D-080). |
 
 Response headers: `X-Request-ID` always. `Set-Cookie` on `auth.login`, `auth.pin_login` and `auth.context` (web).
 

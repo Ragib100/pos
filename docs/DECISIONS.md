@@ -92,6 +92,7 @@ A record of the choices that shape the system, with the reasons, so they are not
 | D-077 | Ruleset for `main` now, approvals later | Accepted |
 | D-078 | Development: only PostgreSQL in Docker | Accepted |
 | D-079 | Every shop has Bangla and English; Bangla by default | Accepted |
+| D-080 | Native login without the proxy secret; session client types | Accepted |
 
 ---
 
@@ -1058,6 +1059,18 @@ A record of the choices that shape the system, with the reasons, so they are not
 **Decision:** Every shop works in both Bangla (`bn`) and English (`en`); a user can switch at any time. `shops.default_language` only picks the language the shop's screens open in and the API's message language when `Accept-Language` is absent. It defaults to `bn` when a shop is created without one. Receipts still print in English for now (D-040).
 
 **Consequences:** No per-shop setting turns a language off. Names on receipts keep both `name` and `name_bn` (CLAUDE.md).
+
+---
+
+## D-080: Native login without the proxy secret; session client types
+**Status:** Accepted (Ragib, B1-01). Refines D-056 and D-043.
+
+**Decision:**
+- **Native login:** a native client has no token before it signs in and does not go through the Next.js proxy, so `auth.login` is accepted without `X-Proxy-Secret` and without a Bearer token, like the health checks. The proxy secret, when sent, is still verified on every path, so a web login through the proxy keeps the browser's IP for the login throttle and the session. Every other endpoint still needs the secret or a Bearer token. Password lockout (D-043) and the per-IP login throttle protect the open endpoint. The PIN-login endpoints (part 4 of B1-01) follow the same rule, with the registered device code as their credential.
+- **Session client type** (`auth_sessions.client_type`, which selects the D-043 limits): `platform` when the user is a platform admin; `mobile` when the login says `X-Client-Type: native`; otherwise `web`. Choosing a context with a register makes it `terminal` (D-043: "session with a register"). A session's absolute lifetime never grows when its type changes.
+- **Errors:** every API error uses the CONTRACTS.md envelope with `request_id`; every response carries `X-Request-ID`. Views that run outside the request transaction (login) commit their own work even when they return an error, so a wrong password is always counted.
+
+**Consequences:** The login throttle counts per client IP in each process's memory for now; with several app instances it should move to a shared cache (Redis, from M12).
 
 ---
 

@@ -3,6 +3,156 @@ info:
   title: POS API
   version: 1.0.0
 paths:
+  /api/v1/auth/change-password:
+    post:
+      operationId: auth_change_password
+      summary: Set a new password; other sessions of the user end
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangePasswordRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ChangePasswordRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ChangePasswordRequest'
+        required: true
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/auth/context:
+    post:
+      operationId: auth_context
+      summary: Choose the shop, branch and register; rotates the session token
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContextRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ContextRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ContextRequest'
+        required: true
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeResponse'
+          description: ''
+  /api/v1/auth/login:
+    post:
+      operationId: auth_login
+      description: |-
+        `auth.login`. Not inside the request transaction (see urls.py): a wrong password must be
+        counted even though the request fails.
+      summary: Sign in with phone or email and password
+      parameters:
+      - in: header
+        name: X-Client-Type
+        schema:
+          type: string
+          enum:
+          - native
+          - web
+        description: '`web` (default): the token is set as a cookie. `native`: it
+          is also returned.'
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+        required: true
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+          description: ''
+  /api/v1/auth/logout:
+    post:
+      operationId: auth_logout
+      summary: End this session
+      tags:
+      - auth
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/auth/logout-all:
+    post:
+      operationId: auth_logout_all
+      summary: End every session of this user
+      tags:
+      - auth
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/auth/me:
+    get:
+      operationId: auth_me
+      summary: The signed-in user and the chosen context
+      tags:
+      - auth
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeResponse'
+          description: ''
+  /api/v1/auth/memberships:
+    get:
+      operationId: auth_memberships
+      summary: Shops, branches and registers the user may choose
+      tags:
+      - auth
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MembershipOut'
+          description: ''
   /api/v1/health/live:
     get:
       operationId: health_live
@@ -41,6 +191,64 @@ paths:
           description: ''
 components:
   schemas:
+    ChangePasswordRequest:
+      type: object
+      properties:
+        current_password:
+          type: string
+          maxLength: 128
+        new_password:
+          type: string
+          maxLength: 128
+      required:
+      - current_password
+      - new_password
+    ContextOut:
+      type: object
+      properties:
+        shop:
+          $ref: '#/components/schemas/_ContextShop'
+        branch:
+          allOf:
+          - $ref: '#/components/schemas/_IdName'
+          nullable: true
+        register:
+          allOf:
+          - $ref: '#/components/schemas/_IdName'
+          nullable: true
+        role:
+          $ref: '#/components/schemas/_ContextRole'
+        permissions:
+          type: array
+          items:
+            type: string
+        open_shift_id:
+          type: string
+          format: uuid
+          nullable: true
+      required:
+      - branch
+      - open_shift_id
+      - permissions
+      - register
+      - role
+      - shop
+    ContextRequest:
+      type: object
+      properties:
+        membership_id:
+          type: string
+          format: uuid
+        branch_id:
+          type: string
+          format: uuid
+        register_id:
+          type: string
+          format: uuid
+          nullable: true
+      required:
+      - branch_id
+      - membership_id
     HealthLive:
       type: object
       properties:
@@ -58,3 +266,199 @@ components:
       required:
       - database
       - status
+    LoginRequest:
+      type: object
+      properties:
+        identifier:
+          type: string
+          description: Phone or email
+          maxLength: 254
+        password:
+          type: string
+          maxLength: 128
+      required:
+      - identifier
+      - password
+    LoginResponse:
+      type: object
+      properties:
+        user:
+          $ref: '#/components/schemas/UserOut'
+        memberships:
+          type: array
+          items:
+            $ref: '#/components/schemas/MembershipOut'
+        needs_context:
+          type: boolean
+        token:
+          type: string
+          description: Native clients only
+      required:
+      - memberships
+      - needs_context
+      - user
+    MeResponse:
+      type: object
+      properties:
+        user:
+          $ref: '#/components/schemas/UserOut'
+        context:
+          allOf:
+          - $ref: '#/components/schemas/ContextOut'
+          nullable: true
+        token:
+          type: string
+          description: Only from auth.context, for native clients
+      required:
+      - context
+      - user
+    MembershipOut:
+      type: object
+      properties:
+        membership_id:
+          type: string
+          format: uuid
+        shop:
+          $ref: '#/components/schemas/_ShopRef'
+        role:
+          $ref: '#/components/schemas/_IdName'
+        all_branches:
+          type: boolean
+        branches:
+          type: array
+          items:
+            $ref: '#/components/schemas/_IdName'
+        registers:
+          type: array
+          items:
+            $ref: '#/components/schemas/_RegisterRef'
+      required:
+      - all_branches
+      - branches
+      - membership_id
+      - registers
+      - role
+      - shop
+    UserOut:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        full_name:
+          type: string
+        phone:
+          type: string
+        is_platform_admin:
+          type: boolean
+        must_change_password:
+          type: boolean
+      required:
+      - full_name
+      - id
+      - is_platform_admin
+      - must_change_password
+      - phone
+    _ContextRole:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        max_discount_percent:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,4})?$
+        is_owner:
+          type: boolean
+      required:
+      - id
+      - is_owner
+      - max_discount_percent
+      - name
+    _ContextShop:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        name_bn:
+          type: string
+        type:
+          type: string
+        currency_code:
+          type: string
+        timezone:
+          type: string
+        default_language:
+          type: string
+        enabled_modules:
+          type: object
+          additionalProperties: {}
+        bin_number:
+          type: string
+        terms_accepted:
+          type: boolean
+      required:
+      - bin_number
+      - currency_code
+      - default_language
+      - enabled_modules
+      - id
+      - name
+      - name_bn
+      - terms_accepted
+      - timezone
+      - type
+    _IdName:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+      required:
+      - id
+      - name
+    _RegisterRef:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        branch_id:
+          type: string
+          format: uuid
+      required:
+      - branch_id
+      - id
+      - name
+    _ShopRef:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        type:
+          type: string
+      required:
+      - id
+      - name
+      - type
+  securitySchemes:
+    bearerToken:
+      type: http
+      scheme: bearer
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: __Host-pos_session
