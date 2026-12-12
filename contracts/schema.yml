@@ -401,6 +401,276 @@ paths:
               schema:
                 $ref: '#/components/schemas/HealthReady'
           description: ''
+  /api/v1/platform/shops:
+    get:
+      operationId: platform_shops_list
+      summary: All shops
+      parameters:
+      - in: query
+        name: q
+        schema:
+          type: string
+          default: ''
+      - in: query
+        name: shop_type_id
+        schema:
+          type: string
+          format: uuid
+          nullable: true
+      - in: query
+        name: status
+        schema:
+          enum:
+          - active
+          - suspended
+          - ''
+          type: string
+          default: ''
+        description: |-
+          * `active` - active
+          * `suspended` - suspended
+      tags:
+      - platform
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ShopListItem'
+          description: ''
+    post:
+      operationId: platform_shops_create
+      summary: Create a shop with its first owner
+      tags:
+      - platform
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ShopCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ShopCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ShopCreateRequest'
+        required: true
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShopCreated'
+          description: ''
+  /api/v1/platform/shops/{shop_id}:
+    get:
+      operationId: platform_shops_get
+      summary: One shop
+      parameters:
+      - in: path
+        name: shop_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - platform
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShopDetail'
+          description: ''
+    patch:
+      operationId: platform_shops_update
+      summary: Change a shop's details
+      parameters:
+      - in: path
+        name: shop_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - platform
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedShopUpdateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedShopUpdateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedShopUpdateRequest'
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShopDetail'
+          description: ''
+  /api/v1/platform/shops/{shop_id}/owners:
+    post:
+      operationId: platform_shops_add_owner
+      summary: Add an owner to a shop (an existing user, or a new one)
+      parameters:
+      - in: path
+        name: shop_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - platform
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OwnerRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/OwnerRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/OwnerRequest'
+        required: true
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OwnerMembershipOut'
+          description: ''
+  /api/v1/platform/shops/{shop_id}/reactivate:
+    post:
+      operationId: platform_shops_reactivate
+      summary: Reactivate a suspended shop
+      parameters:
+      - in: path
+        name: shop_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - platform
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShopDetail'
+          description: ''
+  /api/v1/platform/shops/{shop_id}/suspend:
+    post:
+      operationId: platform_shops_suspend
+      summary: Suspend a shop; its members' sessions end on their next request
+      parameters:
+      - in: path
+        name: shop_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - platform
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ReasonRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ReasonRequest'
+        required: true
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShopDetail'
+          description: ''
+  /api/v1/platform/users/reset-password:
+    post:
+      operationId: platform_users_reset_password
+      summary: Give a user a one-time password; their sessions end (D-063)
+      tags:
+      - platform
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResetPasswordRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ResetPasswordRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ResetPasswordRequest'
+        required: true
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TemporaryPasswordOut'
+          description: ''
+  /api/v1/platform/users/unlock:
+    post:
+      operationId: platform_users_unlock
+      summary: Clear a user's password lockout (D-043)
+      tags:
+      - platform
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PhoneRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PhoneRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PhoneRequest'
+        required: true
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '204':
+          description: No response body
 components:
   schemas:
     AuditLogOut:
@@ -496,6 +766,14 @@ components:
       required:
       - branch_id
       - membership_id
+    DefaultLanguageEnum:
+      enum:
+      - bn
+      - en
+      type: string
+      description: |-
+        * `bn` - bn
+        * `en` - en
     DeviceCheckResponse:
       type: object
       properties:
@@ -599,6 +877,43 @@ components:
       - registers
       - role
       - shop
+    OwnerMembershipOut:
+      type: object
+      properties:
+        membership_id:
+          type: string
+          format: uuid
+        shop_id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+      required:
+      - membership_id
+      - shop_id
+      - user_id
+    OwnerRequest:
+      type: object
+      properties:
+        phone:
+          type: string
+          maxLength: 20
+        full_name:
+          type: string
+          default: ''
+          maxLength: 200
+        email:
+          type: string
+          format: email
+          nullable: true
+        password:
+          type: string
+          default: ''
+          description: Only for a new user; an existing user keeps their password.
+          maxLength: 128
+      required:
+      - phone
     PaginatedAuditLogOutList:
       type: object
       required:
@@ -613,6 +928,40 @@ components:
           type: string
           nullable: true
           description: Cursor for more
+    PatchedShopUpdateRequest:
+      type: object
+      properties:
+        name_bn:
+          type: string
+          maxLength: 200
+        bin_number:
+          type: string
+          maxLength: 20
+        phone:
+          type: string
+          maxLength: 20
+        email:
+          oneOf:
+          - type: string
+            format: email
+          - type: string
+            maxLength: 0
+        timezone:
+          type: string
+          maxLength: 64
+        default_language:
+          $ref: '#/components/schemas/DefaultLanguageEnum'
+        name:
+          type: string
+          maxLength: 200
+    PhoneRequest:
+      type: object
+      properties:
+        phone:
+          type: string
+          maxLength: 20
+      required:
+      - phone
     PinLoginRequest:
       type: object
       properties:
@@ -633,6 +982,26 @@ components:
           maxLength: 6
       required:
       - pin
+    ReasonRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 500
+      required:
+      - reason
+    ResetPasswordRequest:
+      type: object
+      properties:
+        phone:
+          type: string
+          maxLength: 20
+        reason:
+          type: string
+          maxLength: 500
+      required:
+      - phone
+      - reason
     SetPinRequest:
       type: object
       properties:
@@ -646,6 +1015,204 @@ components:
       required:
       - current_password
       - pin
+    ShopCreateRequest:
+      type: object
+      properties:
+        name_bn:
+          type: string
+          maxLength: 200
+        bin_number:
+          type: string
+          maxLength: 20
+        phone:
+          type: string
+          maxLength: 20
+        email:
+          oneOf:
+          - type: string
+            format: email
+          - type: string
+            maxLength: 0
+        timezone:
+          type: string
+          maxLength: 64
+        default_language:
+          $ref: '#/components/schemas/DefaultLanguageEnum'
+        name:
+          type: string
+          maxLength: 200
+        shop_type_id:
+          type: string
+          format: uuid
+        currency_code:
+          type: string
+          default: BDT
+          maxLength: 3
+        first_owner:
+          $ref: '#/components/schemas/OwnerRequest'
+      required:
+      - first_owner
+      - name
+      - shop_type_id
+    ShopCreated:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        name_bn:
+          type: string
+        type:
+          $ref: '#/components/schemas/_ShopTypeRef'
+        bin_number:
+          type: string
+        phone:
+          type: string
+        email:
+          type: string
+        currency_code:
+          type: string
+        timezone:
+          type: string
+        default_language:
+          type: string
+        enabled_modules:
+          type: object
+          additionalProperties: {}
+        status:
+          type: string
+        is_demo:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+        owners:
+          type: array
+          items:
+            $ref: '#/components/schemas/_OwnerOut'
+        owners_count:
+          type: integer
+        branches_count:
+          type: integer
+        owner_membership_id:
+          type: string
+          format: uuid
+      required:
+      - bin_number
+      - branches_count
+      - created_at
+      - currency_code
+      - default_language
+      - email
+      - enabled_modules
+      - id
+      - is_demo
+      - name
+      - name_bn
+      - owner_membership_id
+      - owners
+      - owners_count
+      - phone
+      - status
+      - timezone
+      - type
+    ShopDetail:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        name_bn:
+          type: string
+        type:
+          $ref: '#/components/schemas/_ShopTypeRef'
+        bin_number:
+          type: string
+        phone:
+          type: string
+        email:
+          type: string
+        currency_code:
+          type: string
+        timezone:
+          type: string
+        default_language:
+          type: string
+        enabled_modules:
+          type: object
+          additionalProperties: {}
+        status:
+          type: string
+        is_demo:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+        owners:
+          type: array
+          items:
+            $ref: '#/components/schemas/_OwnerOut'
+        owners_count:
+          type: integer
+        branches_count:
+          type: integer
+      required:
+      - bin_number
+      - branches_count
+      - created_at
+      - currency_code
+      - default_language
+      - email
+      - enabled_modules
+      - id
+      - is_demo
+      - name
+      - name_bn
+      - owners
+      - owners_count
+      - phone
+      - status
+      - timezone
+      - type
+    ShopListItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        type:
+          type: string
+        status:
+          type: string
+        owners_count:
+          type: integer
+        branches_count:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - branches_count
+      - created_at
+      - id
+      - name
+      - owners_count
+      - status
+      - type
+    TemporaryPasswordOut:
+      type: object
+      properties:
+        temporary_password:
+          type: string
+          description: Shown once
+      required:
+      - temporary_password
     TerminalStaffOut:
       type: object
       properties:
@@ -754,6 +1321,20 @@ components:
       required:
       - id
       - name
+    _OwnerOut:
+      type: object
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        full_name:
+          type: string
+        phone:
+          type: string
+      required:
+      - full_name
+      - phone
+      - user_id
     _RegisterRef:
       type: object
       properties:
@@ -783,6 +1364,20 @@ components:
       - id
       - name
       - type
+    _ShopTypeRef:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        name:
+          type: string
+      required:
+      - code
+      - id
+      - name
   securitySchemes:
     bearerToken:
       type: http

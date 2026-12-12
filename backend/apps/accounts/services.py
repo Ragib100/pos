@@ -5,16 +5,27 @@ import re
 import secrets
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from typing import Any
 from uuid import UUID
 
 from django.conf import settings
 from django.contrib.auth import password_validation
 from django.contrib.auth.hashers import check_password, make_password
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 
-from apps.accounts.models import Approval, AuthSession, Membership, Register, User
+from apps.accounts.models import (
+    Approval,
+    AuthSession,
+    Membership,
+    Register,
+    Role,
+    Shop,
+    ShopType,
+    User,
+)
 from apps.accounts.selectors import (
     DeviceRegister,
     allowed_branches,
@@ -22,6 +33,7 @@ from apps.accounts.selectors import (
     register_by_device_hash,
     usable_membership,
 )
+from apps.audit.services import record
 from apps.core.tenancy import set_shop_context, shop_context
 
 # A password hash checked when the login name is unknown, so both cases take the same time.
@@ -399,3 +411,249 @@ def consume_approval(
     approval.used_at = now
     approval.save(update_fields=["used_at", "updated_at"])
     return approval
+
+
+# ---- Platform admin (API.md 4.3, D-031, D-063) ----------------------------------------------
+# Each operation sets the tenant context to the one shop it works on, as a platform admin, and
+# writes an audit row. User-level actions (reset password, unlock) are platform-level audit rows
+# (no shop). The caller must have checked `users.is_platform_admin`.
+
+
+class NotFound(Exception):
+    """No such shop or user (`NOT_FOUND`)."""
+
+
+class InvalidInput(Exception):
+    """A business-level validation problem (`VALIDATION_ERROR`); `field` names the input."""
+
+    def __init__(self, field: str, message: str) -> None:
+        super().__init__(message)
+        self.field = field
+
+
+OWNER_ROLE_NAME = "Owner"
+
+
+def _platform_context(shop_id: UUID | None) -> None:
+    set_shop_context([shop_id] if shop_id else [], platform_admin=True)
+
+
+def _owner_role(shop: Shop) -> Role:
+    """The shop's owner role: the system one if present, else any owner role, else a new one."""
+    role = (
+        Role.objects.filter(shop=shop, is_owner=True).order_by("-is_system", "created_at").first()
+    )
+    if role is None:
+        role = Role.objects.create(
+            shop=shop,
+            name=OWNER_ROLE_NAME,
+            is_owner=True,
+            is_system=True,
+            max_discount_percent=100,
+        )
+    return role
+
+
+def _owner_user(phone: str, full_name: str, email: str | None, password: str | None) -> User:
+    """The user with this phone, or a new one. An existing user keeps their password."""
+    user = User.objects.filter(phone=phone).first()
+    if user is not None:
+        return user
+    if not full_name:
+        raise InvalidInput("full_name", "A new user needs a full name.")
+    if not password:
+        raise InvalidInput("password", "A new user needs a password.")
+    candidate = User(phone=phone, full_name=full_name, email=email or None)
+    try:
+        password_validation.validate_password(password, candidate)
+    except DjangoValidationError as invalid:
+        raise InvalidInput("password", " ".join(invalid.messages)) from None
+    return User.objects.create_user(phone, password, full_name=full_name, email=email or None)
+
+
+def _make_owner(shop: Shop, user: User) -> Membership:
+    role = _owner_role(shop)
+    membership = Membership.objects.filter(shop=shop, user=user).first()
+    if membership is None:
+        return Membership.objects.create(shop=shop, user=user, role=role, all_branches=True)
+    if membership.role_id == role.id and membership.status == Membership.Status.ACTIVE:
+        raise InvalidInput("phone", "This person is already an owner of the shop.")
+    membership.role = role
+    membership.status = Membership.Status.ACTIVE
+    membership.all_branches = True
+    membership.save(update_fields=["role", "status", "all_branches", "updated_at"])
+    return membership
+
+
+def platform_create_shop(
+    actor: User, shop_fields: dict[str, Any], owner: dict[str, Any], ip_address: str = ""
+) -> tuple[Shop, Membership]:
+    """`platform.shops.create`: the shop (from its type's default modules and settings), its
+    system Owner role and the first owner's membership. Must run inside a transaction."""
+    shop_type = ShopType.objects.filter(id=shop_fields.pop("shop_type_id")).first()
+    if shop_type is None:
+        raise InvalidInput("shop_type_id", "Unknown shop type.")
+    shop = Shop.objects.create(
+        shop_type=shop_type,
+        enabled_modules=dict(shop_type.default_modules),
+        settings=dict(shop_type.default_settings),
+        **shop_fields,
+    )
+    _platform_context(shop.id)
+    user = _owner_user(
+        owner["phone"], owner.get("full_name", ""), owner.get("email"), owner.get("password")
+    )
+    membership = _make_owner(shop, user)
+    record(
+        "shop.create",
+        "shop",
+        shop.id,
+        actor_user_id=actor.id,
+        shop_id=shop.id,
+        new_data={"name": shop.name, "shop_type": shop_type.code, "first_owner": str(user.id)},
+        ip_address=ip_address,
+    )
+    return shop, membership
+
+
+def platform_open_shop(actor: User, shop_id: UUID, action: str, ip_address: str = "") -> Shop:
+    """Open one shop for a platform operation and audit the access (API.md 4.3)."""
+    shop = Shop.objects.select_related("shop_type").filter(id=shop_id).first()
+    if shop is None:
+        raise NotFound("No such shop.")
+    _platform_context(shop.id)
+    record(action, "shop", shop.id, actor_user_id=actor.id, shop_id=shop.id, ip_address=ip_address)
+    return shop
+
+
+SHOP_EDITABLE = ("name", "name_bn", "bin_number", "phone", "email", "timezone", "default_language")
+
+
+def platform_update_shop(
+    actor: User, shop_id: UUID, changes: dict[str, Any], ip_address: str = ""
+) -> Shop:
+    shop = Shop.objects.filter(id=shop_id).first()
+    if shop is None:
+        raise NotFound("No such shop.")
+    _platform_context(shop.id)
+    changes = {k: v for k, v in changes.items() if k in SHOP_EDITABLE}
+    old = {k: getattr(shop, k) for k in changes}
+    for key, value in changes.items():
+        setattr(shop, key, value)
+    shop.save(update_fields=[*changes, "updated_at"])
+    record(
+        "shop.update",
+        "shop",
+        shop.id,
+        actor_user_id=actor.id,
+        shop_id=shop.id,
+        old_data=old,
+        new_data=changes,
+        ip_address=ip_address,
+    )
+    return shop
+
+
+def platform_set_shop_status(
+    actor: User, shop_id: UUID, status: str, reason: str = "", ip_address: str = ""
+) -> Shop:
+    """Suspend or reactivate a shop. A suspended shop's sessions fail on their next request,
+    because the authentication class checks the shop's status (D-020)."""
+    shop = Shop.objects.filter(id=shop_id).first()
+    if shop is None:
+        raise NotFound("No such shop.")
+    _platform_context(shop.id)
+    old_status = shop.status
+    shop.status = status
+    shop.save(update_fields=["status", "updated_at"])
+    action = "shop.suspend" if status == Shop.Status.SUSPENDED else "shop.reactivate"
+    record(
+        action,
+        "shop",
+        shop.id,
+        actor_user_id=actor.id,
+        shop_id=shop.id,
+        old_data={"status": old_status},
+        new_data={"status": status, "reason": reason},
+        ip_address=ip_address,
+    )
+    return shop
+
+
+def platform_add_owner(
+    actor: User, shop_id: UUID, owner: dict[str, Any], ip_address: str = ""
+) -> Membership:
+    shop = Shop.objects.filter(id=shop_id).first()
+    if shop is None:
+        raise NotFound("No such shop.")
+    _platform_context(shop.id)
+    user = _owner_user(
+        owner["phone"], owner.get("full_name", ""), owner.get("email"), owner.get("password")
+    )
+    membership = _make_owner(shop, user)
+    record(
+        "shop.owner_add",
+        "membership",
+        membership.id,
+        actor_user_id=actor.id,
+        shop_id=shop.id,
+        new_data={"user_id": str(user.id)},
+        ip_address=ip_address,
+    )
+    return membership
+
+
+def temporary_password() -> str:
+    """A one-time password, shown once; the user must change it at the next login (D-063)."""
+    return secrets.token_urlsafe(9)
+
+
+def platform_reset_password(actor: User, phone: str, reason: str, ip_address: str = "") -> str:
+    """`platform.users.reset_password` (D-063): returns a temporary password, sets
+    `must_change_password`, clears the lockout and ends the user's sessions. Platform-level
+    audit row (no shop). Must run inside a transaction."""
+    user = User.objects.select_for_update().filter(phone=phone.strip()).first()
+    if user is None:
+        raise NotFound("No user with this phone.")
+    password = temporary_password()
+    user.set_password(password)
+    user.must_change_password = True
+    user.failed_login_count = 0
+    user.lockout_count = 0
+    user.locked_until = None
+    user.save(
+        update_fields=[
+            "password",
+            "must_change_password",
+            "failed_login_count",
+            "lockout_count",
+            "locked_until",
+        ]
+    )
+    revoke_user_sessions(user)
+    _platform_context(None)
+    record(
+        "user.reset_password",
+        "user",
+        user.id,
+        actor_user_id=actor.id,
+        shop_id=None,
+        new_data={"reason": reason},
+        ip_address=ip_address,
+    )
+    return password
+
+
+def platform_unlock_user(actor: User, phone: str, ip_address: str = "") -> None:
+    """`platform.users.unlock` (D-043): clear the password lockout. Platform-level audit row."""
+    user = User.objects.select_for_update().filter(phone=phone.strip()).first()
+    if user is None:
+        raise NotFound("No user with this phone.")
+    user.failed_login_count = 0
+    user.lockout_count = 0
+    user.locked_until = None
+    user.save(update_fields=["failed_login_count", "lockout_count", "locked_until"])
+    _platform_context(None)
+    record(
+        "user.unlock", "user", user.id, actor_user_id=actor.id, shop_id=None, ip_address=ip_address
+    )
