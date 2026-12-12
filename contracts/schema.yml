@@ -1555,6 +1555,41 @@ paths:
               schema:
                 $ref: '#/components/schemas/HealthReady'
           description: ''
+  /api/v1/labels:
+    get:
+      operationId: labels_data
+      description: |-
+        `labels.data` (FR-PR-03, D-065): what barcode labels print, in the order asked, each
+        variant repeated `copies` times. The frontend draws the labels as a PDF.
+      parameters:
+      - in: query
+        name: copies
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 1
+      - in: query
+        name: variant_ids
+        schema:
+          type: string
+          minLength: 1
+        description: Comma-separated variant ids, at most 200
+        required: true
+      tags:
+      - catalog
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/LabelOut'
+          description: ''
   /api/v1/members:
     get:
       operationId: members_list
@@ -4499,6 +4534,14 @@ components:
       - ip_address
       - new_data
       - old_data
+    BarcodeFormatEnum:
+      enum:
+      - ean13
+      - code128
+      type: string
+      description: |-
+        * `ean13` - ean13
+        * `code128` - code128
     BarcodeIn:
       type: object
       properties:
@@ -5363,6 +5406,45 @@ components:
       required:
       - errors
       - rows_total
+    LabelOut:
+      type: object
+      properties:
+        variant_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        name_bn:
+          type: string
+        sku:
+          type: string
+        barcode:
+          type: string
+          nullable: true
+          description: Null when the item has none
+        barcode_format:
+          nullable: true
+          description: |-
+            How to draw the barcode
+
+            * `ean13` - ean13
+            * `code128` - code128
+          oneOf:
+          - $ref: '#/components/schemas/BarcodeFormatEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          description: The session branch's price
+      required:
+      - barcode
+      - barcode_format
+      - name
+      - name_bn
+      - price
+      - sku
+      - variant_id
     LanguageEnum:
       enum:
       - bn
@@ -5816,6 +5898,9 @@ components:
       - reference_type
       - unit_cost
       - variant
+    NullEnum:
+      enum:
+      - null
     OpeningIn:
       type: object
       properties:

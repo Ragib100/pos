@@ -8,7 +8,7 @@ from typing import Any
 from uuid import UUID
 
 from django.conf import settings
-from django.db.models import Q, QuerySet
+from django.db.models import F, Q, QuerySet
 from django.utils.module_loading import import_string
 
 from apps.catalog.models import (
@@ -436,5 +436,49 @@ def sale_variants(
             units=units,
             tax=tax,
             price=prices[v.id],
+        )
+    return out
+
+
+# ---- Label data (B2-06; FR-PR-03, D-065) -------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class LabelItem:
+    variant_id: UUID
+    name: str
+    name_bn: str
+    sku: str
+    barcode: str | None  # the base-unit barcode, oldest first; None when the variant has none
+    barcode_format: str | None  # "ean13" for a valid EAN-13, otherwise "code128"
+    price: Decimal  # the branch's price per base unit (D-008, no customer group)
+
+
+def label_items(variant_ids: Iterable[UUID], branch_id: UUID | None) -> dict[UUID, LabelItem]:
+    """What a barcode label prints for each variant at a branch. Pack-unit barcodes are left
+    out: a shelf label is for the base unit. Unknown variants are left out."""
+    ids = list(set(variant_ids))
+    variants = ProductVariant.objects.filter(id__in=ids).select_related("product")
+    barcodes: dict[UUID, str] = {}
+    rows = (
+        VariantBarcode.objects.filter(variant_id__in=ids)
+        .filter(Q(unit__isnull=True) | Q(unit_id=F("variant__product__base_unit_id")))
+        .order_by("created_at", "id")
+        .values_list("variant_id", "barcode")
+    )
+    for variant_id, barcode in rows:
+        barcodes.setdefault(variant_id, barcode)
+    prices = resolve_prices(ids, branch_id)
+    out: dict[UUID, LabelItem] = {}
+    for v in variants:
+        code = barcodes.get(v.id)
+        out[v.id] = LabelItem(
+            variant_id=v.id,
+            name=f"{v.product.name} - {v.name}" if v.name else v.product.name,
+            name_bn=v.product.name_bn,
+            sku=v.sku,
+            barcode=code,
+            barcode_format=None if code is None else ("ean13" if ean13_valid(code) else "code128"),
+            price=prices[v.id].amount,
         )
     return out

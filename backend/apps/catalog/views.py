@@ -959,3 +959,43 @@ class CustomerGroupPricesView(_GroupView):
         with _errors():
             services.set_group_prices(_who(request), group, prices)
         return Response(s.GroupPricesOut({"prices": _group_prices(group)}).data)
+
+
+@extend_schema(tags=["catalog"])
+class LabelsView(APIView):
+    """`labels.data` (FR-PR-03, D-065): what barcode labels print, in the order asked, each
+    variant repeated `copies` times. The frontend draws the labels as a PDF."""
+
+    def get_permissions(self) -> list[BasePermission]:
+        return [RequirePermission.of(VIEW)()]
+
+    @extend_schema(
+        operation_id="labels_data",
+        parameters=[s.LabelsQuery],
+        responses={200: s.LabelOut(many=True)},
+    )
+    def get(self, request: Request) -> Response:
+        query = s.LabelsQuery(data=request.query_params)
+        query.is_valid(raise_exception=True)
+        ids: list[UUID] = query.validated_data["variant_ids"]
+        copies: int = query.validated_data["copies"]
+        items = selectors.label_items(ids, request.auth.branch_id)
+        missing = [str(i) for i in ids if i not in items]
+        if missing:  # other shops' variants are unknown here too (RLS)
+            raise serializers.ValidationError(
+                {"variant_ids": [f"Unknown variant: {', '.join(missing)}"]}
+            )
+        rows = [
+            {
+                "variant_id": item.variant_id,
+                "name": item.name,
+                "name_bn": item.name_bn,
+                "sku": item.sku,
+                "barcode": item.barcode,
+                "barcode_format": item.barcode_format,
+                "price": item.price,
+            }
+            for item in (items[i] for i in ids)
+            for _ in range(copies)
+        ]
+        return Response(s.LabelOut(rows, many=True).data)
