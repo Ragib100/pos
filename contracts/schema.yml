@@ -55,6 +55,28 @@ paths:
               schema:
                 $ref: '#/components/schemas/MeResponse'
           description: ''
+  /api/v1/auth/device/check:
+    post:
+      operationId: auth_device_check
+      summary: Which register, branch and shop this device belongs to
+      parameters:
+      - in: header
+        name: X-Device-Id
+        schema:
+          type: string
+        description: The register's secret device code (D-033).
+        required: true
+      tags:
+      - auth
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeviceCheckResponse'
+          description: ''
   /api/v1/auth/login:
     post:
       operationId: auth_login
@@ -153,6 +175,126 @@ paths:
                 items:
                   $ref: '#/components/schemas/MembershipOut'
           description: ''
+  /api/v1/auth/pin:
+    put:
+      operationId: auth_set_pin
+      summary: Set your own PIN for this shop
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetPinRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SetPinRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SetPinRequest'
+        required: true
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/auth/pin-login:
+    post:
+      operationId: auth_pin_login
+      description: '`auth.pin_login`. Outside the request transaction (see urls.py):
+        wrong PINs are counted.'
+      summary: Sign in with a PIN on a registered terminal; the context is the device's
+        register
+      parameters:
+      - in: header
+        name: X-Client-Type
+        schema:
+          type: string
+          enum:
+          - native
+          - web
+        description: '`web` (default): the token is set as a cookie. `native`: it
+          is also returned.'
+      - in: header
+        name: X-Device-Id
+        schema:
+          type: string
+        description: The register's secret device code (D-033).
+        required: true
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PinLoginRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PinLoginRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PinLoginRequest'
+        required: true
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeResponse'
+          description: ''
+  /api/v1/auth/terminal/staff:
+    get:
+      operationId: auth_terminal_staff
+      summary: Members who can sign in at this register with a PIN
+      parameters:
+      - in: header
+        name: X-Device-Id
+        schema:
+          type: string
+        description: The register's secret device code (D-033).
+        required: true
+      tags:
+      - auth
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TerminalStaffOut'
+          description: ''
+  /api/v1/auth/verify-pin:
+    post:
+      operationId: auth_verify_pin
+      description: '`auth.verify_pin` (the screen lock). Outside the request transaction:
+        wrong PINs count.'
+      summary: Check the member's PIN to unlock the screen
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PinRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PinRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PinRequest'
+        required: true
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '204':
+          description: No response body
   /api/v1/health/live:
     get:
       operationId: health_live
@@ -249,6 +391,19 @@ components:
       required:
       - branch_id
       - membership_id
+    DeviceCheckResponse:
+      type: object
+      properties:
+        register:
+          $ref: '#/components/schemas/_IdName'
+        branch:
+          $ref: '#/components/schemas/_IdName'
+        shop:
+          $ref: '#/components/schemas/_IdName'
+      required:
+      - branch
+      - register
+      - shop
     HealthLive:
       type: object
       properties:
@@ -339,6 +494,50 @@ components:
       - registers
       - role
       - shop
+    PinLoginRequest:
+      type: object
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        pin:
+          type: string
+          maxLength: 6
+      required:
+      - pin
+      - user_id
+    PinRequest:
+      type: object
+      properties:
+        pin:
+          type: string
+          maxLength: 6
+      required:
+      - pin
+    SetPinRequest:
+      type: object
+      properties:
+        current_password:
+          type: string
+          maxLength: 128
+        pin:
+          type: string
+          description: 4 to 6 digits
+          pattern: ^\d{4,6}$
+      required:
+      - current_password
+      - pin
+    TerminalStaffOut:
+      type: object
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        full_name:
+          type: string
+      required:
+      - full_name
+      - user_id
     UserOut:
       type: object
       properties:

@@ -90,3 +90,28 @@ class MeResponse(serializers.Serializer):
     token = serializers.CharField(
         required=False, help_text="Only from auth.context, for native clients"
     )
+
+
+class PinLoginRequest(serializers.Serializer):
+    user_id = serializers.UUIDField()
+    pin = serializers.CharField(max_length=6)
+
+
+class PinRequest(serializers.Serializer):
+    pin = serializers.CharField(max_length=6)
+
+
+class SetPinRequest(serializers.Serializer):
+    current_password = serializers.CharField(max_length=128, trim_whitespace=False)
+    pin = serializers.RegexField(r"^\d{4,6}$", help_text="4 to 6 digits")
+
+
+class DeviceCheckResponse(serializers.Serializer):
+    register = _IdName()
+    branch = _IdName()
+    shop = _IdName()
+
+
+class TerminalStaffOut(serializers.Serializer):
+    user_id = serializers.UUIDField()
+    full_name = serializers.CharField()
