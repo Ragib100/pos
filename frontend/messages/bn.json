@@ -604,6 +604,15 @@
     "variantCount": "{count, plural, one {#টি ধরন} other {#টি ধরন}}",
     "variantName": "ধরনের নাম",
     "variants": "ধরন",
-    "wrongFileType": ".csv বা .xlsx ফাইল বেছে নিন।"
+    "wrongFileType": ".csv বা .xlsx ফাইল বেছে নিন।",
+    "image": "ছবি",
+    "imageAlt": "{name} এর ছবি",
+    "chooseImage": "ছবি যোগ করুন",
+    "replaceImage": "ছবি বদলান",
+    "imageHint": "PNG বা JPEG, সর্বোচ্চ ২ MB।",
+    "uploading": "আপলোড হচ্ছে...",
+    "imageWrongType": "PNG বা JPEG ছবি বেছে নিন।",
+    "imageTooBig": "ছবিটি ২ MB-এর বড়।",
+    "imageSaved": "ছবি সংরক্ষিত হয়েছে।"
   }
 }

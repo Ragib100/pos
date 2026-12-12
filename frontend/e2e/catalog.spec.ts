@@ -342,3 +342,48 @@ test("import: a file with problems shows them; a clean file imports in one reque
   );
   expect(modes).toEqual(["dry_run", "dry_run", "apply"]);
 });
+
+test("product picture: wrong files are refused before upload; a PNG is uploaded", async ({
+  page,
+}) => {
+  await stub(page, "products/p1", 200, makeProduct(), "GET");
+  const uploads: string[] = [];
+  await page.route("**/api/v1/products/p1/image", async (route) => {
+    uploads.push(route.request().headers()["content-type"] ?? "");
+    await route.fulfill({
+      contentType: "application/json",
+      body: JSON.stringify({ image_url: "/media-signed/rice.png" }),
+    });
+  });
+  await page.route("**/media-signed/rice.png", (route) =>
+    route.fulfill({ contentType: "image/png", body: Buffer.from([0x89, 0x50, 0x4e, 0x47]) }),
+  );
+  await page.goto("/admin/catalog/products/p1");
+  const input = page.getByLabel("Add a picture");
+  await input.setInputFiles({
+    name: "rice.gif",
+    mimeType: "image/gif",
+    buffer: Buffer.from("GIF8"),
+  });
+  await expect(page.getByText("Choose a PNG or JPEG picture.")).toBeVisible();
+  await input.setInputFiles({
+    name: "big.jpg",
+    mimeType: "image/jpeg",
+    buffer: Buffer.alloc(2 * 1024 * 1024 + 1),
+  });
+  await expect(page.getByText("The picture is larger than 2 MB.")).toBeVisible();
+  expect(uploads).toEqual([]);
+
+  await input.setInputFiles({
+    name: "rice.png",
+    mimeType: "image/png",
+    buffer: Buffer.from([0x89, 0x50]),
+  });
+  await expect(page.getByText("Picture saved.")).toBeVisible();
+  await expect(page.getByRole("img", { name: "Picture of Miniket Rice" })).toHaveAttribute(
+    "src",
+    "/media-signed/rice.png",
+  );
+  expect(uploads).toHaveLength(1);
+  expect(uploads[0]).toMatch(/^multipart\/form-data; boundary=/);
+});
