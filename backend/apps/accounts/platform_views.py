@@ -12,7 +12,6 @@ from rest_framework.views import APIView
 
 from apps.accounts import selectors, services
 from apps.accounts.admin_serializers import ShopTypeOut, ShopTypeUpdate
-from apps.accounts.middleware import client_ip
 from apps.accounts.models import Shop, ShopType
 from apps.accounts.permissions import IsPlatformAdmin
 from apps.accounts.serializers import (
@@ -31,6 +30,7 @@ from apps.accounts.serializers import (
 )
 from apps.audit.services import record
 from apps.core.errors import ApiError
+from apps.core.http import client_ip
 from apps.core.pagination import NewestFirstCursorPagination
 from apps.core.tenancy import set_shop_context
 

@@ -42,6 +42,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/attribute-definitions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description GET needs catalog.view, any change catalog.manage. */
+        get: operations["attribute_definitions_list"];
+        put?: never;
+        /** @description GET needs catalog.view, any change catalog.manage. */
+        post: operations["attribute_definitions_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/attribute-definitions/{obj_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description GET needs catalog.view, any change catalog.manage. */
+        delete: operations["attribute_definitions_delete"];
+        options?: never;
+        head?: never;
+        /** @description GET needs catalog.view, any change catalog.manage. */
+        patch: operations["attribute_definitions_update"];
+        trace?: never;
+    };
     "/api/v1/audit-logs": {
         parameters: {
             query?: never;
@@ -276,6 +312,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/barcodes/{barcode_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description GET needs catalog.view, any change catalog.manage. */
+        delete: operations["barcodes_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/branches": {
         parameters: {
             query?: never;
@@ -318,6 +371,96 @@ export interface paths {
          *     a method without a code needs only a shop context.
          */
         patch: operations["branches_update"];
+        trace?: never;
+    };
+    "/api/v1/brands": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description GET needs catalog.view, any change catalog.manage. */
+        get: operations["brands_list"];
+        put?: never;
+        /** @description GET needs catalog.view, any change catalog.manage. */
+        post: operations["brands_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/brands/{obj_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description GET needs catalog.view, any change catalog.manage. */
+        delete: operations["brands_delete"];
+        options?: never;
+        head?: never;
+        /** @description GET needs catalog.view, any change catalog.manage. */
+        patch: operations["brands_update"];
+        trace?: never;
+    };
+    "/api/v1/categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description GET needs catalog.view, any change catalog.manage. */
+        get: operations["categories_list"];
+        put?: never;
+        /** @description GET needs catalog.view, any change catalog.manage. */
+        post: operations["categories_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/categories/{obj_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description GET needs catalog.view, any change catalog.manage. */
+        delete: operations["categories_delete"];
+        options?: never;
+        head?: never;
+        /** @description GET needs catalog.view, any change catalog.manage. */
+        patch: operations["categories_update"];
+        trace?: never;
+    };
+    "/api/v1/conversions/{conversion_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description GET needs catalog.view, any change catalog.manage. */
+        delete: operations["conversions_delete"];
+        options?: never;
+        head?: never;
+        /** @description GET needs catalog.view, any change catalog.manage. */
+        patch: operations["conversions_update"];
         trace?: never;
     };
     "/api/v1/health/live": {
@@ -635,6 +778,60 @@ export interface paths {
         put?: never;
         /** Clear a user's password lockout (D-043) */
         post: operations["platform_users_unlock"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description GET needs catalog.view, any change catalog.manage. */
+        get: operations["products_list"];
+        put?: never;
+        /** @description GET needs catalog.view, any change catalog.manage. */
+        post: operations["products_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/products/{product_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description GET needs catalog.view, any change catalog.manage. */
+        get: operations["products_get"];
+        put?: never;
+        post?: never;
+        /** @description GET needs catalog.view, any change catalog.manage. */
+        delete: operations["products_delete"];
+        options?: never;
+        head?: never;
+        /** @description GET needs catalog.view, any change catalog.manage. */
+        patch: operations["products_update"];
+        trace?: never;
+    };
+    "/api/v1/products/{product_id}/variants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description GET needs catalog.view, any change catalog.manage. */
+        post: operations["variants_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -993,6 +1190,181 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tax-rates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description GET needs catalog.view, any change catalog.manage. */
+        get: operations["tax_rates_list"];
+        put?: never;
+        /** @description GET needs catalog.view, any change catalog.manage. */
+        post: operations["tax_rates_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tax-rates/{obj_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description GET needs catalog.view, any change catalog.manage. */
+        delete: operations["tax_rates_delete"];
+        options?: never;
+        head?: never;
+        /** @description GET needs catalog.view, any change catalog.manage. */
+        patch: operations["tax_rates_update"];
+        trace?: never;
+    };
+    "/api/v1/units": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description GET needs catalog.view, any change catalog.manage. */
+        get: operations["units_list"];
+        put?: never;
+        /** @description GET needs catalog.view, any change catalog.manage. */
+        post: operations["units_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/units/{obj_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description GET needs catalog.view, any change catalog.manage. */
+        delete: operations["units_delete"];
+        options?: never;
+        head?: never;
+        /** @description GET needs catalog.view, any change catalog.manage. */
+        patch: operations["units_update"];
+        trace?: never;
+    };
+    "/api/v1/variants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description GET needs catalog.view, any change catalog.manage. */
+        get: operations["variants_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/variants/{variant_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description GET needs catalog.view, any change catalog.manage. */
+        get: operations["variants_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** @description GET needs catalog.view, any change catalog.manage. */
+        patch: operations["variants_update"];
+        trace?: never;
+    };
+    "/api/v1/variants/{variant_id}/barcodes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description GET needs catalog.view, any change catalog.manage. */
+        post: operations["variants_barcodes_add"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/variants/{variant_id}/barcodes/generate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description GET needs catalog.view, any change catalog.manage. */
+        post: operations["barcodes_generate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/variants/{variant_id}/combo-items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description GET needs catalog.view, any change catalog.manage. */
+        put: operations["variants_combo_items_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/variants/{variant_id}/conversions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description GET needs catalog.view, any change catalog.manage. */
+        post: operations["variants_conversions_add"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1040,6 +1412,28 @@ export interface components {
             /** @default  */
             note: string;
         };
+        AttributeIn: {
+            key: string;
+            label: string;
+            label_bn?: string;
+            data_type: components["schemas"]["DataTypeEnum"];
+            is_required?: boolean;
+            options?: string[] | null;
+            is_searchable?: boolean;
+            sort_order?: number;
+        };
+        AttributeOut: {
+            /** Format: uuid */
+            id: string;
+            key: string;
+            label: string;
+            label_bn: string;
+            data_type: string;
+            is_required: boolean;
+            options: string[] | null;
+            is_searchable: boolean;
+            sort_order: number;
+        };
         AuditLogOut: {
             /** Format: uuid */
             id: string;
@@ -1053,6 +1447,18 @@ export interface components {
             ip_address: string;
             /** Format: date-time */
             created_at: string;
+        };
+        BarcodeIn: {
+            barcode: string;
+            /** Format: uuid */
+            unit_id?: string | null;
+        };
+        BarcodeOut: {
+            /** Format: uuid */
+            id: string;
+            barcode: string;
+            /** Format: uuid */
+            unit_id: string | null;
         };
         BranchIn: {
             code: string;
@@ -1072,6 +1478,14 @@ export interface components {
             bin_number: string;
             status: string;
         };
+        BrandIn: {
+            name: string;
+        };
+        BrandOut: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
         CashMoveOut: {
             /** Format: uuid */
             id: string;
@@ -1090,9 +1504,43 @@ export interface components {
             /** Format: uuid */
             approval_id?: string | null;
         };
+        CategoryIn: {
+            /** Format: uuid */
+            parent_id?: string | null;
+            name: string;
+            name_bn?: string;
+            sort_order?: number;
+        };
+        CategoryOut: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            parent_id: string | null;
+            name: string;
+            name_bn: string;
+            sort_order: number;
+        };
         ChangePasswordRequest: {
             current_password: string;
             new_password: string;
+        };
+        ComboItemIn: {
+            /** Format: uuid */
+            component_variant_id: string;
+            /** Format: decimal */
+            quantity: string;
+        };
+        ComboItemOut: {
+            /** Format: uuid */
+            component_variant_id: string;
+            /** Format: decimal */
+            quantity: string;
+        };
+        ComboItemsIn: {
+            items: components["schemas"]["ComboItemIn"][];
+        };
+        ComboItemsOut: {
+            items: components["schemas"]["ComboItemOut"][];
         };
         ContextOut: {
             shop: components["schemas"]["_ContextShop"];
@@ -1111,9 +1559,35 @@ export interface components {
             /** Format: uuid */
             register_id?: string | null;
         };
+        ConversionIn: {
+            /** Format: uuid */
+            unit_id: string;
+            /** Format: decimal */
+            factor_to_base: string;
+            /** Format: decimal */
+            sale_price?: string | null;
+        };
+        ConversionOut: {
+            /** Format: uuid */
+            id: string;
+            unit: components["schemas"]["_UnitRef"];
+            /** Format: decimal */
+            factor_to_base: string;
+            /** Format: decimal */
+            sale_price: string | null;
+        };
         CurrentShiftOut: {
             shift: components["schemas"]["ShiftOut"] | null;
         };
+        /**
+         * @description * `text` - Text
+         *     * `number` - Number
+         *     * `date` - Date
+         *     * `bool` - Yes or no
+         *     * `select` - Choice
+         * @enum {string}
+         */
+        DataTypeEnum: "text" | "number" | "date" | "bool" | "select";
         DeviceCheckResponse: {
             register: components["schemas"]["_IdName"];
             branch: components["schemas"]["_IdName"];
@@ -1129,6 +1603,9 @@ export interface components {
          * @enum {string}
          */
         DirectionEnum: "in" | "out";
+        GeneratedBarcodeOut: {
+            barcode: string;
+        };
         Grant: {
             code: string;
             /** @default false */
@@ -1259,6 +1736,16 @@ export interface components {
             /** @description Cursor for more */
             next: string | null;
         };
+        PatchedAttributeIn: {
+            key?: string;
+            label?: string;
+            label_bn?: string;
+            data_type?: components["schemas"]["DataTypeEnum"];
+            is_required?: boolean;
+            options?: string[] | null;
+            is_searchable?: boolean;
+            sort_order?: number;
+        };
         PatchedBranchIn: {
             code?: string;
             name?: string;
@@ -1266,6 +1753,22 @@ export interface components {
             phone?: string;
             bin_number?: string;
             status?: components["schemas"]["ActiveInactiveStatusEnum"];
+        };
+        PatchedBrandIn: {
+            name?: string;
+        };
+        PatchedCategoryIn: {
+            /** Format: uuid */
+            parent_id?: string | null;
+            name?: string;
+            name_bn?: string;
+            sort_order?: number;
+        };
+        PatchedConversionUpdate: {
+            /** Format: decimal */
+            factor_to_base?: string;
+            /** Format: decimal */
+            sale_price?: string | null;
         };
         PatchedMemberUpdate: {
             /** Format: uuid */
@@ -1276,6 +1779,29 @@ export interface components {
         };
         PatchedModulesRequest: {
             enabled_modules?: components["schemas"]["Modules"];
+        };
+        PatchedProductUpdate: {
+            /** Format: uuid */
+            category_id?: string | null;
+            /** Format: uuid */
+            brand_id?: string | null;
+            /** Format: uuid */
+            tax_rate_id?: string | null;
+            name_bn?: string;
+            description?: string;
+            is_weighted?: boolean;
+            track_stock?: boolean;
+            track_batches?: boolean;
+            has_expiry?: boolean;
+            allow_negative_stock?: boolean;
+            attributes?: {
+                [key: string]: unknown;
+            };
+            status?: components["schemas"]["ActiveInactiveStatusEnum"];
+            /** Format: uuid */
+            base_unit_id?: string;
+            name?: string;
+            product_type?: components["schemas"]["ProductTypeEnum"];
         };
         PatchedRegisterIn: {
             /** Format: uuid */
@@ -1332,6 +1858,35 @@ export interface components {
             default_language?: components["schemas"]["LanguageEnum"];
             name?: string;
         };
+        PatchedTaxRateIn: {
+            name?: string;
+            tax_type?: components["schemas"]["TaxTypeEnum"];
+            /** Format: decimal */
+            rate_percent?: string;
+            /** Format: decimal */
+            sd_percent?: string;
+            is_inclusive?: boolean;
+            status?: components["schemas"]["ActiveInactiveStatusEnum"];
+        };
+        PatchedUnitIn: {
+            code?: string;
+            name?: string;
+            name_bn?: string;
+            allows_decimal?: boolean;
+        };
+        PatchedVariantUpdate: {
+            sku?: string;
+            name?: string;
+            option_values?: {
+                [key: string]: string;
+            };
+            /** Format: decimal */
+            cost_price?: string;
+            /** Format: decimal */
+            sale_price?: string;
+            scale_plu?: string | null;
+            status?: components["schemas"]["ActiveInactiveStatusEnum"];
+        };
         PermissionOut: {
             code: string;
             description: string;
@@ -1348,6 +1903,66 @@ export interface components {
         PinRequest: {
             pin: string;
         };
+        ProductCreate: {
+            /** Format: uuid */
+            category_id?: string | null;
+            /** Format: uuid */
+            brand_id?: string | null;
+            /** Format: uuid */
+            tax_rate_id?: string | null;
+            name_bn?: string;
+            description?: string;
+            is_weighted?: boolean;
+            track_stock?: boolean;
+            track_batches?: boolean;
+            has_expiry?: boolean;
+            allow_negative_stock?: boolean;
+            attributes?: {
+                [key: string]: unknown;
+            };
+            status?: components["schemas"]["ActiveInactiveStatusEnum"];
+            /** Format: uuid */
+            base_unit_id: string;
+            name: string;
+            product_type: components["schemas"]["ProductTypeEnum"];
+            variants: components["schemas"]["VariantIn"][];
+        };
+        ProductOut: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            category_id: string | null;
+            /** Format: uuid */
+            brand_id: string | null;
+            base_unit: components["schemas"]["_UnitRef"];
+            /** Format: uuid */
+            tax_rate_id: string | null;
+            name: string;
+            name_bn: string;
+            description: string;
+            product_type: string;
+            is_weighted: boolean;
+            track_stock: boolean;
+            track_batches: boolean;
+            has_expiry: boolean;
+            allow_negative_stock: boolean;
+            attributes: {
+                [key: string]: unknown;
+            };
+            image_url: string | null;
+            status: string;
+            /** Format: date-time */
+            created_at: string;
+            variants: components["schemas"]["VariantOut"][];
+        };
+        /**
+         * @description * `simple` - Simple
+         *     * `variable` - With variants
+         *     * `combo` - Combo
+         *     * `service` - Service
+         * @enum {string}
+         */
+        ProductTypeEnum: "simple" | "variable" | "combo" | "service";
         ReasonRequest: {
             reason: string;
         };
@@ -1598,6 +2213,36 @@ export interface components {
          * @enum {string}
          */
         StockPolicyEnum: "block" | "warn_allow" | "allow";
+        TaxRateIn: {
+            name: string;
+            tax_type: components["schemas"]["TaxTypeEnum"];
+            /** Format: decimal */
+            rate_percent: string;
+            /** Format: decimal */
+            sd_percent?: string;
+            is_inclusive?: boolean;
+            status?: components["schemas"]["ActiveInactiveStatusEnum"];
+        };
+        TaxRateOut: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            tax_type: string;
+            /** Format: decimal */
+            rate_percent: string;
+            /** Format: decimal */
+            sd_percent: string;
+            is_inclusive: boolean;
+            status: string;
+        };
+        /**
+         * @description * `standard` - Standard
+         *     * `reduced` - Reduced
+         *     * `zero` - Zero-rated
+         *     * `exempt` - Exempt
+         * @enum {string}
+         */
+        TaxTypeEnum: "standard" | "reduced" | "zero" | "exempt";
         TemporaryPasswordOut: {
             /** @description Shown once */
             temporary_password: string;
@@ -1609,6 +2254,20 @@ export interface components {
         };
         TermsRequest: {
             terms_version: string;
+        };
+        UnitIn: {
+            code: string;
+            name: string;
+            name_bn?: string;
+            allows_decimal?: boolean;
+        };
+        UnitOut: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            name: string;
+            name_bn: string;
+            allows_decimal: boolean;
         };
         UserOut: {
             /** Format: uuid */
@@ -1624,6 +2283,43 @@ export interface components {
          * @enum {string}
          */
         ValueTypeEnum: "weight" | "price";
+        VariantIn: {
+            sku: string;
+            name?: string;
+            option_values?: {
+                [key: string]: string;
+            };
+            /** Format: decimal */
+            cost_price?: string;
+            /** Format: decimal */
+            sale_price: string;
+            scale_plu?: string | null;
+            barcodes?: string[];
+        };
+        VariantOut: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            product_id: string;
+            sku: string;
+            scale_plu: string | null;
+            name: string;
+            option_values: {
+                [key: string]: unknown;
+            };
+            /**
+             * Format: decimal
+             * @description Only for roles with product.cost.view (D-085)
+             */
+            cost_price: string | null;
+            /** Format: decimal */
+            sale_price: string;
+            is_default: boolean;
+            status: string;
+            barcodes: components["schemas"]["BarcodeOut"][];
+            conversions: components["schemas"]["ConversionOut"][];
+            combo_items: components["schemas"]["ComboItemOut"][];
+        };
         /**
          * @description * `standard` - standard
          *     * `reduced_no_credit` - reduced_no_credit
@@ -1743,6 +2439,12 @@ export interface components {
             code: string;
             name: string;
         };
+        _UnitRef: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            allows_decimal: boolean;
+        };
         _UserRef: {
             /** Format: uuid */
             id: string;
@@ -1810,6 +2512,97 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ManagerOut"][];
+                };
+            };
+        };
+    };
+    attribute_definitions_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttributeOut"][];
+                };
+            };
+        };
+    };
+    attribute_definitions_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AttributeIn"];
+                "application/x-www-form-urlencoded": components["schemas"]["AttributeIn"];
+                "multipart/form-data": components["schemas"]["AttributeIn"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttributeOut"];
+                };
+            };
+        };
+    };
+    attribute_definitions_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                obj_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    attribute_definitions_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                obj_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedAttributeIn"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedAttributeIn"];
+                "multipart/form-data": components["schemas"]["PatchedAttributeIn"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttributeOut"];
                 };
             };
         };
@@ -2120,6 +2913,26 @@ export interface operations {
             };
         };
     };
+    barcodes_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                barcode_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     branches_list: {
         parameters: {
             query?: {
@@ -2194,6 +3007,242 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BranchOut"];
+                };
+            };
+        };
+    };
+    brands_list: {
+        parameters: {
+            query?: {
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrandOut"][];
+                };
+            };
+        };
+    };
+    brands_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BrandIn"];
+                "application/x-www-form-urlencoded": components["schemas"]["BrandIn"];
+                "multipart/form-data": components["schemas"]["BrandIn"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrandOut"];
+                };
+            };
+        };
+    };
+    brands_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                obj_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    brands_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                obj_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedBrandIn"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedBrandIn"];
+                "multipart/form-data": components["schemas"]["PatchedBrandIn"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrandOut"];
+                };
+            };
+        };
+    };
+    categories_list: {
+        parameters: {
+            query?: {
+                parent_id?: string;
+                q?: string;
+                /** @description Nested output */
+                tree?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategoryOut"][];
+                };
+            };
+        };
+    };
+    categories_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CategoryIn"];
+                "application/x-www-form-urlencoded": components["schemas"]["CategoryIn"];
+                "multipart/form-data": components["schemas"]["CategoryIn"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategoryOut"];
+                };
+            };
+        };
+    };
+    categories_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                obj_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    categories_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                obj_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedCategoryIn"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedCategoryIn"];
+                "multipart/form-data": components["schemas"]["PatchedCategoryIn"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategoryOut"];
+                };
+            };
+        };
+    };
+    conversions_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversion_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    conversions_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversion_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedConversionUpdate"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedConversionUpdate"];
+                "multipart/form-data": components["schemas"]["PatchedConversionUpdate"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversionOut"];
                 };
             };
         };
@@ -2719,6 +3768,163 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    products_list: {
+        parameters: {
+            query?: {
+                brand_id?: string;
+                category_id?: string;
+                has_expiry?: boolean | null;
+                /**
+                 * @description * `simple` - Simple
+                 *     * `variable` - With variants
+                 *     * `combo` - Combo
+                 *     * `service` - Service
+                 */
+                product_type?: "simple" | "variable" | "combo" | "service";
+                q?: string;
+                /**
+                 * @description * `active` - Active
+                 *     * `inactive` - Inactive
+                 */
+                status?: "active" | "inactive";
+                track_batches?: boolean | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductOut"][];
+                };
+            };
+        };
+    };
+    products_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProductCreate"];
+                "application/x-www-form-urlencoded": components["schemas"]["ProductCreate"];
+                "multipart/form-data": components["schemas"]["ProductCreate"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductOut"];
+                };
+            };
+        };
+    };
+    products_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                product_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductOut"];
+                };
+            };
+        };
+    };
+    products_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                product_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    products_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                product_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedProductUpdate"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedProductUpdate"];
+                "multipart/form-data": components["schemas"]["PatchedProductUpdate"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductOut"];
+                };
+            };
+        };
+    };
+    variants_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                product_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VariantIn"];
+                "application/x-www-form-urlencoded": components["schemas"]["VariantIn"];
+                "multipart/form-data": components["schemas"]["VariantIn"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VariantOut"];
+                };
             };
         };
     };
@@ -3289,6 +4495,381 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    tax_rates_list: {
+        parameters: {
+            query?: {
+                /**
+                 * @description * `active` - Active
+                 *     * `inactive` - Inactive
+                 */
+                status?: "active" | "inactive";
+                /**
+                 * @description * `standard` - Standard
+                 *     * `reduced` - Reduced
+                 *     * `zero` - Zero-rated
+                 *     * `exempt` - Exempt
+                 */
+                tax_type?: "standard" | "reduced" | "zero" | "exempt";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaxRateOut"][];
+                };
+            };
+        };
+    };
+    tax_rates_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaxRateIn"];
+                "application/x-www-form-urlencoded": components["schemas"]["TaxRateIn"];
+                "multipart/form-data": components["schemas"]["TaxRateIn"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaxRateOut"];
+                };
+            };
+        };
+    };
+    tax_rates_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                obj_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    tax_rates_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                obj_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedTaxRateIn"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedTaxRateIn"];
+                "multipart/form-data": components["schemas"]["PatchedTaxRateIn"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaxRateOut"];
+                };
+            };
+        };
+    };
+    units_list: {
+        parameters: {
+            query?: {
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnitOut"][];
+                };
+            };
+        };
+    };
+    units_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UnitIn"];
+                "application/x-www-form-urlencoded": components["schemas"]["UnitIn"];
+                "multipart/form-data": components["schemas"]["UnitIn"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnitOut"];
+                };
+            };
+        };
+    };
+    units_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                obj_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    units_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                obj_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedUnitIn"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedUnitIn"];
+                "multipart/form-data": components["schemas"]["PatchedUnitIn"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnitOut"];
+                };
+            };
+        };
+    };
+    variants_list: {
+        parameters: {
+            query?: {
+                barcode?: string;
+                product_id?: string;
+                q?: string;
+                /**
+                 * @description * `active` - Active
+                 *     * `inactive` - Inactive
+                 */
+                status?: "active" | "inactive";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VariantOut"][];
+                };
+            };
+        };
+    };
+    variants_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                variant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VariantOut"];
+                };
+            };
+        };
+    };
+    variants_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                variant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedVariantUpdate"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedVariantUpdate"];
+                "multipart/form-data": components["schemas"]["PatchedVariantUpdate"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VariantOut"];
+                };
+            };
+        };
+    };
+    variants_barcodes_add: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                variant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BarcodeIn"];
+                "application/x-www-form-urlencoded": components["schemas"]["BarcodeIn"];
+                "multipart/form-data": components["schemas"]["BarcodeIn"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BarcodeOut"];
+                };
+            };
+        };
+    };
+    barcodes_generate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                variant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GeneratedBarcodeOut"];
+                };
+            };
+        };
+    };
+    variants_combo_items_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                variant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ComboItemsIn"];
+                "application/x-www-form-urlencoded": components["schemas"]["ComboItemsIn"];
+                "multipart/form-data": components["schemas"]["ComboItemsIn"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComboItemsOut"];
+                };
+            };
+        };
+    };
+    variants_conversions_add: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                variant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConversionIn"];
+                "application/x-www-form-urlencoded": components["schemas"]["ConversionIn"];
+                "multipart/form-data": components["schemas"]["ConversionIn"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversionOut"];
+                };
             };
         };
     };

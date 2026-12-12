@@ -80,3 +80,12 @@ class FindViolationsTests(SimpleTestCase):
     def test_the_project_keeps_the_boundaries(self) -> None:
         violations = find_violations(APPS_DIR)
         self.assertEqual(violations, [], "\n" + "\n".join(map(str, violations)))
+
+
+@tag("unit")
+class PermissionsModuleTests(SimpleTestCase):
+    def test_accounts_permissions_is_public_to_higher_apps_only(self) -> None:
+        self.assertIsNone(check_import("catalog", "apps.accounts.permissions"))
+        self.assertIsNotNone(check_import("catalog", "apps.accounts.views"))
+        self.assertIsNotNone(check_import("catalog", "apps.inventory.permissions"))
+        self.assertIsNotNone(check_import("audit", "apps.accounts.permissions"))  # audit is lower

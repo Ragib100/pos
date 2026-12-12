@@ -4,10 +4,10 @@ from django.test import RequestFactory, SimpleTestCase, override_settings, tag
 from django.utils import timezone
 from rest_framework import exceptions
 
-from apps.accounts.middleware import client_ip
 from apps.accounts.models import AuthSession
 from apps.accounts.services import _lock_minutes, hash_token, new_token, session_is_live
 from apps.core.errors import ApiError, exception_handler
+from apps.core.http import client_ip
 
 
 @tag("unit")

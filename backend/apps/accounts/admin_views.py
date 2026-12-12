@@ -40,7 +40,6 @@ from apps.accounts.admin_serializers import (
     ShopUpdate,
     TermsRequest,
 )
-from apps.accounts.middleware import client_ip
 from apps.accounts.models import (
     Branch,
     Membership,
@@ -54,6 +53,7 @@ from apps.accounts.models import (
 from apps.accounts.permissions import HasShopContext, RequirePermission
 from apps.accounts.serializers import TemporaryPasswordOut
 from apps.core.errors import ApiError
+from apps.core.http import client_ip
 from apps.core.pagination import NewestFirstCursorPagination, SmallListPagination
 
 TAGS = ["shop admin"]
