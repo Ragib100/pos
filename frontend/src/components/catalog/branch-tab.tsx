@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { NativeSelect } from "@/components/ui/native-select";
-import { api, call } from "@/lib/api/client";
+import { api, call, results } from "@/lib/api/client";
 import { useNumberFormat } from "@/lib/number-format";
 import { can, useMe } from "@/lib/session/me";
 import type { components } from "@contracts/schema";
@@ -73,7 +73,7 @@ export function BranchTab({ product }: { product: Product }) {
         api.GET("/api/v1/branch-variants", {
           params: { query: { branch_id: chosen, product_id: product.id } },
         }),
-      ),
+      ).then(results),
     enabled: Boolean(chosen),
   });
 

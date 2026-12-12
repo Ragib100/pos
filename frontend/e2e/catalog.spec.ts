@@ -2,7 +2,7 @@ import { expect, test, type Page, type Route } from "@playwright/test";
 
 import { makeProduct, makeVariant, TAX_RATES, UNITS } from "../src/test/catalog-fixtures";
 import { makeMe } from "../src/test/fixtures";
-import { capture, stub } from "./helpers/api";
+import { capture, paged, stub } from "./helpers/api";
 
 // F2-02: catalog screens (PG-17 to PG-24) against stubbed API answers shaped like contracts/schema.yml.
 
@@ -58,7 +58,8 @@ async function list(page: Page, path: string, body: unknown) {
   await page.route(new RegExp(`/api/v1/${path}(\\?.*)?$`), (route: Route) => {
     if (route.request().method() !== "GET") return route.fallback();
     queries.push(new URL(route.request().url()).searchParams);
-    return route.fulfill({ contentType: "application/json", body: JSON.stringify(body) });
+    const answer = Array.isArray(body) && path !== "approvals/managers" ? paged(body) : body;
+    return route.fulfill({ contentType: "application/json", body: JSON.stringify(answer) });
   });
   return queries;
 }
@@ -185,7 +186,12 @@ test("products: filters go to the list call and a scanned barcode opens its prod
       ],
     }),
   ]);
-  await stub(page, "variants?barcode=8901234567890", 200, [makeVariant({ product_id: "p2" })]);
+  await stub(
+    page,
+    "variants?barcode=8901234567890",
+    200,
+    paged([makeVariant({ product_id: "p2" })]),
+  );
   await stub(page, "products/p2", 200, makeProduct({ id: "p2", name: "Polo Shirt" }));
   await page.goto("/admin/catalog/products");
   await expect(page.getByText(/650\.00 – .*690\.00/)).toBeVisible();

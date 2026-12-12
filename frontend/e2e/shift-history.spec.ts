@@ -1,7 +1,7 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
 
 import { makeMe } from "../src/test/fixtures";
-import { envelope, stub } from "./helpers/api";
+import { envelope, paged, stub } from "./helpers/api";
 
 // F2-04: shift history (PG-37), shift detail (PG-38), and the approval dialog's locked PIN (PG-39).
 
@@ -42,7 +42,8 @@ async function list(page: Page, path: string, body: unknown) {
   await page.route(new RegExp(`/api/v1/${path}(\\?.*)?$`), (route: Route) => {
     if (route.request().method() !== "GET") return route.fallback();
     queries.push(new URL(route.request().url()).searchParams);
-    return route.fulfill({ contentType: "application/json", body: JSON.stringify(body) });
+    const answer = Array.isArray(body) ? paged(body) : body;
+    return route.fulfill({ contentType: "application/json", body: JSON.stringify(answer) });
   });
   return queries;
 }

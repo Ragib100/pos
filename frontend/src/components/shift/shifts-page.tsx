@@ -13,7 +13,7 @@ import { PageHeader } from "@/components/shared/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
-import { api, call } from "@/lib/api/client";
+import { api, call, results } from "@/lib/api/client";
 import { useNumberFormat } from "@/lib/number-format";
 import { can, useMe } from "@/lib/session/me";
 import { differenceKind, shiftListQuery, totalDifference, type Shift } from "@/lib/terminal/shift";
@@ -65,7 +65,7 @@ export function ShiftsPage() {
   const query = shiftListQuery(filters);
   const shifts = useQuery({
     queryKey: ["shifts", "list", query],
-    queryFn: () => call(api.GET("/api/v1/shifts", { params: { query } })),
+    queryFn: () => call(api.GET("/api/v1/shifts", { params: { query } })).then(results),
     placeholderData: (previous) => previous,
   });
   const branches = useBranches();
@@ -77,12 +77,12 @@ export function ShiftsPage() {
         api.GET("/api/v1/registers", {
           params: { query: { branch_id: filters.branch_id || undefined } },
         }),
-      ),
+      ).then(results),
     enabled: can(me, "register.manage"),
   });
   const members = useQuery({
     queryKey: ["members", "for-filter"],
-    queryFn: () => call(api.GET("/api/v1/members")),
+    queryFn: () => call(api.GET("/api/v1/members")).then(results),
     enabled: can(me, "member.manage") || can(me, "member.unlock_pin"),
   });
   const when = (iso: string | null | undefined) =>

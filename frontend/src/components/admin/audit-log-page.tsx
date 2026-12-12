@@ -19,7 +19,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { api, call } from "@/lib/api/client";
+import { api, call, results } from "@/lib/api/client";
 import { useUrlFilters } from "@/lib/use-url-filters";
 import type { components } from "@contracts/schema";
 
@@ -67,7 +67,7 @@ export function AuditLogPage() {
   const branches = useBranches();
   const members = useQuery({
     queryKey: ["members", "actors"],
-    queryFn: () => call(api.GET("/api/v1/members")),
+    queryFn: () => call(api.GET("/api/v1/members")).then(results),
   });
 
   const log = useInfiniteQuery({

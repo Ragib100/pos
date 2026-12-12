@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 
-import { api, call } from "@/lib/api/client";
+import { api, call, results } from "@/lib/api/client";
 import type { components } from "@contracts/schema";
 
 type S = components["schemas"];
@@ -53,7 +53,8 @@ export type LevelFilters = {
 export function useLevels(filters: LevelFilters, enabled = true) {
   return useQuery({
     queryKey: stockKeys.levels(filters),
-    queryFn: () => call(api.GET("/api/v1/stock/levels", { params: { query: filters } })),
+    queryFn: () =>
+      call(api.GET("/api/v1/stock/levels", { params: { query: filters } })).then(results),
     enabled,
     placeholderData: (previous) => previous,
   });
@@ -62,7 +63,7 @@ export function useLevels(filters: LevelFilters, enabled = true) {
 export function useReasons() {
   return useQuery({
     queryKey: stockKeys.reasons,
-    queryFn: () => call(api.GET("/api/v1/adjustment-reasons")),
+    queryFn: () => call(api.GET("/api/v1/adjustment-reasons")).then(results),
   });
 }
 

@@ -1970,6 +1970,11 @@ export interface components {
             posted_at: string | null;
             items: components["schemas"]["AdjustmentItemOut"][];
         };
+        AdjustmentOutCursorPage: {
+            results: components["schemas"]["AdjustmentOut"][];
+            /** @description Cursor of the next page, or null */
+            next: string | null;
+        };
         /**
          * @description * `draft` - draft
          *     * `posted` - posted
@@ -2025,6 +2030,12 @@ export interface components {
             options: string[] | null;
             is_searchable: boolean;
             sort_order: number;
+        };
+        AttributeOutPage: {
+            results: components["schemas"]["AttributeOut"][];
+            count: number;
+            /** @description Next page number, or null */
+            next: number | null;
         };
         AuditLogOut: {
             /** Format: uuid */
@@ -2094,6 +2105,12 @@ export interface components {
             bin_number: string;
             status: string;
         };
+        BranchOutPage: {
+            results: components["schemas"]["BranchOut"][];
+            count: number;
+            /** @description Next page number, or null */
+            next: number | null;
+        };
         BranchVariantIn: {
             /** Format: uuid */
             branch_id: string;
@@ -2119,6 +2136,11 @@ export interface components {
             min_stock: string;
             is_active: boolean;
         };
+        BranchVariantOutCursorPage: {
+            results: components["schemas"]["BranchVariantOut"][];
+            /** @description Cursor of the next page, or null */
+            next: string | null;
+        };
         BrandIn: {
             name: string;
         };
@@ -2126,6 +2148,12 @@ export interface components {
             /** Format: uuid */
             id: string;
             name: string;
+        };
+        BrandOutPage: {
+            results: components["schemas"]["BrandOut"][];
+            count: number;
+            /** @description Next page number, or null */
+            next: number | null;
         };
         BuyerIn: {
             name?: string;
@@ -2170,6 +2198,12 @@ export interface components {
             name: string;
             name_bn: string;
             sort_order: number;
+        };
+        CategoryOutPage: {
+            results: components["schemas"]["CategoryOut"][];
+            count: number;
+            /** @description Next page number, or null */
+            next: number | null;
         };
         ChangePasswordRequest: {
             current_password: string;
@@ -2275,6 +2309,11 @@ export interface components {
             completed_at: string | null;
             items: components["schemas"]["CountItemOut"][];
         };
+        CountOutCursorPage: {
+            results: components["schemas"]["CountOut"][];
+            /** @description Cursor of the next page, or null */
+            next: string | null;
+        };
         /**
          * @description * `in_progress` - in_progress
          *     * `completed` - completed
@@ -2304,6 +2343,12 @@ export interface components {
             name: string;
             /** Format: decimal */
             discount_percent: string;
+        };
+        CustomerGroupOutPage: {
+            results: components["schemas"]["CustomerGroupOut"][];
+            count: number;
+            /** @description Next page number, or null */
+            next: number | null;
         };
         /**
          * @description * `text` - Text
@@ -2475,6 +2520,11 @@ export interface components {
              */
             stock_value: string | null;
         };
+        LevelOutCursorPage: {
+            results: components["schemas"]["LevelOut"][];
+            /** @description Cursor of the next page, or null */
+            next: string | null;
+        };
         LoginRequest: {
             /** @description Phone or email */
             identifier: string;
@@ -2611,6 +2661,11 @@ export interface components {
             /** Format: date-time */
             joined_at: string;
         };
+        MemberOutCursorPage: {
+            results: components["schemas"]["MemberOut"][];
+            /** @description Cursor of the next page, or null */
+            next: string | null;
+        };
         MemberPin: {
             /** @description 4 to 6 digits */
             pin: string;
@@ -2659,6 +2714,11 @@ export interface components {
             created_by: components["schemas"]["UserRef"];
             /** Format: date-time */
             created_at: string;
+        };
+        MovementOutCursorPage: {
+            results: components["schemas"]["MovementOut"][];
+            /** @description Cursor of the next page, or null */
+            next: string | null;
         };
         /** @enum {unknown} */
         NullEnum: null;
@@ -2933,6 +2993,12 @@ export interface components {
             requires_reference: boolean;
             is_active: boolean;
         };
+        PaymentMethodOutPage: {
+            results: components["schemas"]["PaymentMethodOut"][];
+            count: number;
+            /** @description Next page number, or null */
+            next: number | null;
+        };
         PaymentOut: {
             /** Format: uuid */
             id: string;
@@ -2952,6 +3018,12 @@ export interface components {
             code: string;
             description: string;
             area: string;
+        };
+        PermissionOutPage: {
+            results: components["schemas"]["PermissionOut"][];
+            count: number;
+            /** @description Next page number, or null */
+            next: number | null;
         };
         PhoneRequest: {
             phone: string;
@@ -3075,6 +3147,11 @@ export interface components {
             created_at: string;
             variants: components["schemas"]["VariantOut"][];
         };
+        ProductOutCursorPage: {
+            results: components["schemas"]["ProductOut"][];
+            /** @description Cursor of the next page, or null */
+            next: string | null;
+        };
         /**
          * @description * `simple` - Simple
          *     * `variable` - With variants
@@ -3092,6 +3169,12 @@ export interface components {
             id: string;
             name: string;
             name_bn: string;
+        };
+        ReasonOutPage: {
+            results: components["schemas"]["ReasonOut"][];
+            count: number;
+            /** @description Next page number, or null */
+            next: number | null;
         };
         ReasonRequest: {
             reason: string;
@@ -3128,6 +3211,12 @@ export interface components {
             name: string;
             status: string;
         };
+        RegisterOutPage: {
+            results: components["schemas"]["RegisterOut"][];
+            count: number;
+            /** @description Next page number, or null */
+            next: number | null;
+        };
         ResetPasswordRequest: {
             phone: string;
             reason: string;
@@ -3147,6 +3236,19 @@ export interface components {
             /** Format: decimal */
             max_discount_percent: string;
             permissions: components["schemas"]["Grant"][];
+        };
+        RoleOutPage: {
+            results: components["schemas"]["RoleOut"][];
+            count: number;
+            /** @description Next page number, or null */
+            next: number | null;
+        };
+        SaleBatchRef: {
+            /** Format: uuid */
+            id: string;
+            batch_no: string;
+            /** Format: date */
+            expiry_date: string | null;
         };
         SaleCompleteIn: {
             payments: components["schemas"]["PaymentIn"][];
@@ -3222,7 +3324,7 @@ export interface components {
             }[];
             /** Format: uuid */
             id: string;
-            batch: components["schemas"]["BatchRef"] | null;
+            batch: components["schemas"]["SaleBatchRef"] | null;
         };
         SaleOut: {
             /** Format: decimal */
@@ -3332,6 +3434,11 @@ export interface components {
             /** Format: date-time */
             closed_at: string | null;
         };
+        ShiftOutCursorPage: {
+            results: components["schemas"]["ShiftOut"][];
+            /** @description Cursor of the next page, or null */
+            next: string | null;
+        };
         /** @description The D-038 keys plus failed_payments (D-042); amounts are decimal strings. */
         ShiftSummaryOut: {
             opening_cash: string;
@@ -3422,6 +3529,11 @@ export interface components {
             /** Format: date-time */
             created_at: string;
         };
+        ShopListItemCursorPage: {
+            results: components["schemas"]["ShopListItem"][];
+            /** @description Cursor of the next page, or null */
+            next: string | null;
+        };
         ShopOut: {
             /** Format: uuid */
             id: string;
@@ -3510,6 +3622,12 @@ export interface components {
             is_inclusive: boolean;
             status: string;
         };
+        TaxRateOutPage: {
+            results: components["schemas"]["TaxRateOut"][];
+            count: number;
+            /** @description Next page number, or null */
+            next: number | null;
+        };
         /**
          * @description * `standard` - Standard
          *     * `reduced` - Reduced
@@ -3549,6 +3667,12 @@ export interface components {
             name: string;
             name_bn: string;
             allows_decimal: boolean;
+        };
+        UnitOutPage: {
+            results: components["schemas"]["UnitOut"][];
+            count: number;
+            /** @description Next page number, or null */
+            next: number | null;
         };
         UnitRef: {
             /** Format: uuid */
@@ -3610,6 +3734,11 @@ export interface components {
             barcodes: components["schemas"]["BarcodeOut"][];
             conversions: components["schemas"]["ConversionOut"][];
             combo_items: components["schemas"]["ComboItemOut"][];
+        };
+        VariantOutCursorPage: {
+            results: components["schemas"]["VariantOut"][];
+            /** @description Cursor of the next page, or null */
+            next: string | null;
         };
         VariantRef: {
             /** Format: uuid */
@@ -3780,7 +3909,12 @@ export type $defs = Record<string, never>;
 export interface operations {
     adjustment_reasons_list: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Page number, from 1 */
+                page?: number;
+                /** @description Rows per page (default 50, at most 200) */
+                page_size?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -3792,7 +3926,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ReasonOut"][];
+                    "application/json": components["schemas"]["ReasonOutPage"];
                 };
             };
         };
@@ -3853,9 +3987,13 @@ export interface operations {
         parameters: {
             query?: {
                 branch_id?: string;
+                /** @description The `next` value of the previous page */
+                cursor?: string;
                 date_from?: string;
                 /** @description Inclusive */
                 date_to?: string;
+                /** @description Rows per page (default 50, at most 200) */
+                limit?: number;
                 /**
                  * @description * `draft` - draft
                  *     * `posted` - posted
@@ -3873,7 +4011,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AdjustmentOut"][];
+                    "application/json": components["schemas"]["AdjustmentOutCursorPage"];
                 };
             };
         };
@@ -4010,7 +4148,12 @@ export interface operations {
     };
     attribute_definitions_list: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Page number, from 1 */
+                page?: number;
+                /** @description Rows per page (default 50, at most 200) */
+                page_size?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -4022,7 +4165,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AttributeOut"][];
+                    "application/json": components["schemas"]["AttributeOutPage"];
                 };
             };
         };
@@ -4429,6 +4572,10 @@ export interface operations {
         parameters: {
             query: {
                 branch_id: string;
+                /** @description The `next` value of the previous page */
+                cursor?: string;
+                /** @description Rows per page (default 50, at most 200) */
+                limit?: number;
                 product_id?: string;
                 variant_id?: string;
             };
@@ -4443,7 +4590,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["BranchVariantOut"][];
+                    "application/json": components["schemas"]["BranchVariantOutCursorPage"];
                 };
             };
         };
@@ -4476,6 +4623,10 @@ export interface operations {
     branches_list: {
         parameters: {
             query?: {
+                /** @description Page number, from 1 */
+                page?: number;
+                /** @description Rows per page (default 50, at most 200) */
+                page_size?: number;
                 q?: string;
                 /**
                  * @description * `active` - Active
@@ -4494,7 +4645,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["BranchOut"][];
+                    "application/json": components["schemas"]["BranchOutPage"];
                 };
             };
         };
@@ -4554,6 +4705,10 @@ export interface operations {
     brands_list: {
         parameters: {
             query?: {
+                /** @description Page number, from 1 */
+                page?: number;
+                /** @description Rows per page (default 50, at most 200) */
+                page_size?: number;
                 q?: string;
             };
             header?: never;
@@ -4567,7 +4722,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["BrandOut"][];
+                    "application/json": components["schemas"]["BrandOutPage"];
                 };
             };
         };
@@ -4647,6 +4802,10 @@ export interface operations {
     categories_list: {
         parameters: {
             query?: {
+                /** @description Page number, from 1 */
+                page?: number;
+                /** @description Rows per page (default 50, at most 200) */
+                page_size?: number;
                 parent_id?: string;
                 q?: string;
                 /** @description Nested output */
@@ -4663,7 +4822,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CategoryOut"][];
+                    "application/json": components["schemas"]["CategoryOutPage"];
                 };
             };
         };
@@ -4791,6 +4950,10 @@ export interface operations {
         parameters: {
             query?: {
                 branch_id?: string;
+                /** @description The `next` value of the previous page */
+                cursor?: string;
+                /** @description Rows per page (default 50, at most 200) */
+                limit?: number;
                 /**
                  * @description * `in_progress` - in_progress
                  *     * `completed` - completed
@@ -4808,7 +4971,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CountOut"][];
+                    "application/json": components["schemas"]["CountOutCursorPage"];
                 };
             };
         };
@@ -4916,6 +5079,10 @@ export interface operations {
     customer_groups_list: {
         parameters: {
             query?: {
+                /** @description Page number, from 1 */
+                page?: number;
+                /** @description Rows per page (default 50, at most 200) */
+                page_size?: number;
                 q?: string;
             };
             header?: never;
@@ -4929,7 +5096,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CustomerGroupOut"][];
+                    "application/json": components["schemas"]["CustomerGroupOutPage"];
                 };
             };
         };
@@ -5148,6 +5315,10 @@ export interface operations {
         parameters: {
             query?: {
                 branch_id?: string;
+                /** @description The `next` value of the previous page */
+                cursor?: string;
+                /** @description Rows per page (default 50, at most 200) */
+                limit?: number;
                 q?: string;
                 role_id?: string;
                 /**
@@ -5168,7 +5339,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MemberOut"][];
+                    "application/json": components["schemas"]["MemberOutCursorPage"];
                 };
             };
         };
@@ -5337,6 +5508,10 @@ export interface operations {
         parameters: {
             query?: {
                 is_active?: boolean | null;
+                /** @description Page number, from 1 */
+                page?: number;
+                /** @description Rows per page (default 50, at most 200) */
+                page_size?: number;
             };
             header?: never;
             path?: never;
@@ -5349,7 +5524,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PaymentMethodOut"][];
+                    "application/json": components["schemas"]["PaymentMethodOutPage"];
                 };
             };
         };
@@ -5435,7 +5610,12 @@ export interface operations {
     };
     permissions_list: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Page number, from 1 */
+                page?: number;
+                /** @description Rows per page (default 50, at most 200) */
+                page_size?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -5447,7 +5627,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PermissionOut"][];
+                    "application/json": components["schemas"]["PermissionOutPage"];
                 };
             };
         };
@@ -5501,6 +5681,10 @@ export interface operations {
     platform_shops_list: {
         parameters: {
             query?: {
+                /** @description The `next` value of the previous page */
+                cursor?: string;
+                /** @description Rows per page (default 50, at most 200) */
+                limit?: number;
                 q?: string;
                 shop_type_id?: string | null;
                 /**
@@ -5520,7 +5704,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ShopListItem"][];
+                    "application/json": components["schemas"]["ShopListItemCursorPage"];
                 };
             };
         };
@@ -5727,7 +5911,11 @@ export interface operations {
             query?: {
                 brand_id?: string;
                 category_id?: string;
+                /** @description The `next` value of the previous page */
+                cursor?: string;
                 has_expiry?: boolean | null;
+                /** @description Rows per page (default 50, at most 200) */
+                limit?: number;
                 /**
                  * @description * `simple` - Simple
                  *     * `variable` - With variants
@@ -5754,7 +5942,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ProductOut"][];
+                    "application/json": components["schemas"]["ProductOutCursorPage"];
                 };
             };
         };
@@ -6000,6 +6188,10 @@ export interface operations {
         parameters: {
             query?: {
                 branch_id?: string;
+                /** @description Page number, from 1 */
+                page?: number;
+                /** @description Rows per page (default 50, at most 200) */
+                page_size?: number;
                 /**
                  * @description * `active` - Active
                  *     * `inactive` - Inactive
@@ -6017,7 +6209,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["RegisterOut"][];
+                    "application/json": components["schemas"]["RegisterOutPage"];
                 };
             };
         };
@@ -6097,7 +6289,12 @@ export interface operations {
     };
     roles_list: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Page number, from 1 */
+                page?: number;
+                /** @description Rows per page (default 50, at most 200) */
+                page_size?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -6109,7 +6306,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["RoleOut"][];
+                    "application/json": components["schemas"]["RoleOutPage"];
                 };
             };
         };
@@ -6440,10 +6637,14 @@ export interface operations {
         parameters: {
             query?: {
                 branch_id?: string;
+                /** @description The `next` value of the previous page */
+                cursor?: string;
                 /** @description Opened on or after, shop time */
                 date_from?: string;
                 /** @description Opened on or before, shop time */
                 date_to?: string;
+                /** @description Rows per page (default 50, at most 200) */
+                limit?: number;
                 register_id?: string;
                 /**
                  * @description * `open` - Open
@@ -6463,7 +6664,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ShiftOut"][];
+                    "application/json": components["schemas"]["ShiftOutCursorPage"];
                 };
             };
         };
@@ -6757,8 +6958,12 @@ export interface operations {
                 /** @description Default: the session's branch */
                 branch_id?: string;
                 category_id?: string;
+                /** @description The `next` value of the previous page */
+                cursor?: string;
                 expiring_within_days?: number;
                 include_zero?: boolean;
+                /** @description Rows per page (default 50, at most 200) */
+                limit?: number;
                 low_stock?: boolean;
                 product_id?: string;
                 q?: string;
@@ -6775,7 +6980,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["LevelOut"][];
+                    "application/json": components["schemas"]["LevelOutCursorPage"];
                 };
             };
         };
@@ -6805,9 +7010,13 @@ export interface operations {
         parameters: {
             query?: {
                 branch_id?: string;
+                /** @description The `next` value of the previous page */
+                cursor?: string;
                 date_from?: string;
                 /** @description Inclusive */
                 date_to?: string;
+                /** @description Rows per page (default 50, at most 200) */
+                limit?: number;
                 movement_type?: string;
                 variant_id?: string;
             };
@@ -6822,7 +7031,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MovementOut"][];
+                    "application/json": components["schemas"]["MovementOutCursorPage"];
                 };
             };
         };
@@ -6863,6 +7072,10 @@ export interface operations {
     tax_rates_list: {
         parameters: {
             query?: {
+                /** @description Page number, from 1 */
+                page?: number;
+                /** @description Rows per page (default 50, at most 200) */
+                page_size?: number;
                 /**
                  * @description * `active` - Active
                  *     * `inactive` - Inactive
@@ -6887,7 +7100,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TaxRateOut"][];
+                    "application/json": components["schemas"]["TaxRateOutPage"];
                 };
             };
         };
@@ -6967,6 +7180,10 @@ export interface operations {
     units_list: {
         parameters: {
             query?: {
+                /** @description Page number, from 1 */
+                page?: number;
+                /** @description Rows per page (default 50, at most 200) */
+                page_size?: number;
                 q?: string;
             };
             header?: never;
@@ -6980,7 +7197,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["UnitOut"][];
+                    "application/json": components["schemas"]["UnitOutPage"];
                 };
             };
         };
@@ -7061,6 +7278,10 @@ export interface operations {
         parameters: {
             query?: {
                 barcode?: string;
+                /** @description The `next` value of the previous page */
+                cursor?: string;
+                /** @description Rows per page (default 50, at most 200) */
+                limit?: number;
                 product_id?: string;
                 q?: string;
                 /**
@@ -7080,7 +7301,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["VariantOut"][];
+                    "application/json": components["schemas"]["VariantOutCursorPage"];
                 };
             };
         };

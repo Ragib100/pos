@@ -24,7 +24,7 @@ from apps.accounts.selectors import (
 from apps.accounts.services import ApprovalRequired
 from apps.core.errors import ApiError
 from apps.core.http import client_ip
-from apps.core.pagination import SmallListPagination
+from apps.core.pagination import PAGE_PARAMS, SmallListPagination, paged
 from apps.inventory.services import Conflict as StockConflict
 from apps.inventory.services import OutOfStock
 from apps.sales import bill, services
@@ -269,8 +269,8 @@ class PaymentMethodsView(APIView):
 
     @extend_schema(
         operation_id="payment_methods_list",
-        parameters=[s.PaymentMethodQuery],
-        responses={200: s.PaymentMethodOut(many=True)},
+        parameters=[s.PaymentMethodQuery, *PAGE_PARAMS],
+        responses={200: paged(s.PaymentMethodOut, cursor=False)},
     )
     def get(self, request: Request) -> Response:
         query = _valid(s.PaymentMethodQuery, request.query_params)

@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import { makeMe } from "../src/test/fixtures";
-import { capture, stub } from "./helpers/api";
+import { capture, paged, stub } from "./helpers/api";
 
 // F2-01 part 2: platform admin (PG-07 to PG-10).
 
@@ -58,10 +58,10 @@ test("shops: filters go to the URL, suspend asks for a reason", async ({ page })
   const queries: string[] = [];
   await page.route("**/api/v1/platform/shops?**", (route) => {
     queries.push(new URL(route.request().url()).search);
-    return route.fulfill({ contentType: "application/json", body: JSON.stringify([SHOP]) });
+    return route.fulfill({ contentType: "application/json", body: JSON.stringify(paged([SHOP])) });
   });
   await page.route("**/api/v1/platform/shops", (route) =>
-    route.fulfill({ contentType: "application/json", body: JSON.stringify([SHOP]) }),
+    route.fulfill({ contentType: "application/json", body: JSON.stringify(paged([SHOP])) }),
   );
   const suspend = await capture(page, "platform/shops/s1/suspend", 200, {
     ...DETAIL,
@@ -84,7 +84,7 @@ test("shops: filters go to the URL, suspend asks for a reason", async ({ page })
 });
 
 test("reset a user's password shows the temporary password once", async ({ page }) => {
-  await stub(page, "platform/shops", 200, []);
+  await stub(page, "platform/shops", 200, paged([]));
   const reset = await capture(page, "platform/users/reset-password", 200, {
     temporary_password: "Tmp-8842-xq",
   });

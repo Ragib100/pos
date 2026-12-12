@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import type { AttributeDefinition } from "@/components/shared/attribute-fields";
 import { useTranslations } from "next-intl";
 
-import { api, call } from "@/lib/api/client";
+import { api, call, results } from "@/lib/api/client";
 import type { DecimalMessages } from "@/lib/schemas";
 import type { components } from "@contracts/schema";
 
@@ -34,19 +34,23 @@ export const catalogKeys = {
 export function useCategories() {
   return useQuery({
     queryKey: catalogKeys.categories,
-    queryFn: () => call(api.GET("/api/v1/categories")),
+    queryFn: () => call(api.GET("/api/v1/categories")).then(results),
   });
 }
 
 export function useBrands(q = "") {
   return useQuery({
     queryKey: catalogKeys.brands(q),
-    queryFn: () => call(api.GET("/api/v1/brands", { params: { query: { q: q || undefined } } })),
+    queryFn: () =>
+      call(api.GET("/api/v1/brands", { params: { query: { q: q || undefined } } })).then(results),
   });
 }
 
 export function useUnits() {
-  return useQuery({ queryKey: catalogKeys.units, queryFn: () => call(api.GET("/api/v1/units")) });
+  return useQuery({
+    queryKey: catalogKeys.units,
+    queryFn: () => call(api.GET("/api/v1/units")).then(results),
+  });
 }
 
 export type TaxRateFilters = { status?: "" | "active" | "inactive"; tax_type?: "" | TaxType };
@@ -61,14 +65,14 @@ export function useTaxRates(filters: TaxRateFilters = {}) {
             query: { status: filters.status || undefined, tax_type: filters.tax_type || undefined },
           },
         }),
-      ),
+      ).then(results),
   });
 }
 
 export function useAttributeDefinitions() {
   return useQuery({
     queryKey: catalogKeys.attributes,
-    queryFn: () => call(api.GET("/api/v1/attribute-definitions")),
+    queryFn: () => call(api.GET("/api/v1/attribute-definitions")).then(results),
   });
 }
 
@@ -107,7 +111,7 @@ export type ProductFilters = {
 export function useProducts(filters: ProductFilters) {
   return useQuery({
     queryKey: catalogKeys.products(filters),
-    queryFn: () => call(api.GET("/api/v1/products", { params: { query: filters } })),
+    queryFn: () => call(api.GET("/api/v1/products", { params: { query: filters } })).then(results),
     placeholderData: (previous) => previous,
   });
 }

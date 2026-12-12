@@ -28,7 +28,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
-import { api, call } from "@/lib/api/client";
+import { api, call, results } from "@/lib/api/client";
 import { isApiError } from "@/lib/api/errors";
 import { useNumberFormat } from "@/lib/number-format";
 import { cn } from "@/lib/utils";
@@ -68,7 +68,7 @@ export function CountsPage() {
   };
   const counts = useQuery({
     queryKey: stockKeys.counts(query),
-    queryFn: () => call(api.GET("/api/v1/counts", { params: { query } })),
+    queryFn: () => call(api.GET("/api/v1/counts", { params: { query } })).then(results),
   });
   const columns: DataTableColumn<Count>[] = [
     {

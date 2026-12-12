@@ -17,7 +17,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { api, call } from "@/lib/api/client";
+import { api, call, results } from "@/lib/api/client";
 import { parseDecimalInput } from "@/lib/decimal";
 import { cn } from "@/lib/utils";
 import type { components } from "@contracts/schema";
@@ -30,7 +30,10 @@ type Role = components["schemas"]["RoleOut"];
 export const rolesKey = ["roles"] as const;
 
 export function useRoles() {
-  return useQuery({ queryKey: rolesKey, queryFn: () => call(api.GET("/api/v1/roles")) });
+  return useQuery({
+    queryKey: rolesKey,
+    queryFn: () => call(api.GET("/api/v1/roles")).then(results),
+  });
 }
 
 /** PG-14 Roles: permission matrix, approval flags, maximum discount (requirements 3.3). */
@@ -39,7 +42,7 @@ export function RolesPage() {
   const roles = useRoles();
   const permissions = useQuery({
     queryKey: ["permissions"],
-    queryFn: () => call(api.GET("/api/v1/permissions")),
+    queryFn: () => call(api.GET("/api/v1/permissions")).then(results),
     staleTime: Infinity,
   });
   const [selected, setSelected] = useState<string | "new" | null>(null);

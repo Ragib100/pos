@@ -6,6 +6,17 @@ paths:
   /api/v1/adjustment-reasons:
     get:
       operationId: adjustment_reasons_list
+      parameters:
+      - in: query
+        name: page
+        schema:
+          type: integer
+        description: Page number, from 1
+      - in: query
+        name: page_size
+        schema:
+          type: integer
+        description: Rows per page (default 50, at most 200)
       tags:
       - inventory
       security:
@@ -16,9 +27,7 @@ paths:
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/ReasonOut'
+                $ref: '#/components/schemas/ReasonOutPage'
           description: ''
     post:
       operationId: adjustment_reasons_create
@@ -89,6 +98,11 @@ paths:
           type: string
           format: uuid
       - in: query
+        name: cursor
+        schema:
+          type: string
+        description: The `next` value of the previous page
+      - in: query
         name: date_from
         schema:
           type: string
@@ -99,6 +113,11 @@ paths:
           type: string
           format: date
         description: Inclusive
+      - in: query
+        name: limit
+        schema:
+          type: integer
+        description: Rows per page (default 50, at most 200)
       - in: query
         name: status
         schema:
@@ -120,9 +139,7 @@ paths:
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/AdjustmentOut'
+                $ref: '#/components/schemas/AdjustmentOutCursorPage'
           description: ''
     post:
       operationId: adjustments_create
@@ -286,6 +303,17 @@ paths:
     get:
       operationId: attribute_definitions_list
       description: GET needs catalog.view, any change catalog.manage.
+      parameters:
+      - in: query
+        name: page
+        schema:
+          type: integer
+        description: Page number, from 1
+      - in: query
+        name: page_size
+        schema:
+          type: integer
+        description: Rows per page (default 50, at most 200)
       tags:
       - catalog
       security:
@@ -296,9 +324,7 @@ paths:
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/AttributeOut'
+                $ref: '#/components/schemas/AttributeOutPage'
           description: ''
     post:
       operationId: attribute_definitions_create
@@ -771,6 +797,16 @@ paths:
           format: uuid
         required: true
       - in: query
+        name: cursor
+        schema:
+          type: string
+        description: The `next` value of the previous page
+      - in: query
+        name: limit
+        schema:
+          type: integer
+        description: Rows per page (default 50, at most 200)
+      - in: query
         name: product_id
         schema:
           type: string
@@ -790,9 +826,7 @@ paths:
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/BranchVariantOut'
+                $ref: '#/components/schemas/BranchVariantOutCursorPage'
           description: ''
     put:
       operationId: branch_variants_put
@@ -828,6 +862,16 @@ paths:
         a method without a code needs only a shop context.
       parameters:
       - in: query
+        name: page
+        schema:
+          type: integer
+        description: Page number, from 1
+      - in: query
+        name: page_size
+        schema:
+          type: integer
+        description: Rows per page (default 50, at most 200)
+      - in: query
         name: q
         schema:
           type: string
@@ -852,9 +896,7 @@ paths:
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/BranchOut'
+                $ref: '#/components/schemas/BranchOutPage'
           description: ''
     post:
       operationId: branches_create
@@ -927,6 +969,16 @@ paths:
       description: GET needs catalog.view, any change catalog.manage.
       parameters:
       - in: query
+        name: page
+        schema:
+          type: integer
+        description: Page number, from 1
+      - in: query
+        name: page_size
+        schema:
+          type: integer
+        description: Rows per page (default 50, at most 200)
+      - in: query
         name: q
         schema:
           type: string
@@ -940,9 +992,7 @@ paths:
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/BrandOut'
+                $ref: '#/components/schemas/BrandOutPage'
           description: ''
     post:
       operationId: brands_create
@@ -1029,6 +1079,16 @@ paths:
       description: GET needs catalog.view, any change catalog.manage.
       parameters:
       - in: query
+        name: page
+        schema:
+          type: integer
+        description: Page number, from 1
+      - in: query
+        name: page_size
+        schema:
+          type: integer
+        description: Rows per page (default 50, at most 200)
+      - in: query
         name: parent_id
         schema:
           type: string
@@ -1053,9 +1113,7 @@ paths:
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/CategoryOut'
+                $ref: '#/components/schemas/CategoryOutPage'
           description: ''
     post:
       operationId: categories_create
@@ -1198,6 +1256,16 @@ paths:
           type: string
           format: uuid
       - in: query
+        name: cursor
+        schema:
+          type: string
+        description: The `next` value of the previous page
+      - in: query
+        name: limit
+        schema:
+          type: integer
+        description: Rows per page (default 50, at most 200)
+      - in: query
         name: status
         schema:
           enum:
@@ -1218,9 +1286,7 @@ paths:
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/CountOut'
+                $ref: '#/components/schemas/CountOutCursorPage'
           description: ''
     post:
       operationId: counts_create
@@ -1342,6 +1408,16 @@ paths:
       description: Reads need customer.view, changes customer.manage.
       parameters:
       - in: query
+        name: page
+        schema:
+          type: integer
+        description: Page number, from 1
+      - in: query
+        name: page_size
+        schema:
+          type: integer
+        description: Rows per page (default 50, at most 200)
+      - in: query
         name: q
         schema:
           type: string
@@ -1355,9 +1431,7 @@ paths:
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/CustomerGroupOut'
+                $ref: '#/components/schemas/CustomerGroupOutPage'
           description: ''
     post:
       operationId: customer_groups_create
@@ -1603,6 +1677,16 @@ paths:
           type: string
           format: uuid
       - in: query
+        name: cursor
+        schema:
+          type: string
+        description: The `next` value of the previous page
+      - in: query
+        name: limit
+        schema:
+          type: integer
+        description: Rows per page (default 50, at most 200)
+      - in: query
         name: q
         schema:
           type: string
@@ -1634,9 +1718,7 @@ paths:
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/MemberOut'
+                $ref: '#/components/schemas/MemberOutCursorPage'
           description: ''
     post:
       operationId: members_create
@@ -1835,6 +1917,16 @@ paths:
         schema:
           type: boolean
           nullable: true
+      - in: query
+        name: page
+        schema:
+          type: integer
+        description: Page number, from 1
+      - in: query
+        name: page_size
+        schema:
+          type: integer
+        description: Rows per page (default 50, at most 200)
       tags:
       - sales
       security:
@@ -1845,9 +1937,7 @@ paths:
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/PaymentMethodOut'
+                $ref: '#/components/schemas/PaymentMethodOutPage'
           description: ''
     post:
       operationId: payment_methods_create
@@ -1947,6 +2037,17 @@ paths:
       description: |-
         A view whose methods need different permission codes: `codes = {"POST": "x.manage"}`;
         a method without a code needs only a shop context.
+      parameters:
+      - in: query
+        name: page
+        schema:
+          type: integer
+        description: Page number, from 1
+      - in: query
+        name: page_size
+        schema:
+          type: integer
+        description: Rows per page (default 50, at most 200)
       tags:
       - shop admin
       security:
@@ -1957,9 +2058,7 @@ paths:
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/PermissionOut'
+                $ref: '#/components/schemas/PermissionOutPage'
           description: ''
   /api/v1/platform/shop-types:
     get:
@@ -2019,6 +2118,16 @@ paths:
       summary: All shops
       parameters:
       - in: query
+        name: cursor
+        schema:
+          type: string
+        description: The `next` value of the previous page
+      - in: query
+        name: limit
+        schema:
+          type: integer
+        description: Rows per page (default 50, at most 200)
+      - in: query
         name: q
         schema:
           type: string
@@ -2051,9 +2160,7 @@ paths:
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/ShopListItem'
+                $ref: '#/components/schemas/ShopListItemCursorPage'
           description: ''
     post:
       operationId: platform_shops_create
@@ -2299,10 +2406,20 @@ paths:
           type: string
           format: uuid
       - in: query
+        name: cursor
+        schema:
+          type: string
+        description: The `next` value of the previous page
+      - in: query
         name: has_expiry
         schema:
           type: boolean
           nullable: true
+      - in: query
+        name: limit
+        schema:
+          type: integer
+        description: Rows per page (default 50, at most 200)
       - in: query
         name: product_type
         schema:
@@ -2348,9 +2465,7 @@ paths:
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/ProductOut'
+                $ref: '#/components/schemas/ProductOutCursorPage'
           description: ''
     post:
       operationId: products_create
@@ -2662,6 +2777,16 @@ paths:
           type: string
           format: uuid
       - in: query
+        name: page
+        schema:
+          type: integer
+        description: Page number, from 1
+      - in: query
+        name: page_size
+        schema:
+          type: integer
+        description: Rows per page (default 50, at most 200)
+      - in: query
         name: status
         schema:
           enum:
@@ -2682,9 +2807,7 @@ paths:
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/RegisterOut'
+                $ref: '#/components/schemas/RegisterOutPage'
           description: ''
     post:
       operationId: registers_create
@@ -2782,6 +2905,17 @@ paths:
       description: |-
         A view whose methods need different permission codes: `codes = {"POST": "x.manage"}`;
         a method without a code needs only a shop context.
+      parameters:
+      - in: query
+        name: page
+        schema:
+          type: integer
+        description: Page number, from 1
+      - in: query
+        name: page_size
+        schema:
+          type: integer
+        description: Rows per page (default 50, at most 200)
       tags:
       - shop admin
       security:
@@ -2792,9 +2926,7 @@ paths:
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/RoleOut'
+                $ref: '#/components/schemas/RoleOutPage'
           description: ''
     post:
       operationId: roles_create
@@ -3172,6 +3304,11 @@ paths:
           type: string
           format: uuid
       - in: query
+        name: cursor
+        schema:
+          type: string
+        description: The `next` value of the previous page
+      - in: query
         name: date_from
         schema:
           type: string
@@ -3183,6 +3320,11 @@ paths:
           type: string
           format: date
         description: Opened on or before, shop time
+      - in: query
+        name: limit
+        schema:
+          type: integer
+        description: Rows per page (default 50, at most 200)
       - in: query
         name: register_id
         schema:
@@ -3214,9 +3356,7 @@ paths:
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/ShiftOut'
+                $ref: '#/components/schemas/ShiftOutCursorPage'
           description: ''
     post:
       operationId: shifts_open
@@ -3574,6 +3714,11 @@ paths:
           type: string
           format: uuid
       - in: query
+        name: cursor
+        schema:
+          type: string
+        description: The `next` value of the previous page
+      - in: query
         name: expiring_within_days
         schema:
           type: integer
@@ -3584,6 +3729,11 @@ paths:
         schema:
           type: boolean
           default: false
+      - in: query
+        name: limit
+        schema:
+          type: integer
+        description: Rows per page (default 50, at most 200)
       - in: query
         name: low_stock
         schema:
@@ -3614,9 +3764,7 @@ paths:
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/LevelOut'
+                $ref: '#/components/schemas/LevelOutCursorPage'
           description: ''
   /api/v1/stock/lookup:
     get:
@@ -3650,6 +3798,11 @@ paths:
           type: string
           format: uuid
       - in: query
+        name: cursor
+        schema:
+          type: string
+        description: The `next` value of the previous page
+      - in: query
         name: date_from
         schema:
           type: string
@@ -3660,6 +3813,11 @@ paths:
           type: string
           format: date
         description: Inclusive
+      - in: query
+        name: limit
+        schema:
+          type: integer
+        description: Rows per page (default 50, at most 200)
       - in: query
         name: movement_type
         schema:
@@ -3681,9 +3839,7 @@ paths:
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/MovementOut'
+                $ref: '#/components/schemas/MovementOutCursorPage'
           description: ''
   /api/v1/stock/opening:
     post:
@@ -3724,6 +3880,16 @@ paths:
       description: GET needs catalog.view, any change catalog.manage.
       parameters:
       - in: query
+        name: page
+        schema:
+          type: integer
+        description: Page number, from 1
+      - in: query
+        name: page_size
+        schema:
+          type: integer
+        description: Rows per page (default 50, at most 200)
+      - in: query
         name: status
         schema:
           enum:
@@ -3759,9 +3925,7 @@ paths:
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/TaxRateOut'
+                $ref: '#/components/schemas/TaxRateOutPage'
           description: ''
     post:
       operationId: tax_rates_create
@@ -3848,6 +4012,16 @@ paths:
       description: GET needs catalog.view, any change catalog.manage.
       parameters:
       - in: query
+        name: page
+        schema:
+          type: integer
+        description: Page number, from 1
+      - in: query
+        name: page_size
+        schema:
+          type: integer
+        description: Rows per page (default 50, at most 200)
+      - in: query
         name: q
         schema:
           type: string
@@ -3861,9 +4035,7 @@ paths:
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/UnitOut'
+                $ref: '#/components/schemas/UnitOutPage'
           description: ''
     post:
       operationId: units_create
@@ -3955,6 +4127,16 @@ paths:
           type: string
           minLength: 1
       - in: query
+        name: cursor
+        schema:
+          type: string
+        description: The `next` value of the previous page
+      - in: query
+        name: limit
+        schema:
+          type: integer
+        description: Rows per page (default 50, at most 200)
+      - in: query
         name: product_id
         schema:
           type: string
@@ -3984,9 +4166,7 @@ paths:
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/VariantOut'
+                $ref: '#/components/schemas/VariantOutCursorPage'
           description: ''
   /api/v1/variants/{variant_id}:
     get:
@@ -4372,6 +4552,20 @@ components:
       - posted_at
       - reason
       - status
+    AdjustmentOutCursorPage:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdjustmentOut'
+        next:
+          type: string
+          nullable: true
+          description: Cursor of the next page, or null
+      required:
+      - next
+      - results
     AdjustmentOutStatusEnum:
       enum:
       - draft
@@ -4499,6 +4693,23 @@ components:
       - label_bn
       - options
       - sort_order
+    AttributeOutPage:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/AttributeOut'
+        count:
+          type: integer
+        next:
+          type: integer
+          nullable: true
+          description: Next page number, or null
+      required:
+      - count
+      - next
+      - results
     AuditLogOut:
       type: object
       properties:
@@ -4662,6 +4873,23 @@ components:
       - name
       - phone
       - status
+    BranchOutPage:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/BranchOut'
+        count:
+          type: integer
+        next:
+          type: integer
+          nullable: true
+          description: Next page number, or null
+      required:
+      - count
+      - next
+      - results
     BranchVariantIn:
       type: object
       properties:
@@ -4712,6 +4940,20 @@ components:
       - min_stock
       - sale_price
       - variant_id
+    BranchVariantOutCursorPage:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/BranchVariantOut'
+        next:
+          type: string
+          nullable: true
+          description: Cursor of the next page, or null
+      required:
+      - next
+      - results
     BrandIn:
       type: object
       properties:
@@ -4731,6 +4973,23 @@ components:
       required:
       - id
       - name
+    BrandOutPage:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/BrandOut'
+        count:
+          type: integer
+        next:
+          type: integer
+          nullable: true
+          description: Next page number, or null
+      required:
+      - count
+      - next
+      - results
     BuyerIn:
       type: object
       properties:
@@ -4838,6 +5097,23 @@ components:
       - name_bn
       - parent_id
       - sort_order
+    CategoryOutPage:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/CategoryOut'
+        count:
+          type: integer
+        next:
+          type: integer
+          nullable: true
+          description: Next page number, or null
+      required:
+      - count
+      - next
+      - results
     ChangePasswordRequest:
       type: object
       properties:
@@ -5072,6 +5348,20 @@ components:
       - started_at
       - started_by
       - status
+    CountOutCursorPage:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/CountOut'
+        next:
+          type: string
+          nullable: true
+          description: Cursor of the next page, or null
+      required:
+      - next
+      - results
     CountOutStatusEnum:
       enum:
       - in_progress
@@ -5139,6 +5429,23 @@ components:
       - discount_percent
       - id
       - name
+    CustomerGroupOutPage:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/CustomerGroupOut'
+        count:
+          type: integer
+        next:
+          type: integer
+          nullable: true
+          description: Next page number, or null
+      required:
+      - count
+      - next
+      - results
     DataTypeEnum:
       enum:
       - text
@@ -5490,6 +5797,20 @@ components:
       - quantity_on_hand
       - stock_value
       - variant
+    LevelOutCursorPage:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/LevelOut'
+        next:
+          type: string
+          nullable: true
+          description: Cursor of the next page, or null
+      required:
+      - next
+      - results
     LoginRequest:
       type: object
       properties:
@@ -5789,6 +6110,20 @@ components:
       - role
       - status
       - user
+    MemberOutCursorPage:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/MemberOut'
+        next:
+          type: string
+          nullable: true
+          description: Cursor of the next page, or null
+      required:
+      - next
+      - results
     MemberPin:
       type: object
       properties:
@@ -5898,6 +6233,20 @@ components:
       - reference_type
       - unit_cost
       - variant
+    MovementOutCursorPage:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/MovementOut'
+        next:
+          type: string
+          nullable: true
+          description: Cursor of the next page, or null
+      required:
+      - next
+      - results
     NullEnum:
       enum:
       - null
@@ -6472,6 +6821,23 @@ components:
       - name
       - name_bn
       - requires_reference
+    PaymentMethodOutPage:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/PaymentMethodOut'
+        count:
+          type: integer
+        next:
+          type: integer
+          nullable: true
+          description: Next page number, or null
+      required:
+      - count
+      - next
+      - results
     PaymentOut:
       type: object
       properties:
@@ -6521,6 +6887,23 @@ components:
       - area
       - code
       - description
+    PermissionOutPage:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/PermissionOut'
+        count:
+          type: integer
+        next:
+          type: integer
+          nullable: true
+          description: Next page number, or null
+      required:
+      - count
+      - next
+      - results
     PhoneRequest:
       type: object
       properties:
@@ -6818,6 +7201,20 @@ components:
       - track_batches
       - track_stock
       - variants
+    ProductOutCursorPage:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProductOut'
+        next:
+          type: string
+          nullable: true
+          description: Cursor of the next page, or null
+      required:
+      - next
+      - results
     ProductTypeEnum:
       enum:
       - simple
@@ -6855,6 +7252,23 @@ components:
       - id
       - name
       - name_bn
+    ReasonOutPage:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReasonOut'
+        count:
+          type: integer
+        next:
+          type: integer
+          nullable: true
+          description: Next page number, or null
+      required:
+      - count
+      - next
+      - results
     ReasonRequest:
       type: object
       properties:
@@ -6938,6 +7352,23 @@ components:
       - id
       - name
       - status
+    RegisterOutPage:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/RegisterOut'
+        count:
+          type: integer
+        next:
+          type: integer
+          nullable: true
+          description: Next page number, or null
+      required:
+      - count
+      - next
+      - results
     ResetPasswordRequest:
       type: object
       properties:
@@ -6994,6 +7425,39 @@ components:
       - max_discount_percent
       - name
       - permissions
+    RoleOutPage:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/RoleOut'
+        count:
+          type: integer
+        next:
+          type: integer
+          nullable: true
+          description: Next page number, or null
+      required:
+      - count
+      - next
+      - results
+    SaleBatchRef:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        batch_no:
+          type: string
+        expiry_date:
+          type: string
+          format: date
+          nullable: true
+      required:
+      - batch_no
+      - expiry_date
+      - id
     SaleCompleteIn:
       type: object
       properties:
@@ -7148,7 +7612,7 @@ components:
           format: uuid
         batch:
           allOf:
-          - $ref: '#/components/schemas/BatchRef'
+          - $ref: '#/components/schemas/SaleBatchRef'
           nullable: true
       required:
       - batch
@@ -7452,6 +7916,20 @@ components:
       - register
       - status
       - user
+    ShiftOutCursorPage:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/ShiftOut'
+        next:
+          type: string
+          nullable: true
+          description: Cursor of the next page, or null
+      required:
+      - next
+      - results
     ShiftSummaryOut:
       type: object
       description: The D-038 keys plus failed_payments (D-042); amounts are decimal
@@ -7692,6 +8170,20 @@ components:
       - owners_count
       - status
       - type
+    ShopListItemCursorPage:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/ShopListItem'
+        next:
+          type: string
+          nullable: true
+          description: Cursor of the next page, or null
+      required:
+      - next
+      - results
     ShopOut:
       type: object
       properties:
@@ -7904,6 +8396,23 @@ components:
       - sd_percent
       - status
       - tax_type
+    TaxRateOutPage:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/TaxRateOut'
+        count:
+          type: integer
+        next:
+          type: integer
+          nullable: true
+          description: Next page number, or null
+      required:
+      - count
+      - next
+      - results
     TaxTypeEnum:
       enum:
       - standard
@@ -7988,6 +8497,23 @@ components:
       - id
       - name
       - name_bn
+    UnitOutPage:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/UnitOut'
+        count:
+          type: integer
+        next:
+          type: integer
+          nullable: true
+          description: Next page number, or null
+      required:
+      - count
+      - next
+      - results
     UnitRef:
       type: object
       properties:
@@ -8130,6 +8656,20 @@ components:
       - scale_plu
       - sku
       - status
+    VariantOutCursorPage:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/VariantOut'
+        next:
+          type: string
+          nullable: true
+          description: Cursor of the next page, or null
+      required:
+      - next
+      - results
     VariantRef:
       type: object
       properties:
