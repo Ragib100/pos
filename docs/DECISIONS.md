@@ -97,6 +97,7 @@ A record of the choices that shape the system, with the reasons, so they are not
 | D-082 | Presets as data, default roles, shop-created steps, settings and terms version | Accepted |
 | D-083 | Shift totals from other apps, blind count, cash-out and approval rules | Accepted |
 | D-084 | Document number prefixes and how sequences are created | Accepted |
+| D-085 | Catalog API rules; accounts.permissions is public to API views | Accepted |
 
 ---
 
@@ -1130,6 +1131,21 @@ A record of the choices that shape the system, with the reasons, so they are not
 - Default prefix: `<branch code>-<register code>-` for bills (D-026, e.g. `A1-R1-42`), and the same with a type code for other documents: `RT` return, `CN` credit note, `PO` purchase order, `GR` goods receipt, `TR` transfer, `ADJ` adjustment (e.g. `A1-PO-7`). The prefix is stored on the sequence, so a shop can change it later without a code change. Numbers never reset.
 
 **Consequences:** Sales (B1-05), returns (B1-09) and purchasing (B2-10, BE2) call `next_number` from their own services inside their document transaction.
+
+---
+
+## D-085: Catalog API rules; accounts.permissions is public to API views
+**Status:** Accepted (Ragib, B2-02 for Rashed). Changes the import rule of D-034 in one place.
+
+**Decision:**
+- **`accounts.permissions` is public.** Every app's API views need the same permission checks (`RequirePermission`, `HasShopContext`), so apps above `accounts` may import `apps.accounts.permissions` besides its services and selectors; the import-boundary test allows exactly this. The client-IP helper moves to `apps.core.http`.
+- **Cost prices** (`product_variants.cost_price`) are shown only to roles with `product.cost.view`; others get `null`.
+- **Variants per product type:** a `simple`, `combo` or `service` product has exactly one variant (its default); only a `variable` product takes more (`variants.create`). A product's type cannot change.
+- **Combos** cannot contain combos, which also rules out a combo inside itself, so stock deduction never loops.
+- **Custom field values** (`products.attributes`) are checked against the shop's `attribute_definitions`: no unknown keys, required fields present, `number` kept as a decimal string, `date` as ISO date, `bool` as true or false, `select` one of the options. A field's `key` cannot change, and a field in use cannot be deleted.
+- **Deleting:** categories, brands and units are deleted only when nothing uses them (`CONFLICT` otherwise); a tax rate in use is set `inactive` instead; a product is deactivated with its variants, never deleted.
+- **Generated barcodes** (D-046): the shop's highest in-store code (`20` + 10 digits + check digit) plus one; a clash between two requests retries.
+- **Audit:** creating a product or variant, deactivating a product and every change of a variant's cost or sale price write `audit_logs`.
 
 ---
 

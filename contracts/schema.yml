@@ -80,6 +80,103 @@ paths:
                 items:
                   $ref: '#/components/schemas/ManagerOut'
           description: ''
+  /api/v1/attribute-definitions:
+    get:
+      operationId: attribute_definitions_list
+      description: GET needs catalog.view, any change catalog.manage.
+      tags:
+      - catalog
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AttributeOut'
+          description: ''
+    post:
+      operationId: attribute_definitions_create
+      description: GET needs catalog.view, any change catalog.manage.
+      tags:
+      - catalog
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AttributeIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AttributeIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AttributeIn'
+        required: true
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttributeOut'
+          description: ''
+  /api/v1/attribute-definitions/{obj_id}:
+    patch:
+      operationId: attribute_definitions_update
+      description: GET needs catalog.view, any change catalog.manage.
+      parameters:
+      - in: path
+        name: obj_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - catalog
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedAttributeIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedAttributeIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedAttributeIn'
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttributeOut'
+          description: ''
+    delete:
+      operationId: attribute_definitions_delete
+      description: GET needs catalog.view, any change catalog.manage.
+      parameters:
+      - in: path
+        name: obj_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - catalog
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '204':
+          description: No response body
   /api/v1/audit-logs:
     get:
       operationId: audit_logs_list
@@ -442,6 +539,25 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/barcodes/{barcode_id}:
+    delete:
+      operationId: barcodes_delete
+      description: GET needs catalog.view, any change catalog.manage.
+      parameters:
+      - in: path
+        name: barcode_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - catalog
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '204':
+          description: No response body
   /api/v1/branches:
     get:
       operationId: branches_list
@@ -543,6 +659,273 @@ paths:
               schema:
                 $ref: '#/components/schemas/BranchOut'
           description: ''
+  /api/v1/brands:
+    get:
+      operationId: brands_list
+      description: GET needs catalog.view, any change catalog.manage.
+      parameters:
+      - in: query
+        name: q
+        schema:
+          type: string
+      tags:
+      - catalog
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/BrandOut'
+          description: ''
+    post:
+      operationId: brands_create
+      description: GET needs catalog.view, any change catalog.manage.
+      tags:
+      - catalog
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BrandIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/BrandIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/BrandIn'
+        required: true
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BrandOut'
+          description: ''
+  /api/v1/brands/{obj_id}:
+    patch:
+      operationId: brands_update
+      description: GET needs catalog.view, any change catalog.manage.
+      parameters:
+      - in: path
+        name: obj_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - catalog
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedBrandIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedBrandIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedBrandIn'
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BrandOut'
+          description: ''
+    delete:
+      operationId: brands_delete
+      description: GET needs catalog.view, any change catalog.manage.
+      parameters:
+      - in: path
+        name: obj_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - catalog
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/categories:
+    get:
+      operationId: categories_list
+      description: GET needs catalog.view, any change catalog.manage.
+      parameters:
+      - in: query
+        name: parent_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: q
+        schema:
+          type: string
+      - in: query
+        name: tree
+        schema:
+          type: boolean
+          default: false
+        description: Nested output
+      tags:
+      - catalog
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CategoryOut'
+          description: ''
+    post:
+      operationId: categories_create
+      description: GET needs catalog.view, any change catalog.manage.
+      tags:
+      - catalog
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CategoryIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CategoryIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CategoryIn'
+        required: true
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CategoryOut'
+          description: ''
+  /api/v1/categories/{obj_id}:
+    patch:
+      operationId: categories_update
+      description: GET needs catalog.view, any change catalog.manage.
+      parameters:
+      - in: path
+        name: obj_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - catalog
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedCategoryIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedCategoryIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedCategoryIn'
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CategoryOut'
+          description: ''
+    delete:
+      operationId: categories_delete
+      description: GET needs catalog.view, any change catalog.manage.
+      parameters:
+      - in: path
+        name: obj_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - catalog
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/conversions/{conversion_id}:
+    patch:
+      operationId: conversions_update
+      description: GET needs catalog.view, any change catalog.manage.
+      parameters:
+      - in: path
+        name: conversion_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - catalog
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedConversionUpdate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedConversionUpdate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedConversionUpdate'
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConversionOut'
+          description: ''
+    delete:
+      operationId: conversions_delete
+      description: GET needs catalog.view, any change catalog.manage.
+      parameters:
+      - in: path
+        name: conversion_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - catalog
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '204':
+          description: No response body
   /api/v1/health/live:
     get:
       operationId: health_live
@@ -1157,6 +1540,211 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/products:
+    get:
+      operationId: products_list
+      description: GET needs catalog.view, any change catalog.manage.
+      parameters:
+      - in: query
+        name: brand_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: category_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: has_expiry
+        schema:
+          type: boolean
+          nullable: true
+      - in: query
+        name: product_type
+        schema:
+          enum:
+          - simple
+          - variable
+          - combo
+          - service
+          type: string
+          minLength: 1
+        description: |-
+          * `simple` - Simple
+          * `variable` - With variants
+          * `combo` - Combo
+          * `service` - Service
+      - in: query
+        name: q
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          enum:
+          - active
+          - inactive
+          type: string
+          minLength: 1
+        description: |-
+          * `active` - Active
+          * `inactive` - Inactive
+      - in: query
+        name: track_batches
+        schema:
+          type: boolean
+          nullable: true
+      tags:
+      - catalog
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ProductOut'
+          description: ''
+    post:
+      operationId: products_create
+      description: GET needs catalog.view, any change catalog.manage.
+      tags:
+      - catalog
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProductCreate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ProductCreate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ProductCreate'
+        required: true
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductOut'
+          description: ''
+  /api/v1/products/{product_id}:
+    get:
+      operationId: products_get
+      description: GET needs catalog.view, any change catalog.manage.
+      parameters:
+      - in: path
+        name: product_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - catalog
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductOut'
+          description: ''
+    patch:
+      operationId: products_update
+      description: GET needs catalog.view, any change catalog.manage.
+      parameters:
+      - in: path
+        name: product_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - catalog
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedProductUpdate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedProductUpdate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedProductUpdate'
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductOut'
+          description: ''
+    delete:
+      operationId: products_delete
+      description: GET needs catalog.view, any change catalog.manage.
+      parameters:
+      - in: path
+        name: product_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - catalog
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/products/{product_id}/variants:
+    post:
+      operationId: variants_create
+      description: GET needs catalog.view, any change catalog.manage.
+      parameters:
+      - in: path
+        name: product_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - catalog
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VariantIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/VariantIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/VariantIn'
+        required: true
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VariantOut'
+          description: ''
   /api/v1/registers:
     get:
       operationId: registers_list
@@ -1847,6 +2435,460 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/tax-rates:
+    get:
+      operationId: tax_rates_list
+      description: GET needs catalog.view, any change catalog.manage.
+      parameters:
+      - in: query
+        name: status
+        schema:
+          enum:
+          - active
+          - inactive
+          type: string
+          minLength: 1
+        description: |-
+          * `active` - Active
+          * `inactive` - Inactive
+      - in: query
+        name: tax_type
+        schema:
+          enum:
+          - standard
+          - reduced
+          - zero
+          - exempt
+          type: string
+          minLength: 1
+        description: |-
+          * `standard` - Standard
+          * `reduced` - Reduced
+          * `zero` - Zero-rated
+          * `exempt` - Exempt
+      tags:
+      - catalog
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TaxRateOut'
+          description: ''
+    post:
+      operationId: tax_rates_create
+      description: GET needs catalog.view, any change catalog.manage.
+      tags:
+      - catalog
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TaxRateIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TaxRateIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TaxRateIn'
+        required: true
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaxRateOut'
+          description: ''
+  /api/v1/tax-rates/{obj_id}:
+    patch:
+      operationId: tax_rates_update
+      description: GET needs catalog.view, any change catalog.manage.
+      parameters:
+      - in: path
+        name: obj_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - catalog
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedTaxRateIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedTaxRateIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedTaxRateIn'
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaxRateOut'
+          description: ''
+    delete:
+      operationId: tax_rates_delete
+      description: GET needs catalog.view, any change catalog.manage.
+      parameters:
+      - in: path
+        name: obj_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - catalog
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/units:
+    get:
+      operationId: units_list
+      description: GET needs catalog.view, any change catalog.manage.
+      parameters:
+      - in: query
+        name: q
+        schema:
+          type: string
+      tags:
+      - catalog
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/UnitOut'
+          description: ''
+    post:
+      operationId: units_create
+      description: GET needs catalog.view, any change catalog.manage.
+      tags:
+      - catalog
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UnitIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/UnitIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/UnitIn'
+        required: true
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnitOut'
+          description: ''
+  /api/v1/units/{obj_id}:
+    patch:
+      operationId: units_update
+      description: GET needs catalog.view, any change catalog.manage.
+      parameters:
+      - in: path
+        name: obj_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - catalog
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedUnitIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedUnitIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedUnitIn'
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnitOut'
+          description: ''
+    delete:
+      operationId: units_delete
+      description: GET needs catalog.view, any change catalog.manage.
+      parameters:
+      - in: path
+        name: obj_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - catalog
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/variants:
+    get:
+      operationId: variants_list
+      description: GET needs catalog.view, any change catalog.manage.
+      parameters:
+      - in: query
+        name: barcode
+        schema:
+          type: string
+          minLength: 1
+      - in: query
+        name: product_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: q
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          enum:
+          - active
+          - inactive
+          type: string
+          minLength: 1
+        description: |-
+          * `active` - Active
+          * `inactive` - Inactive
+      tags:
+      - catalog
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/VariantOut'
+          description: ''
+  /api/v1/variants/{variant_id}:
+    get:
+      operationId: variants_get
+      description: GET needs catalog.view, any change catalog.manage.
+      parameters:
+      - in: path
+        name: variant_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - catalog
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VariantOut'
+          description: ''
+    patch:
+      operationId: variants_update
+      description: GET needs catalog.view, any change catalog.manage.
+      parameters:
+      - in: path
+        name: variant_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - catalog
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedVariantUpdate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedVariantUpdate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedVariantUpdate'
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VariantOut'
+          description: ''
+  /api/v1/variants/{variant_id}/barcodes:
+    post:
+      operationId: variants_barcodes_add
+      description: GET needs catalog.view, any change catalog.manage.
+      parameters:
+      - in: path
+        name: variant_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - catalog
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BarcodeIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/BarcodeIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/BarcodeIn'
+        required: true
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BarcodeOut'
+          description: ''
+  /api/v1/variants/{variant_id}/barcodes/generate:
+    post:
+      operationId: barcodes_generate
+      description: GET needs catalog.view, any change catalog.manage.
+      parameters:
+      - in: path
+        name: variant_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - catalog
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GeneratedBarcodeOut'
+          description: ''
+  /api/v1/variants/{variant_id}/combo-items:
+    put:
+      operationId: variants_combo_items_put
+      description: GET needs catalog.view, any change catalog.manage.
+      parameters:
+      - in: path
+        name: variant_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - catalog
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ComboItemsIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ComboItemsIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ComboItemsIn'
+        required: true
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ComboItemsOut'
+          description: ''
+  /api/v1/variants/{variant_id}/conversions:
+    post:
+      operationId: variants_conversions_add
+      description: GET needs catalog.view, any change catalog.manage.
+      parameters:
+      - in: path
+        name: variant_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - catalog
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConversionIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ConversionIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ConversionIn'
+        required: true
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConversionOut'
+          description: ''
 components:
   schemas:
     ActionEnum:
@@ -1926,6 +2968,71 @@ components:
       - action
       - manager_user_id
       - pin
+    AttributeIn:
+      type: object
+      properties:
+        key:
+          type: string
+          maxLength: 50
+          pattern: ^[-a-zA-Z0-9_]+$
+        label:
+          type: string
+          maxLength: 100
+        label_bn:
+          type: string
+          maxLength: 100
+        data_type:
+          $ref: '#/components/schemas/DataTypeEnum'
+        is_required:
+          type: boolean
+        options:
+          type: array
+          items:
+            type: string
+          nullable: true
+        is_searchable:
+          type: boolean
+        sort_order:
+          type: integer
+      required:
+      - data_type
+      - key
+      - label
+    AttributeOut:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        key:
+          type: string
+        label:
+          type: string
+        label_bn:
+          type: string
+        data_type:
+          type: string
+        is_required:
+          type: boolean
+        options:
+          type: array
+          items:
+            type: string
+          nullable: true
+        is_searchable:
+          type: boolean
+        sort_order:
+          type: integer
+      required:
+      - data_type
+      - id
+      - is_required
+      - is_searchable
+      - key
+      - label
+      - label_bn
+      - options
+      - sort_order
     AuditLogOut:
       type: object
       properties:
@@ -1961,6 +3068,34 @@ components:
       - ip_address
       - new_data
       - old_data
+    BarcodeIn:
+      type: object
+      properties:
+        barcode:
+          type: string
+          maxLength: 64
+        unit_id:
+          type: string
+          format: uuid
+          nullable: true
+      required:
+      - barcode
+    BarcodeOut:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        barcode:
+          type: string
+        unit_id:
+          type: string
+          format: uuid
+          nullable: true
+      required:
+      - barcode
+      - id
+      - unit_id
     BranchIn:
       type: object
       properties:
@@ -2009,6 +3144,25 @@ components:
       - name
       - phone
       - status
+    BrandIn:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 200
+      required:
+      - name
+    BrandOut:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+      required:
+      - id
+      - name
     CashMoveOut:
       type: object
       properties:
@@ -2052,6 +3206,45 @@ components:
       - amount
       - direction
       - reason
+    CategoryIn:
+      type: object
+      properties:
+        parent_id:
+          type: string
+          format: uuid
+          nullable: true
+        name:
+          type: string
+          maxLength: 200
+        name_bn:
+          type: string
+          maxLength: 200
+        sort_order:
+          type: integer
+      required:
+      - name
+    CategoryOut:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        parent_id:
+          type: string
+          format: uuid
+          nullable: true
+        name:
+          type: string
+        name_bn:
+          type: string
+        sort_order:
+          type: integer
+      required:
+      - id
+      - name
+      - name_bn
+      - parent_id
+      - sort_order
     ChangePasswordRequest:
       type: object
       properties:
@@ -2064,6 +3257,50 @@ components:
       required:
       - current_password
       - new_password
+    ComboItemIn:
+      type: object
+      properties:
+        component_variant_id:
+          type: string
+          format: uuid
+        quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,11}(?:\.\d{0,3})?$
+      required:
+      - component_variant_id
+      - quantity
+    ComboItemOut:
+      type: object
+      properties:
+        component_variant_id:
+          type: string
+          format: uuid
+        quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,11}(?:\.\d{0,3})?$
+      required:
+      - component_variant_id
+      - quantity
+    ComboItemsIn:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ComboItemIn'
+      required:
+      - items
+    ComboItemsOut:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ComboItemOut'
+      required:
+      - items
     ContextOut:
       type: object
       properties:
@@ -2110,6 +3347,46 @@ components:
       required:
       - branch_id
       - membership_id
+    ConversionIn:
+      type: object
+      properties:
+        unit_id:
+          type: string
+          format: uuid
+        factor_to_base:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,11}(?:\.\d{0,3})?$
+        sale_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          nullable: true
+      required:
+      - factor_to_base
+      - unit_id
+    ConversionOut:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        unit:
+          $ref: '#/components/schemas/_UnitRef'
+        factor_to_base:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,11}(?:\.\d{0,3})?$
+        sale_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          nullable: true
+      required:
+      - factor_to_base
+      - id
+      - sale_price
+      - unit
     CurrentShiftOut:
       type: object
       properties:
@@ -2119,6 +3396,20 @@ components:
           nullable: true
       required:
       - shift
+    DataTypeEnum:
+      enum:
+      - text
+      - number
+      - date
+      - bool
+      - select
+      type: string
+      description: |-
+        * `text` - Text
+        * `number` - Number
+        * `date` - Date
+        * `bool` - Yes or no
+        * `select` - Choice
     DeviceCheckResponse:
       type: object
       properties:
@@ -2148,6 +3439,13 @@ components:
       description: |-
         * `in` - In
         * `out` - Out
+    GeneratedBarcodeOut:
+      type: object
+      properties:
+        barcode:
+          type: string
+      required:
+      - barcode
     Grant:
       type: object
       properties:
@@ -2436,6 +3734,32 @@ components:
           type: string
           nullable: true
           description: Cursor for more
+    PatchedAttributeIn:
+      type: object
+      properties:
+        key:
+          type: string
+          maxLength: 50
+          pattern: ^[-a-zA-Z0-9_]+$
+        label:
+          type: string
+          maxLength: 100
+        label_bn:
+          type: string
+          maxLength: 100
+        data_type:
+          $ref: '#/components/schemas/DataTypeEnum'
+        is_required:
+          type: boolean
+        options:
+          type: array
+          items:
+            type: string
+          nullable: true
+        is_searchable:
+          type: boolean
+        sort_order:
+          type: integer
     PatchedBranchIn:
       type: object
       properties:
@@ -2455,6 +3779,39 @@ components:
           maxLength: 20
         status:
           $ref: '#/components/schemas/ActiveInactiveStatusEnum'
+    PatchedBrandIn:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 200
+    PatchedCategoryIn:
+      type: object
+      properties:
+        parent_id:
+          type: string
+          format: uuid
+          nullable: true
+        name:
+          type: string
+          maxLength: 200
+        name_bn:
+          type: string
+          maxLength: 200
+        sort_order:
+          type: integer
+    PatchedConversionUpdate:
+      type: object
+      properties:
+        factor_to_base:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,11}(?:\.\d{0,3})?$
+        sale_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          nullable: true
     PatchedMemberUpdate:
       type: object
       properties:
@@ -2475,6 +3832,49 @@ components:
       properties:
         enabled_modules:
           $ref: '#/components/schemas/Modules'
+    PatchedProductUpdate:
+      type: object
+      properties:
+        category_id:
+          type: string
+          format: uuid
+          nullable: true
+        brand_id:
+          type: string
+          format: uuid
+          nullable: true
+        tax_rate_id:
+          type: string
+          format: uuid
+          nullable: true
+        name_bn:
+          type: string
+          maxLength: 255
+        description:
+          type: string
+        is_weighted:
+          type: boolean
+        track_stock:
+          type: boolean
+        track_batches:
+          type: boolean
+        has_expiry:
+          type: boolean
+        allow_negative_stock:
+          type: boolean
+        attributes:
+          type: object
+          additionalProperties: {}
+        status:
+          $ref: '#/components/schemas/ActiveInactiveStatusEnum'
+        base_unit_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          maxLength: 255
+        product_type:
+          $ref: '#/components/schemas/ProductTypeEnum'
     PatchedRegisterIn:
       type: object
       properties:
@@ -2606,6 +4006,67 @@ components:
         name:
           type: string
           maxLength: 200
+    PatchedTaxRateIn:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 100
+        tax_type:
+          $ref: '#/components/schemas/TaxTypeEnum'
+        rate_percent:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,4})?$
+        sd_percent:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,4})?$
+        is_inclusive:
+          type: boolean
+        status:
+          $ref: '#/components/schemas/ActiveInactiveStatusEnum'
+    PatchedUnitIn:
+      type: object
+      properties:
+        code:
+          type: string
+          maxLength: 20
+        name:
+          type: string
+          maxLength: 100
+        name_bn:
+          type: string
+          maxLength: 100
+        allows_decimal:
+          type: boolean
+    PatchedVariantUpdate:
+      type: object
+      properties:
+        sku:
+          type: string
+          maxLength: 64
+        name:
+          type: string
+          maxLength: 255
+        option_values:
+          type: object
+          additionalProperties:
+            type: string
+        cost_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        sale_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        scale_plu:
+          type: string
+          nullable: true
+          pattern: ^\d{1,7}$
+        status:
+          $ref: '#/components/schemas/ActiveInactiveStatusEnum'
     PermissionOut:
       type: object
       properties:
@@ -2647,6 +4108,143 @@ components:
           maxLength: 6
       required:
       - pin
+    ProductCreate:
+      type: object
+      properties:
+        category_id:
+          type: string
+          format: uuid
+          nullable: true
+        brand_id:
+          type: string
+          format: uuid
+          nullable: true
+        tax_rate_id:
+          type: string
+          format: uuid
+          nullable: true
+        name_bn:
+          type: string
+          maxLength: 255
+        description:
+          type: string
+        is_weighted:
+          type: boolean
+        track_stock:
+          type: boolean
+        track_batches:
+          type: boolean
+        has_expiry:
+          type: boolean
+        allow_negative_stock:
+          type: boolean
+        attributes:
+          type: object
+          additionalProperties: {}
+        status:
+          $ref: '#/components/schemas/ActiveInactiveStatusEnum'
+        base_unit_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          maxLength: 255
+        product_type:
+          $ref: '#/components/schemas/ProductTypeEnum'
+        variants:
+          type: array
+          items:
+            $ref: '#/components/schemas/VariantIn'
+      required:
+      - base_unit_id
+      - name
+      - product_type
+      - variants
+    ProductOut:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        category_id:
+          type: string
+          format: uuid
+          nullable: true
+        brand_id:
+          type: string
+          format: uuid
+          nullable: true
+        base_unit:
+          $ref: '#/components/schemas/_UnitRef'
+        tax_rate_id:
+          type: string
+          format: uuid
+          nullable: true
+        name:
+          type: string
+        name_bn:
+          type: string
+        description:
+          type: string
+        product_type:
+          type: string
+        is_weighted:
+          type: boolean
+        track_stock:
+          type: boolean
+        track_batches:
+          type: boolean
+        has_expiry:
+          type: boolean
+        allow_negative_stock:
+          type: boolean
+        attributes:
+          type: object
+          additionalProperties: {}
+        image_url:
+          type: string
+          nullable: true
+        status:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        variants:
+          type: array
+          items:
+            $ref: '#/components/schemas/VariantOut'
+      required:
+      - allow_negative_stock
+      - attributes
+      - base_unit
+      - brand_id
+      - category_id
+      - created_at
+      - description
+      - has_expiry
+      - id
+      - image_url
+      - is_weighted
+      - name
+      - name_bn
+      - product_type
+      - status
+      - tax_rate_id
+      - track_batches
+      - track_stock
+      - variants
+    ProductTypeEnum:
+      enum:
+      - simple
+      - variable
+      - combo
+      - service
+      type: string
+      description: |-
+        * `simple` - Simple
+        * `variable` - With variants
+        * `combo` - Combo
+        * `service` - Service
     ReasonRequest:
       type: object
       properties:
@@ -3283,6 +4881,72 @@ components:
         * `block` - block
         * `warn_allow` - warn_allow
         * `allow` - allow
+    TaxRateIn:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 100
+        tax_type:
+          $ref: '#/components/schemas/TaxTypeEnum'
+        rate_percent:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,4})?$
+        sd_percent:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,4})?$
+        is_inclusive:
+          type: boolean
+        status:
+          $ref: '#/components/schemas/ActiveInactiveStatusEnum'
+      required:
+      - name
+      - rate_percent
+      - tax_type
+    TaxRateOut:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        tax_type:
+          type: string
+        rate_percent:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,4})?$
+        sd_percent:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,4})?$
+        is_inclusive:
+          type: boolean
+        status:
+          type: string
+      required:
+      - id
+      - is_inclusive
+      - name
+      - rate_percent
+      - sd_percent
+      - status
+      - tax_type
+    TaxTypeEnum:
+      enum:
+      - standard
+      - reduced
+      - zero
+      - exempt
+      type: string
+      description: |-
+        * `standard` - Standard
+        * `reduced` - Reduced
+        * `zero` - Zero-rated
+        * `exempt` - Exempt
     TemporaryPasswordOut:
       type: object
       properties:
@@ -3310,6 +4974,43 @@ components:
           maxLength: 20
       required:
       - terms_version
+    UnitIn:
+      type: object
+      properties:
+        code:
+          type: string
+          maxLength: 20
+        name:
+          type: string
+          maxLength: 100
+        name_bn:
+          type: string
+          maxLength: 100
+        allows_decimal:
+          type: boolean
+      required:
+      - code
+      - name
+    UnitOut:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        name:
+          type: string
+        name_bn:
+          type: string
+        allows_decimal:
+          type: boolean
+      required:
+      - allows_decimal
+      - code
+      - id
+      - name
+      - name_bn
     UserOut:
       type: object
       properties:
@@ -3338,6 +5039,98 @@ components:
       description: |-
         * `weight` - weight
         * `price` - price
+    VariantIn:
+      type: object
+      properties:
+        sku:
+          type: string
+          maxLength: 64
+        name:
+          type: string
+          maxLength: 255
+        option_values:
+          type: object
+          additionalProperties:
+            type: string
+        cost_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        sale_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        scale_plu:
+          type: string
+          nullable: true
+          pattern: ^\d{1,7}$
+        barcodes:
+          type: array
+          items:
+            type: string
+            maxLength: 64
+      required:
+      - sale_price
+      - sku
+    VariantOut:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        product_id:
+          type: string
+          format: uuid
+        sku:
+          type: string
+        scale_plu:
+          type: string
+          nullable: true
+        name:
+          type: string
+        option_values:
+          type: object
+          additionalProperties: {}
+        cost_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          nullable: true
+          description: Only for roles with product.cost.view (D-085)
+        sale_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        is_default:
+          type: boolean
+        status:
+          type: string
+        barcodes:
+          type: array
+          items:
+            $ref: '#/components/schemas/BarcodeOut'
+        conversions:
+          type: array
+          items:
+            $ref: '#/components/schemas/ConversionOut'
+        combo_items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ComboItemOut'
+      required:
+      - barcodes
+      - combo_items
+      - conversions
+      - cost_price
+      - id
+      - is_default
+      - name
+      - option_values
+      - product_id
+      - sale_price
+      - scale_plu
+      - sku
+      - status
     VatRegimeEnum:
       enum:
       - standard
@@ -3620,6 +5413,20 @@ components:
       - code
       - id
       - name
+    _UnitRef:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        allows_decimal:
+          type: boolean
+      required:
+      - allows_decimal
+      - code
+      - id
     _UserRef:
       type: object
       properties:

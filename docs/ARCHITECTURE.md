@@ -54,7 +54,7 @@ One Django project, one deployable. Each domain is a Django app under `backend/a
 
 That is 73 tables, matching `DATA-DICTIONARY.md` (ownership changes in D-034; maintainers changed in D-075).
 
-**Layering.** An app may call the `services.py` (writes) and `selectors.py` (reads) of apps in layers below it, never above:
+**Layering.** An app may call the `services.py` (writes) and `selectors.py` (reads) of apps in layers below it, never above (the one other public module is `accounts.permissions`, the permission checks every API view uses, D-085):
 
 | Layer | Apps |
 |---|---|

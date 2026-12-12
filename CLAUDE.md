@@ -36,7 +36,7 @@ If code and docs disagree, stop and ask. If you change a design (table, column, 
 ## Architecture
 
 - **Modular monolith.** One Django project, one deployable. Each domain is a Django app under `backend/apps/`: `accounts` (users, shops, branches, roles, approvals, shifts), `catalog` (including customer-group prices), `inventory`, `sales`, `customers`, `purchasing`, `promotions`, `audit`, and a read-only `reports` app. Below them all, `core` holds shared foundations and no business tables: base models, tenant context, RLS helper, privileges, health checks (D-071). Table ownership and layers per app are in `docs/ARCHITECTURE.md` (D-034).
-- Apps talk to each other through their `services.py` (writes) and `selectors.py` (reads) only, and only downwards through the layers: `core` < `audit` < `accounts` < `catalog` < `inventory`, `customers`, `promotions` < `sales`, `purchasing` < `reports`. Any app may call `audit.services`. Do not write to another app's models directly. Do not import another app's views or serializers.
+- Apps talk to each other through their `services.py` (writes) and `selectors.py` (reads) only, and only downwards through the layers: `core` < `audit` < `accounts` < `catalog` < `inventory`, `customers`, `promotions` < `sales`, `purchasing` < `reports`. Any app may call `audit.services`, and any API view may use `accounts.permissions` (D-085). Do not write to another app's models directly. Do not import another app's views or serializers.
 - One shared PostgreSQL database and schema. Tenant isolation uses a `shop_id` column plus Row-Level Security (RLS).
 - No microservices. Notifications, reporting and background jobs may be split out later, not now.
 

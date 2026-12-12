@@ -13,7 +13,6 @@ from rest_framework.response import Response
 
 from apps.accounts import services, shifts
 from apps.accounts.admin_views import _actor, _business_errors, _get, _PerMethod, _valid
-from apps.accounts.middleware import client_ip
 from apps.accounts.models import CashMovement, Shift, ZReport
 from apps.accounts.selectors import approvers, role_allows
 from apps.accounts.shift_serializers import (
@@ -33,6 +32,7 @@ from apps.accounts.shift_serializers import (
     ZReportOut,
 )
 from apps.core.errors import ApiError
+from apps.core.http import client_ip
 from apps.core.pagination import NewestFirstCursorPagination
 
 TAGS = ["shifts"]

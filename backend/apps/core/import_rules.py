@@ -24,6 +24,9 @@ LAYERS: dict[str, int] = {
     "reports": 6,
 }
 PUBLIC_MODULES = frozenset({"services", "selectors"})
+# The one other module apps may import from below: the authentication layer every API view sits
+# on (D-085). Business logic still goes through services and selectors.
+EXTRA_PUBLIC = {"accounts": frozenset({"permissions"})}
 SKIPPED_DIRS = frozenset({"tests", "migrations", "__pycache__"})
 
 
@@ -52,7 +55,8 @@ def check_import(importer: str, module: str) -> str | None:
         return None
     if importer == "core":
         return "core imports no app"
-    if len(parts) < 3 or parts[2] not in PUBLIC_MODULES:
+    public = PUBLIC_MODULES | EXTRA_PUBLIC.get(target, frozenset())
+    if len(parts) < 3 or parts[2] not in public:
         return f"only {target}.services or {target}.selectors may be imported"
     if target == "audit" and parts[2] == "services":
         return None
