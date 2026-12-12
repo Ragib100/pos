@@ -61,6 +61,7 @@ export function makeLookupItem(overrides: Partial<LookupItem> = {}): LookupItem 
     unit: { id: "u-kg", code: "kg", allows_decimal: true },
     units: [],
     price: "78.00",
+    price_source: "default",
     tax: { rate_percent: "0.00", is_inclusive: false },
     is_weighted: false,
     track_batches: false,

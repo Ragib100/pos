@@ -49,7 +49,7 @@ const shirt = (size: string) =>
     variant_id: `v-polo-${size}`,
     product_id: "p-polo",
     name: "Polo Shirt",
-    name_bn: null,
+    name_bn: "",
     sku: `POLO-${size}`,
     option_values: { size },
     unit: { id: "u-pcs", code: "pcs", allows_decimal: false },

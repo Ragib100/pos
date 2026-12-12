@@ -1,9 +1,9 @@
-import { call } from "@/lib/api/client";
-import { pendingApi, type PendingVariantLookupItem } from "@/lib/api/pending-contract";
+import { api, call } from "@/lib/api/client";
 import { toAsciiDigits } from "@/lib/decimal";
+import type { components } from "@contracts/schema";
 
 /** One sellable variant as `variants.lookup` returns it (API.md 4.5). */
-export type LookupItem = PendingVariantLookupItem;
+export type LookupItem = components["schemas"]["LookupOut"];
 
 /** What the lookup hands to the screen that uses it (the cart in F1-05, pickers elsewhere). */
 export type PickedVariant = {
@@ -46,7 +46,7 @@ export const lookupKeys = {
 
 export function searchVariants(q: string, customerId?: string | null): Promise<LookupItem[]> {
   return call(
-    pendingApi.GET("/api/v1/variants/lookup", {
+    api.GET("/api/v1/variants/lookup", {
       params: { query: { q, limit: SEARCH_LIMIT, customer_id: customerId ?? undefined } },
     }),
   );
@@ -54,7 +54,7 @@ export function searchVariants(q: string, customerId?: string | null): Promise<L
 
 export function lookupBarcode(barcode: string, customerId?: string | null): Promise<LookupItem[]> {
   return call(
-    pendingApi.GET("/api/v1/variants/lookup", {
+    api.GET("/api/v1/variants/lookup", {
       params: { query: { barcode, customer_id: customerId ?? undefined } },
     }),
   );

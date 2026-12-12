@@ -613,6 +613,13 @@
     "uploading": "Uploading...",
     "imageWrongType": "Choose a PNG or JPEG picture.",
     "imageTooBig": "The picture is larger than 2 MB.",
-    "imageSaved": "Picture saved."
+    "imageSaved": "Picture saved.",
+    "branchTab": "Branches",
+    "branchTabHint": "Price, minimum stock and whether each variant is sold, per branch.",
+    "branch": "Branch",
+    "branchPrice": "Branch price",
+    "defaultPrice": "Blank = {price}",
+    "minStock": "Minimum stock ({unit})",
+    "soldHere": "Sold here"
   }
 }
