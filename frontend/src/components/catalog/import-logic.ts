@@ -1,7 +1,7 @@
-import { call } from "@/lib/api/client";
-import { pendingApi, type PendingImportResult } from "@/lib/api/pending-contract";
+import { api, call } from "@/lib/api/client";
+import type { components } from "@contracts/schema";
 
-export type ImportResult = PendingImportResult;
+export type ImportResult = components["schemas"]["ImportOut"];
 export type ImportMode = "dry_run" | "apply";
 
 /** Files the import takes (D-035). */
@@ -30,7 +30,7 @@ export function uploadImport(file: File, mode: ImportMode): Promise<ImportResult
   form.append("file", file);
   form.append("mode", mode);
   return call(
-    pendingApi.POST("/api/v1/products/import", {
+    api.POST("/api/v1/products/import", {
       body: { file: "", mode },
       bodySerializer: () => form,
     }),

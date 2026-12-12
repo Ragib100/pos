@@ -604,6 +604,15 @@
     "variantCount": "{count, plural, one {# variant} other {# variants}}",
     "variantName": "Variant name",
     "variants": "Variants",
-    "wrongFileType": "Choose a .csv or .xlsx file."
+    "wrongFileType": "Choose a .csv or .xlsx file.",
+    "image": "Picture",
+    "imageAlt": "Picture of {name}",
+    "chooseImage": "Add a picture",
+    "replaceImage": "Replace the picture",
+    "imageHint": "PNG or JPEG, up to 2 MB.",
+    "uploading": "Uploading...",
+    "imageWrongType": "Choose a PNG or JPEG picture.",
+    "imageTooBig": "The picture is larger than 2 MB.",
+    "imageSaved": "Picture saved."
   }
 }
