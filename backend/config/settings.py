@@ -162,14 +162,17 @@ SHOP_CREATED_STEPS: list[str] = [
 # None` (customers, B2-08). VARIANT_LOOKUP_STOCK: `fn(branch_id, variant_ids) -> {variant_id:
 # Decimal}` in base units (inventory, set by B2-03). While empty, lookup ignores `customer_id`
 # and returns `stock_on_hand` null.
-VARIANT_LOOKUP_CUSTOMER_GROUP = ""
+VARIANT_LOOKUP_CUSTOMER_GROUP = "apps.customers.selectors.customer_group_id"
 VARIANT_LOOKUP_STOCK = "apps.inventory.selectors.on_hand_by_variant"
 
 # Parts of a shift's totals that live in apps above `accounts` (D-083): dotted paths to
 # `step(shift_id) -> dict` returning some of the keys in `apps.accounts.shifts.TOTAL_KEYS`
 # (amounts as Decimal). Their sums make the summary, the expected cash and the Z-report. Sales
 # (B1-05), customers (B2-08), expenses (B1-12) and supplier payments (B1-10) add theirs.
-SHIFT_TOTALS_STEPS: list[str] = ["apps.sales.selectors.shift_totals"]
+SHIFT_TOTALS_STEPS: list[str] = [
+    "apps.sales.selectors.shift_totals",
+    "apps.customers.selectors.shift_totals",
+]
 
 # The terms and privacy version owners must accept (D-067). It must equal the version of the terms
 # text bundled with the frontend; changing it makes every owner accept again.

@@ -1,8 +1,8 @@
 """Sales tables (DATA-DICTIONARY 4.1, 4.2, 4.4, 4.5). A completed sale is never edited (rule 6):
 mistakes are fixed with a void or a return. Lines snapshot name, price, cost and tax (rule 7).
 
-`sales.customer_id` and `sales.coupon_id` are plain columns until the customers (B2-08) and
-promotions (B1-11) tables exist; those tasks add the foreign keys (D-090). `sale_promotions` and
+`sales.coupon_id` is a plain column until the promotions table exists; B1-11 adds its foreign
+key (D-090). `sales.customer_id` points at `customers` since B2-08 (D-093). `sale_promotions` and
 `payments.sale_return_id` come with B1-11 and B1-09."""
 
 from django.conf import settings
@@ -72,7 +72,14 @@ class Sale(TenantModel):
     cashier = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+"
     )
-    customer_id = models.UUIDField(null=True, blank=True)
+    customer = models.ForeignKey(
+        "customers.Customer",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="+",
+        db_constraint=False,  # enforced by the composite "same shop" key (sales 0002)
+    )
     bill_no = models.CharField(max_length=64, null=True, blank=True)  # noqa: DJ001 - set on completion
     client_request_id = models.CharField(max_length=64)
     status = models.CharField(max_length=20, choices=Status.choices)
@@ -146,6 +153,7 @@ class Sale(TenantModel):
             shop_index("branch", "-sold_at", name="sales_shop_branch_sold_idx"),
             shop_index("shift", name="sales_shop_shift_idx"),
             shop_index("status", "-created_at", name="sales_shop_status_idx"),
+            shop_index("customer", "-sold_at", name="sales_shop_customer_idx"),
         ]
 
     def __str__(self) -> str:

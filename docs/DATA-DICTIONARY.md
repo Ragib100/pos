@@ -514,7 +514,7 @@ Companion to `ER-DIAGRAM.md`. For each of the **73 tables** it explains **why th
 | register_id | uuid FK | Register used |
 | shift_id | uuid FK | Shift during which it was sold |
 | cashier_id | uuid FK | User who made the sale |
-| customer_id | uuid FK | Customer (nullable for walk-in). A plain column until `customers` exists; B2-08 adds the foreign key (D-090) |
+| customer_id | uuid FK | Customer (nullable for walk-in); an active customer of the same shop (D-093) |
 | bill_no | text | Printed bill number `<branch code>-<register code>-<number>`, unique per shop and branch (D-026). Null while the bill is held; taken on completion (D-049) |
 | client_request_id | text | Idempotency key sent by the client, unique within the shop. Prevents duplicate submissions on retry |
 | status | text | `held`, `completed`, `voided`, `partially_returned`, `returned` |
@@ -684,7 +684,7 @@ Companion to `ER-DIAGRAM.md`. For each of the **73 tables** it explains **why th
 | shop_id | uuid FK | Owning shop |
 | customer_group_id | uuid FK | Group (nullable) |
 | name | text | Customer name |
-| phone | text | Mobile number, unique within the shop (empty only for deleted customers, D-054) |
+| phone | text | Mobile number as digits (and a leading `+`), unique within the shop (empty only for deleted customers, D-054, D-093) |
 | email | text | Email (nullable) |
 | address | text | Address (nullable) |
 | birthday | date | For birthday offers (nullable) |
@@ -696,7 +696,7 @@ Companion to `ER-DIAGRAM.md`. For each of the **73 tables** it explains **why th
 | created_at | timestamptz | Creation time |
 
 ## 5.4 `customer_ledger`
-**Why:** Every change to what a customer owes or holds in credit. Makes dues auditable and the cached balance rebuildable.
+**Why:** Every change to what a customer owes or holds in credit. Makes dues auditable and the cached balance rebuildable. Append-only (rule 5, D-093); `sale_return_id` is added with `sale_returns` in B1-09.
 
 | Column | Type | Description |
 |---|---|---|
@@ -710,6 +710,8 @@ Companion to `ER-DIAGRAM.md`. For each of the **73 tables** it explains **why th
 | sale_id | uuid FK | Related sale (nullable) |
 | sale_return_id | uuid FK | Related return (nullable) |
 | due_collection_id | uuid FK | Related due payment (nullable) |
+| note | text | Why, for adjustments (nullable) |
+| created_by | uuid FK | User who made the change |
 | created_at | timestamptz | Entry time |
 
 ## 5.5 `due_collections`
@@ -742,6 +744,8 @@ Companion to `ER-DIAGRAM.md`. For each of the **73 tables** it explains **why th
 | entry_type | text | `earn`, `redeem`, `adjust`, `expire` (reserved: points do not expire at launch, D-050) |
 | points_delta | int | Signed points change |
 | balance_after | int | Balance after this entry |
+| note | text | Reason of a manual adjustment (nullable) |
+| created_by | uuid FK | User who made the change |
 | created_at | timestamptz | Entry time |
 
 ## 5.7 `gift_cards`
@@ -756,7 +760,8 @@ Companion to `ER-DIAGRAM.md`. For each of the **73 tables** it explains **why th
 | initial_value | numeric | Value when issued |
 | balance | numeric | Remaining balance |
 | expires_at | date | Expiry date (nullable) |
-| status | text | `active`, `used`, `expired`, `cancelled` |
+| status | text | `active`, `used`, `expired`, `cancelled`. An active card past `expires_at` is shown as expired (D-093) |
+| created_by | uuid FK | User who issued it |
 
 ## 5.8 `gift_card_transactions`
 **Why:** Audit trail of gift card issue, redemption and refund.
@@ -771,6 +776,7 @@ Companion to `ER-DIAGRAM.md`. For each of the **73 tables** it explains **why th
 | entry_type | text | `issue`, `redeem`, `refund` |
 | amount_delta | numeric | Signed balance change |
 | balance_after | numeric | Card balance after this entry |
+| created_by | uuid FK | User who made the change |
 | created_at | timestamptz | Entry time |
 
 ---

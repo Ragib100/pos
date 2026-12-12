@@ -15,6 +15,7 @@ from apps.catalog.models import (
     AttributeDefinition,
     BranchVariant,
     ComboItem,
+    CustomerGroup,
     GroupPrice,
     Product,
     ProductVariant,
@@ -482,3 +483,8 @@ def label_items(variant_ids: Iterable[UUID], branch_id: UUID | None) -> dict[UUI
             price=prices[v.id].amount,
         )
     return out
+
+
+def customer_group_exists(group_id: UUID) -> bool:
+    """For `customers` (B2-08): whether a customer group of this shop exists."""
+    return CustomerGroup.objects.filter(id=group_id).exists()
