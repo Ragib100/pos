@@ -137,7 +137,7 @@ make migrate            # migrations, as the migration role: manage.py migrate -
 make run                # Django dev server on :8000, on your machine
 make test               # all tests; make test-unit, make test-integration for one kind
 make lint               # ruff, mypy, ESLint, TypeScript
-make schema             # regenerate contracts/schema.yml (commit it)
+make schema             # regenerate contracts/schema.yml and contracts/schema.d.ts (commit both)
 ```
 
 Two database aliases (D-071): `default` is the limited app role used by all code and every test; `migrator` is the migration role, used only by `migrate --database=migrator` and the test runner's database setup. Never point app code at `migrator`. Plain `manage.py migrate` fails by design (the app role cannot create tables).

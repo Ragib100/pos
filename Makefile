@@ -76,8 +76,9 @@ format: ## Format backend code with ruff
 	$(BACKEND) ruff format .
 	$(BACKEND) ruff check --fix .
 
-schema: ## Regenerate the committed OpenAPI contract
+schema: ## Regenerate the committed contract: OpenAPI schema, then its TypeScript types (D-045)
 	$(BACKEND) python manage.py spectacular --file ../contracts/schema.yml
+	$(FRONTEND) run --if-present gen:api
 
 seed: ## Demo shops for every preset (refuses production, D-058)
 	$(BACKEND) python manage.py seed
