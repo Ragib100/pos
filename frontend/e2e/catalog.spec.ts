@@ -387,3 +387,25 @@ test("product picture: wrong files are refused before upload; a PNG is uploaded"
   expect(uploads).toHaveLength(1);
   expect(uploads[0]).toMatch(/^multipart\/form-data; boundary=/);
 });
+
+test("typed pack-size values survive a barcode change on the same product", async ({ page }) => {
+  const product = makeProduct();
+  await stub(page, "products/p1", 200, product, "GET");
+  await capture(page, "variants/v1/barcodes/generate", 200, { barcode: "2000000000015" });
+  await page.goto("/admin/catalog/products/p1");
+  const extras = page.getByTestId("variant-extras");
+  await page.getByLabel(/^Description/).fill("Unsaved note");
+  await extras.getByLabel("Unit").selectOption("u-sack");
+  await extras.getByLabel("How many kg").fill("25");
+  await extras.getByLabel("Pack price").fill("1900");
+
+  const refetch = page.waitForResponse((r) => r.url().endsWith("/api/v1/products/p1"));
+  await extras.getByRole("button", { name: "Generate" }).click();
+  await refetch;
+
+  await expect(extras.getByLabel("Unit")).toHaveValue("u-sack");
+  await expect(extras.getByLabel("How many kg")).toHaveValue("25");
+  await expect(extras.getByLabel("Pack price")).toHaveValue("1900.00");
+  await expect(extras.getByRole("button", { name: "Add" }).last()).toBeEnabled();
+  await expect(page.getByLabel(/^Description/)).toHaveValue("Unsaved note");
+});
