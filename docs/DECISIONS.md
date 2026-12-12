@@ -91,6 +91,7 @@ A record of the choices that shape the system, with the reasons, so they are not
 | D-076 | Hosting for now: Vercel, Render and Neon | Accepted |
 | D-077 | Ruleset for `main` now, approvals later | Accepted |
 | D-078 | Development: only PostgreSQL in Docker | Accepted |
+| D-079 | Every shop has Bangla and English; Bangla by default | Accepted |
 
 ---
 
@@ -1048,6 +1049,15 @@ A record of the choices that shape the system, with the reasons, so they are not
 **Decision:** In development, Docker runs only PostgreSQL 17 (`make up`). Django runs on the developer's machine with uv (`make run`, `make migrate`, `make test`). The Django container stays in `infra/docker-compose.yml` behind the profile `backend` (`make up-backend`) for anyone who cannot run uv locally. Comments in `backend/.env.example` sit on their own lines, because Docker's env-file reader takes a comment after an empty value as the value.
 
 **Consequences:** Faster reloads, a local debugger, and one less container to keep in step. Staging and production still run the production image (D-076).
+
+---
+
+## D-079: Every shop has Bangla and English; Bangla by default
+**Status:** Accepted (Ragib, B1-01).
+
+**Decision:** Every shop works in both Bangla (`bn`) and English (`en`); a user can switch at any time. `shops.default_language` only picks the language the shop's screens open in and the API's message language when `Accept-Language` is absent. It defaults to `bn` when a shop is created without one. Receipts still print in English for now (D-040).
+
+**Consequences:** No per-shop setting turns a language off. Names on receipts keep both `name` and `name_bn` (CLAUDE.md).
 
 ---
 
