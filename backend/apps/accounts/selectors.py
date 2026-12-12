@@ -1,1 +1,159 @@
 """Read queries of the accounts app, for other apps and views."""
+
+from dataclasses import dataclass
+from typing import Any
+from uuid import UUID
+
+from django.db import connection
+
+from apps.accounts.models import (
+    AuthSession,
+    Branch,
+    Membership,
+    MembershipBranch,
+    Register,
+    RolePermission,
+)
+from apps.core.tenancy import set_shop_context
+
+
+@dataclass(frozen=True)
+class MembershipRow:
+    """One of a user's memberships, as the D-031 lookup returns it before any shop context."""
+
+    membership_id: UUID
+    membership_status: str
+    all_branches: bool
+    shop_id: UUID
+    shop_name: str
+    shop_name_bn: str
+    shop_type: str
+    shop_status: str
+    role_id: UUID
+    role_name: str
+    role_is_owner: bool
+
+    @property
+    def usable(self) -> bool:
+        """The member may work in this shop now."""
+        return self.membership_status == "active" and self.shop_status == "active"
+
+
+def user_memberships(user_id: UUID) -> list[MembershipRow]:
+    """All memberships of one user, through the SECURITY DEFINER lookup (D-031). Works without a
+    shop context; returns nothing about other users."""
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT * FROM auth_user_memberships(%s)", [user_id])
+        return [MembershipRow(*row) for row in cursor.fetchall()]
+
+
+def usable_membership(user_id: UUID, membership_id: UUID) -> MembershipRow | None:
+    """The user's membership with this ID if it is active in an active shop, else None."""
+    for row in user_memberships(user_id):
+        if row.membership_id == membership_id and row.usable:
+            return row
+    return None
+
+
+def session_by_token_hash(token_hash: str) -> AuthSession | None:
+    return AuthSession.objects.select_related("user").filter(token_hash=token_hash).first()
+
+
+def allowed_branches(membership: Membership) -> list[Branch]:
+    """Active branches the member may work in. Needs the membership's shop in the context."""
+    branches = Branch.objects.filter(shop_id=membership.shop_id, status=Branch.Status.ACTIVE)
+    if not membership.all_branches:
+        allowed = MembershipBranch.objects.filter(membership=membership).values("branch_id")
+        branches = branches.filter(id__in=allowed)
+    return list(branches.order_by("code"))
+
+
+def membership_choices(user_id: UUID) -> list[dict[str, Any]]:
+    """`auth.memberships`: the shops, branches and registers the user may choose as a context.
+
+    Must run inside a transaction: it opens the user's own shops (from the verified D-031 lookup,
+    never from client input) to read their branches and registers under RLS.
+    """
+    rows = [row for row in user_memberships(user_id) if row.usable]
+    if not rows:
+        return []
+    set_shop_context([row.shop_id for row in rows])
+    members = {
+        m.id: m for m in Membership.objects.filter(id__in=[row.membership_id for row in rows])
+    }
+    result = []
+    for row in rows:
+        branches = allowed_branches(members[row.membership_id])
+        registers = Register.objects.filter(
+            branch__in=branches, status=Register.Status.ACTIVE
+        ).order_by("code")
+        result.append(
+            {
+                "membership_id": row.membership_id,
+                "shop": {"id": row.shop_id, "name": row.shop_name, "type": row.shop_type},
+                "role": {"id": row.role_id, "name": row.role_name},
+                "all_branches": row.all_branches,
+                "branches": [{"id": b.id, "name": b.name} for b in branches],
+                "registers": [
+                    {"id": r.id, "name": r.name, "branch_id": r.branch_id} for r in registers
+                ],
+            }
+        )
+    return result
+
+
+def permission_codes(role_id: UUID) -> list[str]:
+    return sorted(
+        RolePermission.objects.filter(role_id=role_id).values_list("permission__code", flat=True)
+    )
+
+
+def me(session: AuthSession) -> dict[str, Any]:
+    """`auth.me`: the user and the session's context (null before one is chosen). The context's
+    shop must already be set for the transaction (the authentication class does that)."""
+    user = session.user
+    data: dict[str, Any] = {
+        "user": {
+            "id": user.id,
+            "full_name": user.full_name,
+            "phone": user.phone,
+            "is_platform_admin": user.is_platform_admin,
+            "must_change_password": user.must_change_password,
+        },
+        "context": None,
+    }
+    if session.membership_id is None:
+        return data
+    membership = Membership.objects.select_related("role", "shop", "shop__shop_type").get(
+        id=session.membership_id
+    )
+    shop, role = membership.shop, membership.role
+    branch = Branch.objects.filter(id=session.branch_id).first() if session.branch_id else None
+    register = (
+        Register.objects.filter(id=session.register_id).first() if session.register_id else None
+    )
+    data["context"] = {
+        "shop": {
+            "id": shop.id,
+            "name": shop.name,
+            "name_bn": shop.name_bn,
+            "type": shop.shop_type.code,
+            "currency_code": shop.currency_code,
+            "timezone": shop.timezone,
+            "default_language": shop.default_language,
+            "enabled_modules": shop.enabled_modules,
+            "bin_number": shop.bin_number,
+            "terms_accepted": shop.terms_accepted_at is not None,
+        },
+        "branch": {"id": branch.id, "name": branch.name} if branch else None,
+        "register": {"id": register.id, "name": register.name} if register else None,
+        "role": {
+            "id": role.id,
+            "name": role.name,
+            "max_discount_percent": role.max_discount_percent,
+            "is_owner": role.is_owner,
+        },
+        "permissions": permission_codes(role.id),
+        "open_shift_id": None,  # shifts arrive in B1-04
+    }
+    return data

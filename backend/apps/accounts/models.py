@@ -48,7 +48,7 @@ class User(AbstractBaseUser, BaseModel):
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.ACTIVE)
 
     # Not in the design; sessions record activity in auth_sessions.last_seen_at (D-020).
-    last_login = None  # type: ignore[assignment]
+    last_login = None
 
     USERNAME_FIELD = "phone"
     EMAIL_FIELD = "email"
@@ -305,3 +305,44 @@ class MembershipBranch(TenantModel):
                 fields=["shop", "membership", "branch"], name="membership_branches_unique"
             ),
         ]
+
+
+class AuthSession(BaseModel):
+    """A server-side login session (DATA-DICTIONARY 1.11, D-020). Global table: it is looked up
+    by token hash before the shop is known. Only the SHA-256 hash of the token is stored; the
+    token itself is never stored or logged. It carries the chosen context (membership, branch,
+    register), which is where every request's tenant comes from (rule 2)."""
+
+    class ClientType(models.TextChoices):
+        TERMINAL = "terminal", _("Terminal")
+        WEB = "web", _("Web")
+        PLATFORM = "platform", _("Platform")
+        MOBILE = "mobile", _("Mobile")
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="sessions")
+    membership = models.ForeignKey(
+        Membership, on_delete=models.CASCADE, null=True, blank=True, related_name="+"
+    )
+    branch = models.ForeignKey(
+        Branch, on_delete=models.CASCADE, null=True, blank=True, related_name="+"
+    )
+    register = models.ForeignKey(
+        Register, on_delete=models.CASCADE, null=True, blank=True, related_name="+"
+    )
+    token_hash = models.CharField(max_length=64, unique=True)
+    client_type = models.CharField(max_length=10, choices=ClientType.choices)
+    last_seen_at = models.DateTimeField()
+    ip_address = models.CharField(max_length=45, blank=True, default="")
+    user_agent = models.CharField(max_length=300, blank=True, default="")
+    expires_at = models.DateTimeField()
+    revoked_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "auth_sessions"
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(client_type__in=["terminal", "web", "platform", "mobile"]),
+                name="auth_sessions_client_type_valid",
+            ),
+        ]
+        indexes = [models.Index(fields=["user", "revoked_at"], name="auth_sessions_user_idx")]

@@ -1,0 +1,53 @@
+"""Who may call an API view (CONTRACTS.md: `public`, "any session", `any`).
+
+- `HasShopContext` (the default): a signed-in user who has chosen a shop context, with no
+  pending forced password change.
+- `IsSignedIn`: any session, before or after choosing a context (`auth.memberships`,
+  `auth.context`, `auth.logout_all`).
+- `IsSignedInMayChangePassword`: also allowed while a password change is pending (`auth.me`,
+  `auth.change_password`, `auth.logout`, D-063).
+"""
+
+from typing import Any
+
+from rest_framework import status
+from rest_framework.exceptions import NotAuthenticated
+from rest_framework.permissions import BasePermission
+from rest_framework.request import Request
+
+from apps.core.errors import ApiError
+
+
+def _signed_in(request: Request) -> bool:
+    if request.user is None or request.auth is None:
+        raise NotAuthenticated("Sign in first.")
+    return True
+
+
+class IsSignedInMayChangePassword(BasePermission):
+    def has_permission(self, request: Request, view: Any) -> bool:
+        return _signed_in(request)
+
+
+class IsSignedIn(BasePermission):
+    def has_permission(self, request: Request, view: Any) -> bool:
+        _signed_in(request)
+        if request.user.must_change_password:
+            raise ApiError(
+                "AUTH_PASSWORD_CHANGE_REQUIRED",
+                "Set a new password first.",
+                status.HTTP_403_FORBIDDEN,
+            )
+        return True
+
+
+class HasShopContext(IsSignedIn):
+    def has_permission(self, request: Request, view: Any) -> bool:
+        super().has_permission(request, view)
+        if request.auth.membership_id is None:
+            raise ApiError(
+                "AUTH_CONTEXT_REQUIRED",
+                "Choose a shop and branch first.",
+                status.HTTP_401_UNAUTHORIZED,
+            )
+        return True
