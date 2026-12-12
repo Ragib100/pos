@@ -114,8 +114,9 @@ erDiagram
         text code UK "sale.create, product.price.update"
     }
     role_permissions {
-        uuid role_id PK, FK
-        uuid permission_id PK, FK
+        uuid id PK
+        uuid role_id FK "UK with shop_id, permission_id"
+        uuid permission_id FK
         uuid shop_id FK
     }
     memberships {
@@ -125,8 +126,9 @@ erDiagram
         uuid role_id FK
     }
     membership_branches {
-        uuid membership_id PK, FK
-        uuid branch_id PK, FK
+        uuid id PK
+        uuid membership_id FK "UK with shop_id, branch_id"
+        uuid branch_id FK
         uuid shop_id FK
     }
     auth_sessions {
@@ -155,7 +157,7 @@ erDiagram
 
 **Rules**
 - `UNIQUE (shop_id, user_id)` on `memberships`: one membership per user per shop.
-- Owners are memberships whose role has `is_owner = true`. A shop may have many. **At least one active owner per shop** is enforced by the application (and a deferred trigger in SQL).
+- Owners are memberships whose role has `is_owner = true`. A shop may have many. **At least one active owner per shop** is enforced by a deferred constraint trigger (`accounts_require_active_owner`, checked at commit, so an owner can be handed over in one transaction) and by the application, which returns `LAST_OWNER`.
 - If `all_branches = false`, access is limited to rows in `membership_branches`.
 - Roles are **per shop** (owner can customize, requirements section 3.3). `role_permissions` carries `shop_id` so RLS applies. `permissions` is a global catalog. `shop_types` and `permissions` are **not** tenant tables (no RLS by `shop_id`).
 - The PIN is stored on the **membership** (per shop). PIN login is only accepted from a registered device (`registers.device_token_hash`, only the hash of the device code is stored, D-033), with lockout.

@@ -129,10 +129,10 @@ Companion to `ER-DIAGRAM.md`. For each of the **73 tables** it explains **why th
 |---|---|---|
 | id | uuid PK | Role identifier |
 | shop_id | uuid FK | Shop that owns the role |
-| name | text | Role name |
+| name | text | Role name, unique within the shop |
 | is_owner | boolean | True for the full-control owner role |
 | is_system | boolean | Seeded default role that cannot be deleted |
-| max_discount_percent | numeric | Highest manual discount this role may give without approval |
+| max_discount_percent | numeric | Highest manual discount this role may give without approval (0 to 100) |
 
 ## 1.7 `permissions`
 **Why:** The fixed list of actions the system can control (create sale, change price, void bill). Roles are built from these. Global.
@@ -140,7 +140,7 @@ Companion to `ER-DIAGRAM.md`. For each of the **73 tables** it explains **why th
 | Column | Type | Description |
 |---|---|---|
 | id | uuid PK | Permission identifier |
-| code | text UK | Machine name, e.g. `sale.create`, `product.price.update` |
+| code | text UK | Machine name, e.g. `sale.create`, `product.price.update`. Its first part is the permission's area in the API (`sale`). |
 | description | text | Human-readable explanation |
 
 ## 1.8 `role_permissions`
@@ -148,8 +148,9 @@ Companion to `ER-DIAGRAM.md`. For each of the **73 tables** it explains **why th
 
 | Column | Type | Description |
 |---|---|---|
-| role_id | uuid PK, FK | The role |
-| permission_id | uuid PK, FK | The permission granted |
+| id | uuid PK | Row identifier (like every table) |
+| role_id | uuid FK | The role; `UNIQUE (shop_id, role_id, permission_id)` |
+| permission_id | uuid FK | The permission granted |
 | shop_id | uuid FK | Shop of the role (kept on the row so RLS applies) |
 | requires_approval | boolean | If true, the action needs a manager PIN even for this role |
 
@@ -174,8 +175,9 @@ Companion to `ER-DIAGRAM.md`. For each of the **73 tables** it explains **why th
 
 | Column | Type | Description |
 |---|---|---|
-| membership_id | uuid PK, FK | The membership |
-| branch_id | uuid PK, FK | A branch this member may access |
+| id | uuid PK | Row identifier (like every table) |
+| membership_id | uuid FK | The membership; `UNIQUE (shop_id, membership_id, branch_id)` |
+| branch_id | uuid FK | A branch this member may access |
 | shop_id | uuid FK | Shop (kept on the row so RLS applies) |
 
 ## 1.11 `auth_sessions`
