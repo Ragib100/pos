@@ -5,6 +5,7 @@ import re
 import secrets
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
@@ -19,9 +20,13 @@ from django.utils import timezone
 from apps.accounts.models import (
     Approval,
     AuthSession,
+    Branch,
     Membership,
+    MembershipBranch,
+    Permission,
     Register,
     Role,
+    RolePermission,
     Shop,
     ShopType,
     User,
@@ -32,6 +37,7 @@ from apps.accounts.selectors import (
     pin_member,
     register_by_device_hash,
     usable_membership,
+    user_memberships,
 )
 from apps.audit.services import record
 from apps.core.tenancy import set_shop_context, shop_context
@@ -454,7 +460,9 @@ def _owner_role(shop: Shop) -> Role:
     return role
 
 
-def _owner_user(phone: str, full_name: str, email: str | None, password: str | None) -> User:
+def _find_or_create_user(
+    phone: str, full_name: str, email: str | None, password: str | None
+) -> User:
     """The user with this phone, or a new one. An existing user keeps their password."""
     user = User.objects.filter(phone=phone).first()
     if user is not None:
@@ -500,7 +508,7 @@ def platform_create_shop(
         **shop_fields,
     )
     _platform_context(shop.id)
-    user = _owner_user(
+    user = _find_or_create_user(
         owner["phone"], owner.get("full_name", ""), owner.get("email"), owner.get("password")
     )
     membership = _make_owner(shop, user)
@@ -587,7 +595,7 @@ def platform_add_owner(
     if shop is None:
         raise NotFound("No such shop.")
     _platform_context(shop.id)
-    user = _owner_user(
+    user = _find_or_create_user(
         owner["phone"], owner.get("full_name", ""), owner.get("email"), owner.get("password")
     )
     membership = _make_owner(shop, user)
@@ -657,3 +665,409 @@ def platform_unlock_user(actor: User, phone: str, ip_address: str = "") -> None:
     record(
         "user.unlock", "user", user.id, actor_user_id=actor.id, shop_id=None, ip_address=ip_address
     )
+
+
+# ---- Shop admin (API.md 4.4) -----------------------------------------------------------------
+# All of these run in the request transaction with the actor's shop in the context, and write an
+# audit row. `Actor` is the signed-in member doing the change (D-081 guards use it).
+
+
+class Conflict(Exception):
+    """A unique value is taken, or the record is in the wrong state (`CONFLICT`, 409)."""
+
+
+class LastOwner(Exception):
+    """The change would leave the shop without an active owner (`LAST_OWNER`, rule 10)."""
+
+
+class Forbidden(Exception):
+    """Allowed by the permission code but not for this actor (`PERMISSION_DENIED`, D-081)."""
+
+
+@dataclass(frozen=True)
+class Actor:
+    user: User
+    membership: Membership
+    branch_id: UUID | None
+    ip_address: str = ""
+
+    @property
+    def shop_id(self) -> UUID:
+        return self.membership.shop_id
+
+    @property
+    def is_owner(self) -> bool:
+        return self.membership.role.is_owner
+
+
+def _audit(
+    actor: Actor,
+    action: str,
+    entity_type: str,
+    entity_id: UUID,
+    old: dict[str, Any] | None = None,
+    new: dict[str, Any] | None = None,
+) -> None:
+    record(
+        action,
+        entity_type,
+        entity_id,
+        actor_user_id=actor.user.id,
+        shop_id=actor.shop_id,
+        branch_id=actor.branch_id,
+        old_data=old,
+        new_data=new,
+        ip_address=actor.ip_address,
+    )
+
+
+def _jsonable(values: dict[str, Any]) -> dict[str, Any]:
+    return {k: (str(v) if isinstance(v, (UUID, Decimal)) else v) for k, v in values.items()}
+
+
+def _apply(obj: Any, changes: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Set the changed fields; returns (old, new) values for the audit row."""
+    old = {}
+    new = {}
+    for key, value in changes.items():
+        if getattr(obj, key) != value:
+            old[key] = getattr(obj, key)
+            new[key] = value
+            setattr(obj, key, value)
+    return _jsonable(old), _jsonable(new)
+
+
+# Branches -----------------------------------------------------------------------------------
+
+
+def create_branch(actor: Actor, fields: dict[str, Any]) -> Branch:
+    if Branch.objects.filter(shop_id=actor.shop_id, code=fields["code"]).exists():
+        raise Conflict("A branch with this code already exists.")
+    branch = Branch.objects.create(shop_id=actor.shop_id, **fields)
+    _audit(actor, "branch.create", "branch", branch.id, new=_jsonable(fields))
+    return branch
+
+
+def update_branch(actor: Actor, branch: Branch, changes: dict[str, Any]) -> Branch:
+    code = changes.get("code")
+    if (
+        code
+        and code != branch.code
+        and Branch.objects.filter(shop_id=actor.shop_id, code=code).exists()
+    ):
+        raise Conflict("A branch with this code already exists.")
+    old, new = _apply(branch, changes)
+    if new:
+        branch.save()
+        _audit(actor, "branch.update", "branch", branch.id, old, new)
+    return branch
+
+
+# Registers ----------------------------------------------------------------------------------
+
+
+def _register_code_taken(shop_id: UUID, branch_id: UUID, code: str, exclude: UUID | None) -> bool:
+    registers = Register.objects.filter(shop_id=shop_id, branch_id=branch_id, code=code)
+    if exclude is not None:
+        registers = registers.exclude(id=exclude)
+    return registers.exists()
+
+
+def create_register(actor: Actor, fields: dict[str, Any]) -> tuple[Register, str]:
+    """A new register and its device code, shown once (D-033)."""
+    if _register_code_taken(actor.shop_id, fields["branch_id"], fields["code"], None):
+        raise Conflict("A register with this code already exists in the branch.")
+    code, code_hash = new_device_code()
+    register = Register.objects.create(shop_id=actor.shop_id, device_token_hash=code_hash, **fields)
+    _audit(actor, "register.create", "register", register.id, new=_jsonable(fields))
+    return register, code
+
+
+def update_register(actor: Actor, register: Register, changes: dict[str, Any]) -> Register:
+    branch_id = changes.get("branch_id", register.branch_id)
+    code = changes.get("code", register.code)
+    if _register_code_taken(actor.shop_id, branch_id, code, register.id):
+        raise Conflict("A register with this code already exists in the branch.")
+    old, new = _apply(register, changes)
+    if new:
+        register.save()
+        _audit(actor, "register.update", "register", register.id, old, new)
+    return register
+
+
+def rotate_register_device(actor: Actor, register: Register) -> str:
+    code = rotate_device_code(register)
+    _audit(actor, "register.rotate_device", "register", register.id)
+    return code
+
+
+# Roles and permissions (D-081 guards) -------------------------------------------------------
+
+
+def _check_grantable(actor: Actor, codes: set[str], role: Role | None) -> None:
+    if actor.is_owner:
+        return
+    if role is not None and role.id == actor.membership.role_id:
+        raise Forbidden("You cannot change your own role.")
+    held = set(
+        RolePermission.objects.filter(role_id=actor.membership.role_id).values_list(
+            "permission__code", flat=True
+        )
+    )
+    if codes - held:
+        raise Forbidden("You can only grant permissions you have yourself.")
+
+
+def _set_role_permissions(role: Role, grants: list[dict[str, Any]]) -> list[str]:
+    codes = [g["code"] for g in grants]
+    known = {p.code: p for p in Permission.objects.filter(code__in=codes)}
+    unknown = sorted(set(codes) - set(known))
+    if unknown:
+        raise InvalidInput("permissions", f"Unknown permission codes: {', '.join(unknown)}.")
+    RolePermission.objects.filter(role=role).delete()
+    RolePermission.objects.bulk_create(
+        RolePermission(
+            shop_id=role.shop_id,
+            role=role,
+            permission=known[g["code"]],
+            requires_approval=g.get("requires_approval", False),
+        )
+        for g in grants
+    )
+    return sorted(codes)
+
+
+def create_role(actor: Actor, fields: dict[str, Any]) -> Role:
+    grants = fields.pop("permissions")
+    _check_grantable(actor, {g["code"] for g in grants}, None)
+    if Role.objects.filter(shop_id=actor.shop_id, name=fields["name"]).exists():
+        raise Conflict("A role with this name already exists.")
+    role = Role.objects.create(shop_id=actor.shop_id, **fields)
+    codes = _set_role_permissions(role, grants)
+    _audit(actor, "role.create", "role", role.id, new={**_jsonable(fields), "permissions": codes})
+    return role
+
+
+def update_role(actor: Actor, role: Role, changes: dict[str, Any]) -> Role:
+    grants = changes.pop("permissions", None)
+    codes = {g["code"] for g in grants} if grants is not None else set()
+    _check_grantable(actor, codes, role)
+    name = changes.get("name")
+    if (
+        name
+        and name != role.name
+        and Role.objects.filter(shop_id=actor.shop_id, name=name).exists()
+    ):
+        raise Conflict("A role with this name already exists.")
+    old, new = _apply(role, changes)
+    if new:
+        role.save()
+    if grants is not None:
+        old["permissions"] = sorted(
+            RolePermission.objects.filter(role=role).values_list("permission__code", flat=True)
+        )
+        new["permissions"] = _set_role_permissions(role, grants)
+    if new:
+        _audit(actor, "role.update", "role", role.id, old, new)
+    return role
+
+
+def delete_role(actor: Actor, role: Role) -> None:
+    _check_grantable(actor, set(), role)
+    if role.is_system:
+        raise Conflict("Default roles cannot be deleted.")
+    if Membership.objects.filter(role=role).exists():
+        raise Conflict("Move this role's members to another role first.")
+    _audit(actor, "role.delete", "role", role.id, old={"name": role.name})
+    role.delete()
+
+
+# Members (rule 10, D-063, D-081) ------------------------------------------------------------
+
+
+def _other_active_owner_exists(membership: Membership) -> bool:
+    return (
+        Membership.objects.filter(
+            shop_id=membership.shop_id, status=Membership.Status.ACTIVE, role__is_owner=True
+        )
+        .exclude(id=membership.id)
+        .exists()
+    )
+
+
+def _guard_owner_change(actor: Actor, membership: Membership | None, new_role: Role | None) -> None:
+    touches_owner = (membership is not None and membership.role.is_owner) or (
+        new_role is not None and new_role.is_owner
+    )
+    if touches_owner and not actor.is_owner:
+        raise Forbidden("Only an owner can change owners.")
+
+
+def _set_member_branches(
+    membership: Membership, all_branches: bool, branch_ids: list[UUID]
+) -> None:
+    MembershipBranch.objects.filter(membership=membership).delete()
+    if all_branches:
+        return
+    branches = list(Branch.objects.filter(shop_id=membership.shop_id, id__in=branch_ids))
+    if len(branches) != len(set(branch_ids)):
+        raise InvalidInput("branch_ids", "Unknown branch.")
+    MembershipBranch.objects.bulk_create(
+        MembershipBranch(shop_id=membership.shop_id, membership=membership, branch=b)
+        for b in branches
+    )
+
+
+def create_member(actor: Actor, fields: dict[str, Any]) -> Membership:
+    """`members.create`: a new account, or a membership for an existing one (whose password is
+    ignored). A removed member is brought back. Nothing about other shops is revealed."""
+    role = Role.objects.filter(id=fields["role_id"]).first()
+    if role is None:
+        raise InvalidInput("role_id", "Unknown role.")
+    _guard_owner_change(actor, None, role)
+    user = _find_or_create_user(
+        fields["phone"], fields.get("full_name", ""), fields.get("email"), fields.get("password")
+    )
+    membership = Membership.objects.filter(shop_id=actor.shop_id, user=user).first()
+    if membership is not None and membership.status != Membership.Status.REMOVED:
+        raise Conflict("This person is already a member of the shop.")
+    if membership is None:
+        membership = Membership.objects.create(
+            shop_id=actor.shop_id, user=user, role=role, all_branches=fields["all_branches"]
+        )
+    else:
+        membership.role = role
+        membership.all_branches = fields["all_branches"]
+        membership.status = Membership.Status.ACTIVE
+        membership.save()
+    _set_member_branches(membership, fields["all_branches"], fields.get("branch_ids", []))
+    if fields.get("pin"):
+        _set_member_pin(membership, fields["pin"])
+    _audit(
+        actor,
+        "member.create",
+        "membership",
+        membership.id,
+        new={
+            "user_id": str(user.id),
+            "role_id": str(role.id),
+            "all_branches": fields["all_branches"],
+        },
+    )
+    return membership
+
+
+def update_member(actor: Actor, membership: Membership, changes: dict[str, Any]) -> Membership:
+    new_role = None
+    if "role_id" in changes:
+        new_role = Role.objects.filter(id=changes["role_id"]).first()
+        if new_role is None:
+            raise InvalidInput("role_id", "Unknown role.")
+    _guard_owner_change(actor, membership, new_role)
+    loses_owner = (
+        membership.role.is_owner
+        and membership.status == Membership.Status.ACTIVE
+        and (
+            (new_role is not None and not new_role.is_owner)
+            or changes.get("status", Membership.Status.ACTIVE) != Membership.Status.ACTIVE
+        )
+    )
+    if loses_owner and not _other_active_owner_exists(membership):
+        raise LastOwner("A shop must keep at least one active owner.")
+    branch_ids = changes.pop("branch_ids", None)
+    old, new = _apply(membership, changes)
+    if new:
+        membership.save()
+    if branch_ids is not None or "all_branches" in changes:
+        current = list(
+            MembershipBranch.objects.filter(membership=membership).values_list(
+                "branch_id", flat=True
+            )
+        )
+        _set_member_branches(
+            membership, membership.all_branches, branch_ids if branch_ids is not None else current
+        )
+        new["branch_ids"] = [str(b) for b in (branch_ids or [])]
+    if new:
+        _audit(actor, "member.update", "membership", membership.id, old, new)
+    return membership
+
+
+def remove_member(actor: Actor, membership: Membership) -> None:
+    """`members.delete`: the membership becomes `removed` (never deleted) and the member's
+    sessions in this shop end on their next request (the authentication class checks it)."""
+    _guard_owner_change(actor, membership, None)
+    if (
+        membership.role.is_owner
+        and membership.status == Membership.Status.ACTIVE
+        and not _other_active_owner_exists(membership)
+    ):
+        raise LastOwner("A shop must keep at least one active owner.")
+    old_status = membership.status
+    membership.status = Membership.Status.REMOVED
+    membership.save(update_fields=["status", "updated_at"])
+    AuthSession.objects.filter(membership=membership, revoked_at__isnull=True).update(
+        revoked_at=timezone.now()
+    )
+    _audit(
+        actor,
+        "member.remove",
+        "membership",
+        membership.id,
+        {"status": old_status},
+        {"status": "removed"},
+    )
+
+
+def _set_member_pin(membership: Membership, pin: str) -> None:
+    if not _PIN.fullmatch(pin):
+        raise PinNotValid("A PIN has 4 to 6 digits.")
+    membership.pin_hash = make_password(pin)
+    membership.failed_pin_count = 0
+    membership.pin_locked_until = None
+    membership.save(update_fields=["pin_hash", "failed_pin_count", "pin_locked_until"])
+
+
+def set_member_pin(actor: Actor, membership: Membership, pin: str) -> None:
+    _guard_owner_change(actor, membership, None)
+    _set_member_pin(membership, pin)
+    _audit(actor, "member.set_pin", "membership", membership.id)
+
+
+def unlock_member_pin(actor: Actor, membership: Membership) -> None:
+    membership.failed_pin_count = 0
+    membership.pin_locked_until = None
+    membership.save(update_fields=["failed_pin_count", "pin_locked_until"])
+    _audit(actor, "member.unlock_pin", "membership", membership.id)
+
+
+def reset_member_password(actor: Actor, membership: Membership) -> str:
+    """`members.reset_password` (D-063, D-081): a temporary password for a member who belongs to
+    no other shop and is not a platform admin; otherwise platform support must do it."""
+    _guard_owner_change(actor, membership, None)
+    user = User.objects.select_for_update().get(id=membership.user_id)
+    elsewhere = [
+        row
+        for row in user_memberships(user.id)
+        if row.shop_id != membership.shop_id and row.membership_status != "removed"
+    ]
+    if user.is_platform_admin or elsewhere:
+        raise Conflict("This person also uses other shops; ask platform support to reset it.")
+    password = temporary_password()
+    user.set_password(password)
+    user.must_change_password = True
+    user.failed_login_count = 0
+    user.lockout_count = 0
+    user.locked_until = None
+    user.save(
+        update_fields=[
+            "password",
+            "must_change_password",
+            "failed_login_count",
+            "lockout_count",
+            "locked_until",
+        ]
+    )
+    revoke_user_sessions(user)
+    _audit(actor, "member.reset_password", "membership", membership.id)
+    return password

@@ -210,6 +210,12 @@ SPECTACULAR_SETTINGS = {
     "TITLE": "POS API",
     "VERSION": "1.0.0",
     "SERVE_INCLUDE_SCHEMA": False,
+    # Clear names for the status choice sets in the generated TypeScript types.
+    "ENUM_NAME_OVERRIDES": {
+        "ActiveInactiveStatusEnum": "apps.accounts.models.Branch.Status",
+        "ActiveSuspendedStatusEnum": ["active", "suspended"],
+        "MembershipStatusEnum": ["active", "suspended", "removed"],
+    },
 }
 
 # Logs go to stdout for Docker to collect (D-055). Never log tokens or passwords (D-020).

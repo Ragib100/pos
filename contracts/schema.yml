@@ -365,6 +365,107 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/branches:
+    get:
+      operationId: branches_list
+      description: |-
+        A view whose methods need different permission codes: `codes = {"POST": "x.manage"}`;
+        a method without a code needs only a shop context.
+      parameters:
+      - in: query
+        name: q
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          enum:
+          - active
+          - inactive
+          type: string
+          minLength: 1
+        description: |-
+          * `active` - Active
+          * `inactive` - Inactive
+      tags:
+      - shop admin
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/BranchOut'
+          description: ''
+    post:
+      operationId: branches_create
+      description: |-
+        A view whose methods need different permission codes: `codes = {"POST": "x.manage"}`;
+        a method without a code needs only a shop context.
+      tags:
+      - shop admin
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BranchIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/BranchIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/BranchIn'
+        required: true
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BranchOut'
+          description: ''
+  /api/v1/branches/{branch_id}:
+    patch:
+      operationId: branches_update
+      description: |-
+        A view whose methods need different permission codes: `codes = {"POST": "x.manage"}`;
+        a method without a code needs only a shop context.
+      parameters:
+      - in: path
+        name: branch_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - shop admin
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedBranchIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedBranchIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedBranchIn'
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BranchOut'
+          description: ''
   /api/v1/health/live:
     get:
       operationId: health_live
@@ -400,6 +501,262 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HealthReady'
+          description: ''
+  /api/v1/members:
+    get:
+      operationId: members_list
+      description: |-
+        A view whose methods need different permission codes: `codes = {"POST": "x.manage"}`;
+        a method without a code needs only a shop context.
+      parameters:
+      - in: query
+        name: branch_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: q
+        schema:
+          type: string
+      - in: query
+        name: role_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: status
+        schema:
+          enum:
+          - active
+          - suspended
+          - removed
+          type: string
+          minLength: 1
+        description: |-
+          * `active` - Active
+          * `suspended` - Suspended
+          * `removed` - Removed
+      tags:
+      - shop admin
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MemberOut'
+          description: ''
+    post:
+      operationId: members_create
+      description: |-
+        A view whose methods need different permission codes: `codes = {"POST": "x.manage"}`;
+        a method without a code needs only a shop context.
+      tags:
+      - shop admin
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MemberCreate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/MemberCreate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/MemberCreate'
+        required: true
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemberOut'
+          description: ''
+  /api/v1/members/{member_id}:
+    get:
+      operationId: members_get
+      description: |-
+        A view whose methods need different permission codes: `codes = {"POST": "x.manage"}`;
+        a method without a code needs only a shop context.
+      parameters:
+      - in: path
+        name: member_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - shop admin
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemberOut'
+          description: ''
+    patch:
+      operationId: members_update
+      description: |-
+        A view whose methods need different permission codes: `codes = {"POST": "x.manage"}`;
+        a method without a code needs only a shop context.
+      parameters:
+      - in: path
+        name: member_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - shop admin
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedMemberUpdate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedMemberUpdate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedMemberUpdate'
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemberOut'
+          description: ''
+    delete:
+      operationId: members_delete
+      description: |-
+        A view whose methods need different permission codes: `codes = {"POST": "x.manage"}`;
+        a method without a code needs only a shop context.
+      parameters:
+      - in: path
+        name: member_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - shop admin
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/members/{member_id}/pin:
+    put:
+      operationId: members_set_pin
+      description: |-
+        A view whose methods need different permission codes: `codes = {"POST": "x.manage"}`;
+        a method without a code needs only a shop context.
+      parameters:
+      - in: path
+        name: member_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - shop admin
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MemberPin'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/MemberPin'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/MemberPin'
+        required: true
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/members/{member_id}/reset-password:
+    post:
+      operationId: members_reset_password
+      description: |-
+        A view whose methods need different permission codes: `codes = {"POST": "x.manage"}`;
+        a method without a code needs only a shop context.
+      parameters:
+      - in: path
+        name: member_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - shop admin
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TemporaryPasswordOut'
+          description: ''
+  /api/v1/members/{member_id}/unlock-pin:
+    post:
+      operationId: members_unlock_pin
+      description: |-
+        A view whose methods need different permission codes: `codes = {"POST": "x.manage"}`;
+        a method without a code needs only a shop context.
+      parameters:
+      - in: path
+        name: member_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - shop admin
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/permissions:
+    get:
+      operationId: permissions_list
+      description: |-
+        A view whose methods need different permission codes: `codes = {"POST": "x.manage"}`;
+        a method without a code needs only a shop context.
+      tags:
+      - shop admin
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PermissionOut'
           description: ''
   /api/v1/platform/shops:
     get:
@@ -671,8 +1028,280 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/registers:
+    get:
+      operationId: registers_list
+      description: |-
+        A view whose methods need different permission codes: `codes = {"POST": "x.manage"}`;
+        a method without a code needs only a shop context.
+      parameters:
+      - in: query
+        name: branch_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: status
+        schema:
+          enum:
+          - active
+          - inactive
+          type: string
+          minLength: 1
+        description: |-
+          * `active` - Active
+          * `inactive` - Inactive
+      tags:
+      - shop admin
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/RegisterOut'
+          description: ''
+    post:
+      operationId: registers_create
+      description: |-
+        A view whose methods need different permission codes: `codes = {"POST": "x.manage"}`;
+        a method without a code needs only a shop context.
+      tags:
+      - shop admin
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RegisterIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RegisterIn'
+        required: true
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegisterCreated'
+          description: ''
+  /api/v1/registers/{register_id}:
+    patch:
+      operationId: registers_update
+      description: |-
+        A view whose methods need different permission codes: `codes = {"POST": "x.manage"}`;
+        a method without a code needs only a shop context.
+      parameters:
+      - in: path
+        name: register_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - shop admin
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedRegisterIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedRegisterIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedRegisterIn'
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegisterOut'
+          description: ''
+  /api/v1/registers/{register_id}/rotate-device:
+    post:
+      operationId: registers_rotate_device
+      description: |-
+        A view whose methods need different permission codes: `codes = {"POST": "x.manage"}`;
+        a method without a code needs only a shop context.
+      parameters:
+      - in: path
+        name: register_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - shop admin
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeviceCodeOut'
+          description: ''
+  /api/v1/roles:
+    get:
+      operationId: roles_list
+      description: |-
+        A view whose methods need different permission codes: `codes = {"POST": "x.manage"}`;
+        a method without a code needs only a shop context.
+      tags:
+      - shop admin
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/RoleOut'
+          description: ''
+    post:
+      operationId: roles_create
+      description: |-
+        A view whose methods need different permission codes: `codes = {"POST": "x.manage"}`;
+        a method without a code needs only a shop context.
+      tags:
+      - shop admin
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RoleIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RoleIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RoleIn'
+        required: true
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoleOut'
+          description: ''
+  /api/v1/roles/{role_id}:
+    get:
+      operationId: roles_get
+      description: |-
+        A view whose methods need different permission codes: `codes = {"POST": "x.manage"}`;
+        a method without a code needs only a shop context.
+      parameters:
+      - in: path
+        name: role_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - shop admin
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoleOut'
+          description: ''
+    patch:
+      operationId: roles_update
+      description: |-
+        A view whose methods need different permission codes: `codes = {"POST": "x.manage"}`;
+        a method without a code needs only a shop context.
+      parameters:
+      - in: path
+        name: role_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - shop admin
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedRoleIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedRoleIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedRoleIn'
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoleOut'
+          description: ''
+    delete:
+      operationId: roles_delete
+      description: |-
+        A view whose methods need different permission codes: `codes = {"POST": "x.manage"}`;
+        a method without a code needs only a shop context.
+      parameters:
+      - in: path
+        name: role_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - shop admin
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '204':
+          description: No response body
 components:
   schemas:
+    ActiveInactiveStatusEnum:
+      enum:
+      - active
+      - inactive
+      type: string
+      description: |-
+        * `active` - Active
+        * `inactive` - Inactive
+    ActiveSuspendedStatusEnum:
+      enum:
+      - active
+      - suspended
+      type: string
+      description: |-
+        * `active` - active
+        * `suspended` - suspended
     AuditLogOut:
       type: object
       properties:
@@ -708,6 +1337,54 @@ components:
       - ip_address
       - new_data
       - old_data
+    BranchIn:
+      type: object
+      properties:
+        code:
+          type: string
+          maxLength: 10
+        name:
+          type: string
+          maxLength: 200
+        address:
+          type: string
+        phone:
+          type: string
+          maxLength: 20
+        bin_number:
+          type: string
+          maxLength: 20
+        status:
+          $ref: '#/components/schemas/ActiveInactiveStatusEnum'
+      required:
+      - code
+      - name
+    BranchOut:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        name:
+          type: string
+        address:
+          type: string
+        phone:
+          type: string
+        bin_number:
+          type: string
+        status:
+          type: string
+      required:
+      - address
+      - bin_number
+      - code
+      - id
+      - name
+      - phone
+      - status
     ChangePasswordRequest:
       type: object
       properties:
@@ -787,6 +1464,25 @@ components:
       - branch
       - register
       - shop
+    DeviceCodeOut:
+      type: object
+      properties:
+        device_code:
+          type: string
+          description: Shown once; the old code stops working
+      required:
+      - device_code
+    Grant:
+      type: object
+      properties:
+        code:
+          type: string
+          maxLength: 100
+        requires_approval:
+          type: boolean
+          default: false
+      required:
+      - code
     HealthLive:
       type: object
       properties:
@@ -850,6 +1546,92 @@ components:
       required:
       - context
       - user
+    MemberCreate:
+      type: object
+      properties:
+        full_name:
+          type: string
+          maxLength: 200
+        phone:
+          type: string
+          maxLength: 20
+        email:
+          type: string
+          format: email
+          nullable: true
+        password:
+          type: string
+          default: ''
+          description: Needed only for a new account; an existing account keeps its
+            password.
+          maxLength: 128
+        role_id:
+          type: string
+          format: uuid
+        all_branches:
+          type: boolean
+          default: false
+        branch_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+        pin:
+          oneOf:
+          - type: string
+            pattern: ^\d{4,6}$
+          - type: string
+            maxLength: 0
+      required:
+      - full_name
+      - phone
+      - role_id
+    MemberOut:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        user:
+          $ref: '#/components/schemas/_MemberUser'
+        role:
+          $ref: '#/components/schemas/_Ref'
+        all_branches:
+          type: boolean
+        branches:
+          type: array
+          items:
+            $ref: '#/components/schemas/_Ref'
+        status:
+          type: string
+        has_pin:
+          type: boolean
+        pin_locked_until:
+          type: string
+          format: date-time
+          nullable: true
+        joined_at:
+          type: string
+          format: date-time
+      required:
+      - all_branches
+      - branches
+      - has_pin
+      - id
+      - joined_at
+      - pin_locked_until
+      - role
+      - status
+      - user
+    MemberPin:
+      type: object
+      properties:
+        pin:
+          type: string
+          description: 4 to 6 digits
+          pattern: ^\d{4,6}$
+      required:
+      - pin
     MembershipOut:
       type: object
       properties:
@@ -928,6 +1710,68 @@ components:
           type: string
           nullable: true
           description: Cursor for more
+    PatchedBranchIn:
+      type: object
+      properties:
+        code:
+          type: string
+          maxLength: 10
+        name:
+          type: string
+          maxLength: 200
+        address:
+          type: string
+        phone:
+          type: string
+          maxLength: 20
+        bin_number:
+          type: string
+          maxLength: 20
+        status:
+          $ref: '#/components/schemas/ActiveInactiveStatusEnum'
+    PatchedMemberUpdate:
+      type: object
+      properties:
+        role_id:
+          type: string
+          format: uuid
+        all_branches:
+          type: boolean
+        branch_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+        status:
+          $ref: '#/components/schemas/ActiveSuspendedStatusEnum'
+    PatchedRegisterIn:
+      type: object
+      properties:
+        branch_id:
+          type: string
+          format: uuid
+        code:
+          type: string
+          maxLength: 10
+        name:
+          type: string
+          maxLength: 100
+        status:
+          $ref: '#/components/schemas/ActiveInactiveStatusEnum'
+    PatchedRoleIn:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 100
+        max_discount_percent:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,4})?$
+        permissions:
+          type: array
+          items:
+            $ref: '#/components/schemas/Grant'
     PatchedShopUpdateRequest:
       type: object
       properties:
@@ -954,6 +1798,19 @@ components:
         name:
           type: string
           maxLength: 200
+    PermissionOut:
+      type: object
+      properties:
+        code:
+          type: string
+        description:
+          type: string
+        area:
+          type: string
+      required:
+      - area
+      - code
+      - description
     PhoneRequest:
       type: object
       properties:
@@ -990,6 +1847,70 @@ components:
           maxLength: 500
       required:
       - reason
+    RegisterCreated:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        branch_id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        name:
+          type: string
+        status:
+          type: string
+        device_code:
+          type: string
+          description: Shown once; only its hash is stored (D-033)
+      required:
+      - branch_id
+      - code
+      - device_code
+      - id
+      - name
+      - status
+    RegisterIn:
+      type: object
+      properties:
+        branch_id:
+          type: string
+          format: uuid
+        code:
+          type: string
+          maxLength: 10
+        name:
+          type: string
+          maxLength: 100
+        status:
+          $ref: '#/components/schemas/ActiveInactiveStatusEnum'
+      required:
+      - branch_id
+      - code
+      - name
+    RegisterOut:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        branch_id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        name:
+          type: string
+        status:
+          type: string
+      required:
+      - branch_id
+      - code
+      - id
+      - name
+      - status
     ResetPasswordRequest:
       type: object
       properties:
@@ -1002,6 +1923,50 @@ components:
       required:
       - phone
       - reason
+    RoleIn:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 100
+        max_discount_percent:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,4})?$
+        permissions:
+          type: array
+          items:
+            $ref: '#/components/schemas/Grant'
+      required:
+      - name
+      - permissions
+    RoleOut:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        is_owner:
+          type: boolean
+        is_system:
+          type: boolean
+        max_discount_percent:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,4})?$
+        permissions:
+          type: array
+          items:
+            $ref: '#/components/schemas/Grant'
+      required:
+      - id
+      - is_owner
+      - is_system
+      - max_discount_percent
+      - name
+      - permissions
     SetPinRequest:
       type: object
       properties:
@@ -1321,6 +2286,25 @@ components:
       required:
       - id
       - name
+    _MemberUser:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        full_name:
+          type: string
+        phone:
+          type: string
+        email:
+          type: string
+          format: email
+          nullable: true
+      required:
+      - email
+      - full_name
+      - id
+      - phone
     _OwnerOut:
       type: object
       properties:
@@ -1335,6 +2319,17 @@ components:
       - full_name
       - phone
       - user_id
+    _Ref:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+      required:
+      - id
+      - name
     _RegisterRef:
       type: object
       properties:
