@@ -35,7 +35,8 @@
     "reports": "রিপোর্ট",
     "settings": "সেটিংস",
     "shops": "দোকান",
-    "shopTypes": "দোকানের ধরন"
+    "shopTypes": "দোকানের ধরন",
+    "shifts": "শিফট"
   },
   "pinKeypad": {
     "label": "পিন",
@@ -854,6 +855,24 @@
     "method_bank": "ব্যাংক ট্রান্সফার",
     "method_credit": "বাকি",
     "method_gift_card": "গিফট কার্ড",
-    "method_loyalty": "লয়্যালটি পয়েন্ট"
+    "method_loyalty": "লয়্যালটি পয়েন্ট",
+    "historyTitle": "শিফট",
+    "historySubtitle": "প্রতিটি শিফট ও তার ক্যাশ গণনা। কম বা বেশি আলাদা করে দেখানো হয়।",
+    "branch": "শাখা",
+    "dateFrom": "থেকে",
+    "dateTo": "পর্যন্ত",
+    "statusOpen": "খোলা",
+    "statusClosed": "বন্ধ",
+    "noShifts": "কোনো শিফট মেলেনি।",
+    "exact": "ঠিক আছে",
+    "totalDifference": "মোট পার্থক্য",
+    "backToShifts": "শিফটের তালিকায় ফিরুন",
+    "shift": "শিফট",
+    "cashMovements": "ক্যাশ ইন ও আউট",
+    "closeNote": "ক্যাশিয়ারের নোট: {note}",
+    "zReportTitle": "Z-রিপোর্ট",
+    "showZ": "Z-রিপোর্ট দেখুন",
+    "zAfterClose": "শিফট বন্ধ হলে Z-রিপোর্ট তৈরি হয়।",
+    "salesLater": "বিক্রির তালিকা চালু হলে (B1-06) এই শিফটের বিলগুলো এখানে দেখানো হবে।"
   }
 }
