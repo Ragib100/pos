@@ -28,6 +28,7 @@ export const adminNav: NavItem[] = [
   { key: "catalog", href: "/admin/catalog/products", permission: "catalog.view" },
   { key: "stock", href: "/admin/stock", permission: "stock.view" },
   { key: "sales", href: "/admin/sales", permission: "sale.view_all" },
+  { key: "shifts", href: "/admin/shifts", permission: "shift.view_all" },
   { key: "customers", href: "/admin/customers", permission: "customer.view" },
   { key: "purchasing", href: "/admin/purchase-orders", permission: "purchase.manage" },
   { key: "reports", href: "/admin/reports/sales", permission: "report.sales" },

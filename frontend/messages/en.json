@@ -35,7 +35,8 @@
     "reports": "Reports",
     "settings": "Settings",
     "shops": "Shops",
-    "shopTypes": "Shop types"
+    "shopTypes": "Shop types",
+    "shifts": "Shifts"
   },
   "pinKeypad": {
     "label": "PIN",
@@ -854,6 +855,24 @@
     "method_bank": "Bank transfer",
     "method_credit": "Credit (due)",
     "method_gift_card": "Gift card",
-    "method_loyalty": "Loyalty points"
+    "method_loyalty": "Loyalty points",
+    "historyTitle": "Shifts",
+    "historySubtitle": "Every shift with its cash count. Short and over amounts stand out.",
+    "branch": "Branch",
+    "dateFrom": "From",
+    "dateTo": "To",
+    "statusOpen": "Open",
+    "statusClosed": "Closed",
+    "noShifts": "No shifts match.",
+    "exact": "Exact",
+    "totalDifference": "Total difference",
+    "backToShifts": "Back to shifts",
+    "shift": "Shift",
+    "cashMovements": "Cash in and out",
+    "closeNote": "Cashier's note: {note}",
+    "zReportTitle": "Z-report",
+    "showZ": "Show Z-report",
+    "zAfterClose": "The Z-report is made when the shift closes.",
+    "salesLater": "The bills of this shift will be listed here once the sales list is available (B1-06)."
   }
 }

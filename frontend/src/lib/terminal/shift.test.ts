@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { countTotal, differenceKind, pieces, shiftPlace, type Shift } from "./shift";
+import {
+  countTotal,
+  differenceKind,
+  pieces,
+  shiftListQuery,
+  shiftPlace,
+  totalDifference,
+  type Shift,
+} from "./shift";
 
 const shift = (registerId: string) =>
   ({ id: "s1", register: { id: registerId, name: "Counter 1" } }) as unknown as Shift;
@@ -39,5 +47,51 @@ describe("differenceKind", () => {
     expect(differenceKind("-50.00")).toBe("short");
     expect(differenceKind("20.00")).toBe("over");
     expect(differenceKind(null)).toBeNull();
+  });
+});
+
+describe("shift history helpers", () => {
+  it("turns URL filters into list parameters", () => {
+    expect(
+      shiftListQuery({
+        branch_id: "b1",
+        register_id: "",
+        user_id: "u1",
+        status: "closed",
+        date_from: "2026-12-01",
+        date_to: "",
+      }),
+    ).toEqual({
+      branch_id: "b1",
+      register_id: undefined,
+      user_id: "u1",
+      status: "closed",
+      date_from: "2026-12-01",
+      date_to: undefined,
+    });
+    expect(
+      shiftListQuery({
+        branch_id: "",
+        register_id: "",
+        user_id: "",
+        status: "odd",
+        date_from: "",
+        date_to: "",
+      }).status,
+    ).toBeUndefined();
+  });
+
+  it("adds differences exactly, skipping open shifts", () => {
+    expect(
+      totalDifference([
+        { cash_difference: "-50.10" },
+        { cash_difference: "20.20" },
+        { cash_difference: null },
+      ]),
+    ).toBe("-29.90");
+    expect(totalDifference([{ cash_difference: "0.10" }, { cash_difference: "0.20" }])).toBe(
+      "0.30",
+    );
+    expect(totalDifference([])).toBe("0.00");
   });
 });
