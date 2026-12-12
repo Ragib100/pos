@@ -1,0 +1,2220 @@
+// Generated from contracts/schema.yml by frontend/scripts/gen-api.mjs (openapi-typescript).
+// Do not edit by hand: run `pnpm gen:api` in frontend/ after the schema changes.
+
+export interface paths {
+    "/api/v1/audit-logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description `audit_logs`: the shop's audit trail, newest first. Read only; RLS keeps it to the
+         *     session's shop. The rows live in the `audit` app, read through `audit.selectors`.
+         */
+        get: operations["audit_logs_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/change-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Set a new password; other sessions of the user end */
+        post: operations["auth_change_password"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/context": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Choose the shop, branch and register; rotates the session token */
+        post: operations["auth_context"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/device/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Which register, branch and shop this device belongs to */
+        post: operations["auth_device_check"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign in with phone or email and password
+         * @description `auth.login`. Not inside the request transaction (see urls.py): a wrong password must be
+         *     counted even though the request fails.
+         */
+        post: operations["auth_login"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** End this session */
+        post: operations["auth_logout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/logout-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** End every session of this user */
+        post: operations["auth_logout_all"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The signed-in user and the chosen context */
+        get: operations["auth_me"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/memberships": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Shops, branches and registers the user may choose */
+        get: operations["auth_memberships"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/pin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set your own PIN for this shop */
+        put: operations["auth_set_pin"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/pin-login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign in with a PIN on a registered terminal; the context is the device's register
+         * @description `auth.pin_login`. Outside the request transaction (see urls.py): wrong PINs are counted.
+         */
+        post: operations["auth_pin_login"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/terminal/staff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Members who can sign in at this register with a PIN */
+        get: operations["auth_terminal_staff"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/verify-pin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check the member's PIN to unlock the screen
+         * @description `auth.verify_pin` (the screen lock). Outside the request transaction: wrong PINs count.
+         */
+        post: operations["auth_verify_pin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/branches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description A view whose methods need different permission codes: `codes = {"POST": "x.manage"}`;
+         *     a method without a code needs only a shop context.
+         */
+        get: operations["branches_list"];
+        put?: never;
+        /**
+         * @description A view whose methods need different permission codes: `codes = {"POST": "x.manage"}`;
+         *     a method without a code needs only a shop context.
+         */
+        post: operations["branches_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/branches/{branch_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * @description A view whose methods need different permission codes: `codes = {"POST": "x.manage"}`;
+         *     a method without a code needs only a shop context.
+         */
+        patch: operations["branches_update"];
+        trace?: never;
+    };
+    "/api/v1/health/live": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The process is up */
+        get: operations["health_live"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/health/ready": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The API can serve requests (database reachable) */
+        get: operations["health_ready"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description A view whose methods need different permission codes: `codes = {"POST": "x.manage"}`;
+         *     a method without a code needs only a shop context.
+         */
+        get: operations["members_list"];
+        put?: never;
+        /**
+         * @description A view whose methods need different permission codes: `codes = {"POST": "x.manage"}`;
+         *     a method without a code needs only a shop context.
+         */
+        post: operations["members_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/members/{member_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description A view whose methods need different permission codes: `codes = {"POST": "x.manage"}`;
+         *     a method without a code needs only a shop context.
+         */
+        get: operations["members_get"];
+        put?: never;
+        post?: never;
+        /**
+         * @description A view whose methods need different permission codes: `codes = {"POST": "x.manage"}`;
+         *     a method without a code needs only a shop context.
+         */
+        delete: operations["members_delete"];
+        options?: never;
+        head?: never;
+        /**
+         * @description A view whose methods need different permission codes: `codes = {"POST": "x.manage"}`;
+         *     a method without a code needs only a shop context.
+         */
+        patch: operations["members_update"];
+        trace?: never;
+    };
+    "/api/v1/members/{member_id}/pin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * @description A view whose methods need different permission codes: `codes = {"POST": "x.manage"}`;
+         *     a method without a code needs only a shop context.
+         */
+        put: operations["members_set_pin"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/members/{member_id}/reset-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description A view whose methods need different permission codes: `codes = {"POST": "x.manage"}`;
+         *     a method without a code needs only a shop context.
+         */
+        post: operations["members_reset_password"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/members/{member_id}/unlock-pin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description A view whose methods need different permission codes: `codes = {"POST": "x.manage"}`;
+         *     a method without a code needs only a shop context.
+         */
+        post: operations["members_unlock_pin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/permissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description A view whose methods need different permission codes: `codes = {"POST": "x.manage"}`;
+         *     a method without a code needs only a shop context.
+         */
+        get: operations["permissions_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/shops": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** All shops */
+        get: operations["platform_shops_list"];
+        put?: never;
+        /** Create a shop with its first owner */
+        post: operations["platform_shops_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/shops/{shop_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One shop */
+        get: operations["platform_shops_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Change a shop's details */
+        patch: operations["platform_shops_update"];
+        trace?: never;
+    };
+    "/api/v1/platform/shops/{shop_id}/owners": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add an owner to a shop (an existing user, or a new one) */
+        post: operations["platform_shops_add_owner"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/shops/{shop_id}/reactivate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reactivate a suspended shop */
+        post: operations["platform_shops_reactivate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/shops/{shop_id}/suspend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Suspend a shop; its members' sessions end on their next request */
+        post: operations["platform_shops_suspend"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/users/reset-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Give a user a one-time password; their sessions end (D-063) */
+        post: operations["platform_users_reset_password"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/users/unlock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Clear a user's password lockout (D-043) */
+        post: operations["platform_users_unlock"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/registers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description A view whose methods need different permission codes: `codes = {"POST": "x.manage"}`;
+         *     a method without a code needs only a shop context.
+         */
+        get: operations["registers_list"];
+        put?: never;
+        /**
+         * @description A view whose methods need different permission codes: `codes = {"POST": "x.manage"}`;
+         *     a method without a code needs only a shop context.
+         */
+        post: operations["registers_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/registers/{register_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * @description A view whose methods need different permission codes: `codes = {"POST": "x.manage"}`;
+         *     a method without a code needs only a shop context.
+         */
+        patch: operations["registers_update"];
+        trace?: never;
+    };
+    "/api/v1/registers/{register_id}/rotate-device": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description A view whose methods need different permission codes: `codes = {"POST": "x.manage"}`;
+         *     a method without a code needs only a shop context.
+         */
+        post: operations["registers_rotate_device"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description A view whose methods need different permission codes: `codes = {"POST": "x.manage"}`;
+         *     a method without a code needs only a shop context.
+         */
+        get: operations["roles_list"];
+        put?: never;
+        /**
+         * @description A view whose methods need different permission codes: `codes = {"POST": "x.manage"}`;
+         *     a method without a code needs only a shop context.
+         */
+        post: operations["roles_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/roles/{role_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description A view whose methods need different permission codes: `codes = {"POST": "x.manage"}`;
+         *     a method without a code needs only a shop context.
+         */
+        get: operations["roles_get"];
+        put?: never;
+        post?: never;
+        /**
+         * @description A view whose methods need different permission codes: `codes = {"POST": "x.manage"}`;
+         *     a method without a code needs only a shop context.
+         */
+        delete: operations["roles_delete"];
+        options?: never;
+        head?: never;
+        /**
+         * @description A view whose methods need different permission codes: `codes = {"POST": "x.manage"}`;
+         *     a method without a code needs only a shop context.
+         */
+        patch: operations["roles_update"];
+        trace?: never;
+    };
+}
+export type webhooks = Record<string, never>;
+export interface components {
+    schemas: {
+        /**
+         * @description * `active` - Active
+         *     * `inactive` - Inactive
+         * @enum {string}
+         */
+        ActiveInactiveStatusEnum: "active" | "inactive";
+        /**
+         * @description * `active` - active
+         *     * `suspended` - suspended
+         * @enum {string}
+         */
+        ActiveSuspendedStatusEnum: "active" | "suspended";
+        AuditLogOut: {
+            /** Format: uuid */
+            id: string;
+            actor: components["schemas"]["_Actor"];
+            action: string;
+            entity_type: string;
+            /** Format: uuid */
+            entity_id: string | null;
+            old_data: unknown;
+            new_data: unknown;
+            ip_address: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        BranchIn: {
+            code: string;
+            name: string;
+            address?: string;
+            phone?: string;
+            bin_number?: string;
+            status?: components["schemas"]["ActiveInactiveStatusEnum"];
+        };
+        BranchOut: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            name: string;
+            address: string;
+            phone: string;
+            bin_number: string;
+            status: string;
+        };
+        ChangePasswordRequest: {
+            current_password: string;
+            new_password: string;
+        };
+        ContextOut: {
+            shop: components["schemas"]["_ContextShop"];
+            branch: components["schemas"]["_IdName"] | null;
+            register: components["schemas"]["_IdName"] | null;
+            role: components["schemas"]["_ContextRole"];
+            permissions: string[];
+            /** Format: uuid */
+            open_shift_id: string | null;
+        };
+        ContextRequest: {
+            /** Format: uuid */
+            membership_id: string;
+            /** Format: uuid */
+            branch_id: string;
+            /** Format: uuid */
+            register_id?: string | null;
+        };
+        /**
+         * @description * `bn` - bn
+         *     * `en` - en
+         * @enum {string}
+         */
+        DefaultLanguageEnum: "bn" | "en";
+        DeviceCheckResponse: {
+            register: components["schemas"]["_IdName"];
+            branch: components["schemas"]["_IdName"];
+            shop: components["schemas"]["_IdName"];
+        };
+        DeviceCodeOut: {
+            /** @description Shown once; the old code stops working */
+            device_code: string;
+        };
+        Grant: {
+            code: string;
+            /** @default false */
+            requires_approval: boolean;
+        };
+        HealthLive: {
+            status: string;
+        };
+        HealthReady: {
+            status: string;
+            database: string;
+        };
+        LoginRequest: {
+            /** @description Phone or email */
+            identifier: string;
+            password: string;
+        };
+        LoginResponse: {
+            user: components["schemas"]["UserOut"];
+            memberships: components["schemas"]["MembershipOut"][];
+            needs_context: boolean;
+            /** @description Native clients only */
+            token?: string;
+        };
+        MeResponse: {
+            user: components["schemas"]["UserOut"];
+            context: components["schemas"]["ContextOut"] | null;
+            /** @description Only from auth.context, for native clients */
+            token?: string;
+        };
+        MemberCreate: {
+            full_name: string;
+            phone: string;
+            /** Format: email */
+            email?: string | null;
+            /**
+             * @description Needed only for a new account; an existing account keeps its password.
+             * @default
+             */
+            password: string;
+            /** Format: uuid */
+            role_id: string;
+            /** @default false */
+            all_branches: boolean;
+            branch_ids?: string[];
+            pin?: string;
+        };
+        MemberOut: {
+            /** Format: uuid */
+            id: string;
+            user: components["schemas"]["_MemberUser"];
+            role: components["schemas"]["_Ref"];
+            all_branches: boolean;
+            branches: components["schemas"]["_Ref"][];
+            status: string;
+            has_pin: boolean;
+            /** Format: date-time */
+            pin_locked_until: string | null;
+            /** Format: date-time */
+            joined_at: string;
+        };
+        MemberPin: {
+            /** @description 4 to 6 digits */
+            pin: string;
+        };
+        MembershipOut: {
+            /** Format: uuid */
+            membership_id: string;
+            shop: components["schemas"]["_ShopRef"];
+            role: components["schemas"]["_IdName"];
+            all_branches: boolean;
+            branches: components["schemas"]["_IdName"][];
+            registers: components["schemas"]["_RegisterRef"][];
+        };
+        OwnerMembershipOut: {
+            /** Format: uuid */
+            membership_id: string;
+            /** Format: uuid */
+            shop_id: string;
+            /** Format: uuid */
+            user_id: string;
+        };
+        OwnerRequest: {
+            phone: string;
+            /** @default  */
+            full_name: string;
+            /** Format: email */
+            email?: string | null;
+            /**
+             * @description Only for a new user; an existing user keeps their password.
+             * @default
+             */
+            password: string;
+        };
+        PaginatedAuditLogOutList: {
+            results: components["schemas"]["AuditLogOut"][];
+            /** @description Cursor for more */
+            next: string | null;
+        };
+        PatchedBranchIn: {
+            code?: string;
+            name?: string;
+            address?: string;
+            phone?: string;
+            bin_number?: string;
+            status?: components["schemas"]["ActiveInactiveStatusEnum"];
+        };
+        PatchedMemberUpdate: {
+            /** Format: uuid */
+            role_id?: string;
+            all_branches?: boolean;
+            branch_ids?: string[];
+            status?: components["schemas"]["ActiveSuspendedStatusEnum"];
+        };
+        PatchedRegisterIn: {
+            /** Format: uuid */
+            branch_id?: string;
+            code?: string;
+            name?: string;
+            status?: components["schemas"]["ActiveInactiveStatusEnum"];
+        };
+        PatchedRoleIn: {
+            name?: string;
+            /** Format: decimal */
+            max_discount_percent?: string;
+            permissions?: components["schemas"]["Grant"][];
+        };
+        PatchedShopUpdateRequest: {
+            name_bn?: string;
+            bin_number?: string;
+            phone?: string;
+            email?: string;
+            timezone?: string;
+            default_language?: components["schemas"]["DefaultLanguageEnum"];
+            name?: string;
+        };
+        PermissionOut: {
+            code: string;
+            description: string;
+            area: string;
+        };
+        PhoneRequest: {
+            phone: string;
+        };
+        PinLoginRequest: {
+            /** Format: uuid */
+            user_id: string;
+            pin: string;
+        };
+        PinRequest: {
+            pin: string;
+        };
+        ReasonRequest: {
+            reason: string;
+        };
+        RegisterCreated: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            branch_id: string;
+            code: string;
+            name: string;
+            status: string;
+            /** @description Shown once; only its hash is stored (D-033) */
+            device_code: string;
+        };
+        RegisterIn: {
+            /** Format: uuid */
+            branch_id: string;
+            code: string;
+            name: string;
+            status?: components["schemas"]["ActiveInactiveStatusEnum"];
+        };
+        RegisterOut: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            branch_id: string;
+            code: string;
+            name: string;
+            status: string;
+        };
+        ResetPasswordRequest: {
+            phone: string;
+            reason: string;
+        };
+        RoleIn: {
+            name: string;
+            /** Format: decimal */
+            max_discount_percent?: string;
+            permissions: components["schemas"]["Grant"][];
+        };
+        RoleOut: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            is_owner: boolean;
+            is_system: boolean;
+            /** Format: decimal */
+            max_discount_percent: string;
+            permissions: components["schemas"]["Grant"][];
+        };
+        SetPinRequest: {
+            current_password: string;
+            /** @description 4 to 6 digits */
+            pin: string;
+        };
+        ShopCreateRequest: {
+            name_bn?: string;
+            bin_number?: string;
+            phone?: string;
+            email?: string;
+            timezone?: string;
+            default_language?: components["schemas"]["DefaultLanguageEnum"];
+            name: string;
+            /** Format: uuid */
+            shop_type_id: string;
+            /** @default BDT */
+            currency_code: string;
+            first_owner: components["schemas"]["OwnerRequest"];
+        };
+        ShopCreated: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            name_bn: string;
+            type: components["schemas"]["_ShopTypeRef"];
+            bin_number: string;
+            phone: string;
+            email: string;
+            currency_code: string;
+            timezone: string;
+            default_language: string;
+            enabled_modules: {
+                [key: string]: unknown;
+            };
+            status: string;
+            is_demo: boolean;
+            /** Format: date-time */
+            created_at: string;
+            owners: components["schemas"]["_OwnerOut"][];
+            owners_count: number;
+            branches_count: number;
+            /** Format: uuid */
+            owner_membership_id: string;
+        };
+        ShopDetail: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            name_bn: string;
+            type: components["schemas"]["_ShopTypeRef"];
+            bin_number: string;
+            phone: string;
+            email: string;
+            currency_code: string;
+            timezone: string;
+            default_language: string;
+            enabled_modules: {
+                [key: string]: unknown;
+            };
+            status: string;
+            is_demo: boolean;
+            /** Format: date-time */
+            created_at: string;
+            owners: components["schemas"]["_OwnerOut"][];
+            owners_count: number;
+            branches_count: number;
+        };
+        ShopListItem: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            type: string;
+            status: string;
+            owners_count: number;
+            branches_count: number;
+            /** Format: date-time */
+            created_at: string;
+        };
+        TemporaryPasswordOut: {
+            /** @description Shown once */
+            temporary_password: string;
+        };
+        TerminalStaffOut: {
+            /** Format: uuid */
+            user_id: string;
+            full_name: string;
+        };
+        UserOut: {
+            /** Format: uuid */
+            id: string;
+            full_name: string;
+            phone: string;
+            is_platform_admin: boolean;
+            must_change_password: boolean;
+        };
+        _Actor: {
+            /** Format: uuid */
+            id: string;
+            full_name: string;
+        };
+        _ContextRole: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** Format: decimal */
+            max_discount_percent: string;
+            is_owner: boolean;
+        };
+        _ContextShop: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            name_bn: string;
+            type: string;
+            currency_code: string;
+            timezone: string;
+            default_language: string;
+            enabled_modules: {
+                [key: string]: unknown;
+            };
+            bin_number: string;
+            terms_accepted: boolean;
+        };
+        _IdName: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
+        _MemberUser: {
+            /** Format: uuid */
+            id: string;
+            full_name: string;
+            phone: string;
+            /** Format: email */
+            email: string | null;
+        };
+        _OwnerOut: {
+            /** Format: uuid */
+            user_id: string;
+            full_name: string;
+            phone: string;
+        };
+        _Ref: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
+        _RegisterRef: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** Format: uuid */
+            branch_id: string;
+        };
+        _ShopRef: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            type: string;
+        };
+        _ShopTypeRef: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            name: string;
+        };
+    };
+    responses: never;
+    parameters: never;
+    requestBodies: never;
+    headers: never;
+    pathItems: never;
+}
+export type $defs = Record<string, never>;
+export interface operations {
+    audit_logs_list: {
+        parameters: {
+            query?: {
+                action?: string;
+                actor_user_id?: string;
+                branch_id?: string;
+                /** @description The pagination cursor value. */
+                cursor?: string;
+                /** @description In the shop's time zone */
+                date_from?: string;
+                /** @description In the shop's time zone */
+                date_to?: string;
+                entity_id?: string;
+                entity_type?: string;
+                /** @description Number of results to return per page. */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedAuditLogOutList"];
+                };
+            };
+        };
+    };
+    auth_change_password: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangePasswordRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["ChangePasswordRequest"];
+                "multipart/form-data": components["schemas"]["ChangePasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    auth_context: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContextRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["ContextRequest"];
+                "multipart/form-data": components["schemas"]["ContextRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeResponse"];
+                };
+            };
+        };
+    };
+    auth_device_check: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The register's secret device code (D-033). */
+                "X-Device-Id": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceCheckResponse"];
+                };
+            };
+        };
+    };
+    auth_login: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description `web` (default): the token is set as a cookie. `native`: it is also returned. */
+                "X-Client-Type"?: "native" | "web";
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoginRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["LoginRequest"];
+                "multipart/form-data": components["schemas"]["LoginRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginResponse"];
+                };
+            };
+        };
+    };
+    auth_logout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    auth_logout_all: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    auth_me: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeResponse"];
+                };
+            };
+        };
+    };
+    auth_memberships: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MembershipOut"][];
+                };
+            };
+        };
+    };
+    auth_set_pin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetPinRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["SetPinRequest"];
+                "multipart/form-data": components["schemas"]["SetPinRequest"];
+            };
+        };
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    auth_pin_login: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description `web` (default): the token is set as a cookie. `native`: it is also returned. */
+                "X-Client-Type"?: "native" | "web";
+                /** @description The register's secret device code (D-033). */
+                "X-Device-Id": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PinLoginRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PinLoginRequest"];
+                "multipart/form-data": components["schemas"]["PinLoginRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeResponse"];
+                };
+            };
+        };
+    };
+    auth_terminal_staff: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The register's secret device code (D-033). */
+                "X-Device-Id": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TerminalStaffOut"][];
+                };
+            };
+        };
+    };
+    auth_verify_pin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PinRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PinRequest"];
+                "multipart/form-data": components["schemas"]["PinRequest"];
+            };
+        };
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    branches_list: {
+        parameters: {
+            query?: {
+                q?: string;
+                /**
+                 * @description * `active` - Active
+                 *     * `inactive` - Inactive
+                 */
+                status?: "active" | "inactive";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BranchOut"][];
+                };
+            };
+        };
+    };
+    branches_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BranchIn"];
+                "application/x-www-form-urlencoded": components["schemas"]["BranchIn"];
+                "multipart/form-data": components["schemas"]["BranchIn"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BranchOut"];
+                };
+            };
+        };
+    };
+    branches_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                branch_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedBranchIn"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedBranchIn"];
+                "multipart/form-data": components["schemas"]["PatchedBranchIn"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BranchOut"];
+                };
+            };
+        };
+    };
+    health_live: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HealthLive"];
+                };
+            };
+        };
+    };
+    health_ready: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HealthReady"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HealthReady"];
+                };
+            };
+        };
+    };
+    members_list: {
+        parameters: {
+            query?: {
+                branch_id?: string;
+                q?: string;
+                role_id?: string;
+                /**
+                 * @description * `active` - Active
+                 *     * `suspended` - Suspended
+                 *     * `removed` - Removed
+                 */
+                status?: "active" | "suspended" | "removed";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberOut"][];
+                };
+            };
+        };
+    };
+    members_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MemberCreate"];
+                "application/x-www-form-urlencoded": components["schemas"]["MemberCreate"];
+                "multipart/form-data": components["schemas"]["MemberCreate"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberOut"];
+                };
+            };
+        };
+    };
+    members_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                member_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberOut"];
+                };
+            };
+        };
+    };
+    members_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                member_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    members_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                member_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedMemberUpdate"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedMemberUpdate"];
+                "multipart/form-data": components["schemas"]["PatchedMemberUpdate"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberOut"];
+                };
+            };
+        };
+    };
+    members_set_pin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                member_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MemberPin"];
+                "application/x-www-form-urlencoded": components["schemas"]["MemberPin"];
+                "multipart/form-data": components["schemas"]["MemberPin"];
+            };
+        };
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    members_reset_password: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                member_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemporaryPasswordOut"];
+                };
+            };
+        };
+    };
+    members_unlock_pin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                member_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    permissions_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PermissionOut"][];
+                };
+            };
+        };
+    };
+    platform_shops_list: {
+        parameters: {
+            query?: {
+                q?: string;
+                shop_type_id?: string | null;
+                /**
+                 * @description * `active` - active
+                 *     * `suspended` - suspended
+                 */
+                status?: "active" | "suspended" | "";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopListItem"][];
+                };
+            };
+        };
+    };
+    platform_shops_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShopCreateRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["ShopCreateRequest"];
+                "multipart/form-data": components["schemas"]["ShopCreateRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopCreated"];
+                };
+            };
+        };
+    };
+    platform_shops_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                shop_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopDetail"];
+                };
+            };
+        };
+    };
+    platform_shops_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                shop_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedShopUpdateRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedShopUpdateRequest"];
+                "multipart/form-data": components["schemas"]["PatchedShopUpdateRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopDetail"];
+                };
+            };
+        };
+    };
+    platform_shops_add_owner: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                shop_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OwnerRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["OwnerRequest"];
+                "multipart/form-data": components["schemas"]["OwnerRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnerMembershipOut"];
+                };
+            };
+        };
+    };
+    platform_shops_reactivate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                shop_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopDetail"];
+                };
+            };
+        };
+    };
+    platform_shops_suspend: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                shop_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReasonRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["ReasonRequest"];
+                "multipart/form-data": components["schemas"]["ReasonRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopDetail"];
+                };
+            };
+        };
+    };
+    platform_users_reset_password: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResetPasswordRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["ResetPasswordRequest"];
+                "multipart/form-data": components["schemas"]["ResetPasswordRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemporaryPasswordOut"];
+                };
+            };
+        };
+    };
+    platform_users_unlock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PhoneRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PhoneRequest"];
+                "multipart/form-data": components["schemas"]["PhoneRequest"];
+            };
+        };
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    registers_list: {
+        parameters: {
+            query?: {
+                branch_id?: string;
+                /**
+                 * @description * `active` - Active
+                 *     * `inactive` - Inactive
+                 */
+                status?: "active" | "inactive";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisterOut"][];
+                };
+            };
+        };
+    };
+    registers_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegisterIn"];
+                "application/x-www-form-urlencoded": components["schemas"]["RegisterIn"];
+                "multipart/form-data": components["schemas"]["RegisterIn"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisterCreated"];
+                };
+            };
+        };
+    };
+    registers_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                register_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedRegisterIn"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedRegisterIn"];
+                "multipart/form-data": components["schemas"]["PatchedRegisterIn"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisterOut"];
+                };
+            };
+        };
+    };
+    registers_rotate_device: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                register_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceCodeOut"];
+                };
+            };
+        };
+    };
+    roles_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleOut"][];
+                };
+            };
+        };
+    };
+    roles_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoleIn"];
+                "application/x-www-form-urlencoded": components["schemas"]["RoleIn"];
+                "multipart/form-data": components["schemas"]["RoleIn"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleOut"];
+                };
+            };
+        };
+    };
+    roles_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                role_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleOut"];
+                };
+            };
+        };
+    };
+    roles_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                role_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    roles_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                role_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedRoleIn"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedRoleIn"];
+                "multipart/form-data": components["schemas"]["PatchedRoleIn"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleOut"];
+                };
+            };
+        };
+    };
+}

@@ -1,9 +1,15 @@
 import { expect, test } from "@playwright/test";
 
-// F2-00 integration tests: the shared building blocks in a real browser (D-030).
+import { makeMe } from "../src/test/fixtures";
 
-test.beforeEach(async ({ context }) => {
+// F2-00 integration tests: the shared building blocks in a real browser (D-030).
+// /design-system sits in the back office, so it needs a signed-in session (auth.me).
+
+test.beforeEach(async ({ context, page }) => {
   await context.clearCookies();
+  await page.route("**/api/v1/auth/me", (route) =>
+    route.fulfill({ contentType: "application/json", body: JSON.stringify(makeMe()) }),
+  );
 });
 
 test("opens in Bangla and switches to English, keeping the choice", async ({ page }) => {

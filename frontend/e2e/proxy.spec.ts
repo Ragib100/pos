@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
-// /api/* goes through the Next.js proxy to the API, here the Prism mock (D-045, D-056).
+// M0 exit criterion (D-072): health.live answers through the Next.js proxy, here from the Prism
+// mock of contracts/schema.yml (D-045, D-056).
 // API paths have no trailing slash (API.md).
 test("API calls reach the backend through the proxy", async ({ request }) => {
   const response = await request.get("/api/v1/health/live");

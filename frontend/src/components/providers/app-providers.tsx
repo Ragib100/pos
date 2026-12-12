@@ -2,6 +2,7 @@ import { NextIntlClientProvider } from "next-intl";
 import type { ReactNode } from "react";
 
 import { DigitStyleProvider } from "@/lib/number-format";
+import { ShortcutProvider } from "@/lib/shortcuts/shortcut-provider";
 
 import { HtmlLang } from "./html-lang";
 import { QueryProvider } from "./query-provider";
@@ -15,7 +16,9 @@ export function AppProviders({ children }: { children: ReactNode }) {
     <NextIntlClientProvider>
       <HtmlLang />
       <DigitStyleProvider>
-        <QueryProvider>{children}</QueryProvider>
+        <QueryProvider>
+          <ShortcutProvider>{children}</ShortcutProvider>
+        </QueryProvider>
       </DigitStyleProvider>
     </NextIntlClientProvider>
   );

@@ -8,3 +8,9 @@ declare module "next-intl" {
     Messages: typeof messages;
   }
 }
+
+declare module "@tanstack/react-query" {
+  interface Register {
+    mutationMeta: { skipGlobalErrors?: boolean };
+  }
+}
