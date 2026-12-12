@@ -3,6 +3,208 @@ info:
   title: POS API
   version: 1.0.0
 paths:
+  /api/v1/adjustment-reasons:
+    get:
+      operationId: adjustment_reasons_list
+      tags:
+      - inventory
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ReasonOut'
+          description: ''
+    post:
+      operationId: adjustment_reasons_create
+      tags:
+      - inventory
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ReasonIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ReasonIn'
+        required: true
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReasonOut'
+          description: ''
+  /api/v1/adjustment-reasons/{reason_id}:
+    patch:
+      operationId: adjustment_reasons_update
+      parameters:
+      - in: path
+        name: reason_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - inventory
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedReasonIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedReasonIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedReasonIn'
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReasonOut'
+          description: ''
+  /api/v1/adjustments:
+    get:
+      operationId: adjustments_list
+      parameters:
+      - in: query
+        name: branch_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: date_from
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: date_to
+        schema:
+          type: string
+          format: date
+        description: Inclusive
+      - in: query
+        name: status
+        schema:
+          enum:
+          - draft
+          - posted
+          type: string
+          minLength: 1
+        description: |-
+          * `draft` - draft
+          * `posted` - posted
+      tags:
+      - inventory
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AdjustmentOut'
+          description: ''
+    post:
+      operationId: adjustments_create
+      tags:
+      - inventory
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdjustmentIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AdjustmentIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AdjustmentIn'
+        required: true
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdjustmentOut'
+          description: ''
+  /api/v1/adjustments/{adjustment_id}:
+    get:
+      operationId: adjustments_get
+      parameters:
+      - in: path
+        name: adjustment_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - inventory
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdjustmentOut'
+          description: ''
+  /api/v1/adjustments/{adjustment_id}/post:
+    post:
+      operationId: adjustments_post
+      parameters:
+      - in: path
+        name: adjustment_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - inventory
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApprovalIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ApprovalIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ApprovalIn'
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdjustmentOut'
+          description: ''
   /api/v1/approvals:
     post:
       operationId: approvals_create
@@ -986,6 +1188,154 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/counts:
+    get:
+      operationId: counts_list
+      parameters:
+      - in: query
+        name: branch_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: status
+        schema:
+          enum:
+          - in_progress
+          - completed
+          type: string
+          minLength: 1
+        description: |-
+          * `in_progress` - in_progress
+          * `completed` - completed
+      tags:
+      - inventory
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CountOut'
+          description: ''
+    post:
+      operationId: counts_create
+      tags:
+      - inventory
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CountIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CountIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CountIn'
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CountOut'
+          description: ''
+  /api/v1/counts/{count_id}:
+    get:
+      operationId: counts_get
+      parameters:
+      - in: path
+        name: count_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - inventory
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CountOut'
+          description: ''
+  /api/v1/counts/{count_id}/complete:
+    post:
+      operationId: counts_complete
+      parameters:
+      - in: path
+        name: count_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - inventory
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApprovalIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ApprovalIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ApprovalIn'
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CountOut'
+          description: ''
+  /api/v1/counts/{count_id}/items:
+    put:
+      operationId: counts_items_put
+      parameters:
+      - in: path
+        name: count_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - inventory
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CountedItemsIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CountedItemsIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CountedItemsIn'
+        required: true
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CountOut'
+          description: ''
   /api/v1/customer-groups:
     get:
       operationId: customer_groups_list
@@ -2839,6 +3189,206 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/stock/batches:
+    get:
+      operationId: stock_batches
+      parameters:
+      - in: query
+        name: branch_id
+        schema:
+          type: string
+          format: uuid
+        description: 'Default: the session''s branch'
+      - in: query
+        name: expired
+        schema:
+          type: boolean
+          nullable: true
+      - in: query
+        name: expiring_within_days
+        schema:
+          type: integer
+          maximum: 3650
+          minimum: 0
+      - in: query
+        name: variant_id
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - inventory
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/BatchOut'
+          description: ''
+  /api/v1/stock/levels:
+    get:
+      operationId: stock_levels
+      parameters:
+      - in: query
+        name: branch_id
+        schema:
+          type: string
+          format: uuid
+        description: 'Default: the session''s branch'
+      - in: query
+        name: category_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: expiring_within_days
+        schema:
+          type: integer
+          maximum: 3650
+          minimum: 0
+      - in: query
+        name: include_zero
+        schema:
+          type: boolean
+          default: false
+      - in: query
+        name: low_stock
+        schema:
+          type: boolean
+          default: false
+      - in: query
+        name: product_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: q
+        schema:
+          type: string
+          maxLength: 100
+      - in: query
+        name: variant_id
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - inventory
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/LevelOut'
+          description: ''
+  /api/v1/stock/lookup:
+    get:
+      operationId: stock_lookup
+      parameters:
+      - in: query
+        name: variant_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - inventory
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockLookupOut'
+          description: ''
+  /api/v1/stock/movements:
+    get:
+      operationId: stock_movements
+      parameters:
+      - in: query
+        name: branch_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: date_from
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: date_to
+        schema:
+          type: string
+          format: date
+        description: Inclusive
+      - in: query
+        name: movement_type
+        schema:
+          type: string
+          maxLength: 20
+          minLength: 1
+      - in: query
+        name: variant_id
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - inventory
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MovementOut'
+          description: ''
+  /api/v1/stock/opening:
+    post:
+      operationId: stock_opening
+      tags:
+      - inventory
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OpeningIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/OpeningIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/OpeningIn'
+        required: true
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpeningOut'
+          description: ''
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpeningOut'
+          description: ''
   /api/v1/tax-rates:
     get:
       operationId: tax_rates_list
@@ -3384,6 +3934,138 @@ components:
       description: |-
         * `active` - active
         * `suspended` - suspended
+    AdjustmentIn:
+      type: object
+      properties:
+        branch_id:
+          type: string
+          format: uuid
+          description: 'Default: the session''s branch'
+        reason_id:
+          type: string
+          format: uuid
+        note:
+          type: string
+          maxLength: 1000
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdjustmentItemIn'
+      required:
+      - items
+      - reason_id
+    AdjustmentItemIn:
+      type: object
+      properties:
+        variant_id:
+          type: string
+          format: uuid
+        batch_id:
+          type: string
+          format: uuid
+          nullable: true
+        quantity_delta:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,11}(?:\.\d{0,3})?$
+      required:
+      - quantity_delta
+      - variant_id
+    AdjustmentItemOut:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        variant:
+          $ref: '#/components/schemas/VariantRef'
+        batch:
+          allOf:
+          - $ref: '#/components/schemas/BatchRef'
+          nullable: true
+        quantity_delta:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,11}(?:\.\d{0,3})?$
+      required:
+      - batch
+      - id
+      - quantity_delta
+      - variant
+    AdjustmentOut:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        branch_id:
+          type: string
+          format: uuid
+        adjustment_no:
+          type: string
+        adjustment_type:
+          $ref: '#/components/schemas/AdjustmentTypeEnum'
+        status:
+          $ref: '#/components/schemas/AdjustmentOutStatusEnum'
+        reason:
+          allOf:
+          - $ref: '#/components/schemas/ReasonOut'
+          nullable: true
+        note:
+          type: string
+        created_by:
+          $ref: '#/components/schemas/UserRef'
+        approved_by:
+          allOf:
+          - $ref: '#/components/schemas/UserRef'
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        posted_at:
+          type: string
+          format: date-time
+          nullable: true
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdjustmentItemOut'
+      required:
+      - adjustment_no
+      - adjustment_type
+      - approved_by
+      - branch_id
+      - created_at
+      - created_by
+      - id
+      - items
+      - note
+      - posted_at
+      - reason
+      - status
+    AdjustmentOutStatusEnum:
+      enum:
+      - draft
+      - posted
+      type: string
+      description: |-
+        * `draft` - draft
+        * `posted` - posted
+    AdjustmentTypeEnum:
+      enum:
+      - adjustment
+      - opening
+      type: string
+      description: |-
+        * `adjustment` - adjustment
+        * `opening` - opening
+    ApprovalIn:
+      type: object
+      properties:
+        approval_id:
+          type: string
+          format: uuid
+          nullable: true
     ApprovalOut:
       type: object
       properties:
@@ -3551,6 +4233,50 @@ components:
       - barcode
       - id
       - unit_id
+    BatchOut:
+      type: object
+      properties:
+        batch_id:
+          type: string
+          format: uuid
+        variant:
+          $ref: '#/components/schemas/VariantRef'
+        batch_no:
+          type: string
+        expiry_date:
+          type: string
+          format: date
+          nullable: true
+        quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,11}(?:\.\d{0,3})?$
+        days_to_expiry:
+          type: integer
+          nullable: true
+      required:
+      - batch_id
+      - batch_no
+      - days_to_expiry
+      - expiry_date
+      - quantity
+      - variant
+    BatchRef:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        batch_no:
+          type: string
+        expiry_date:
+          type: string
+          format: date
+          nullable: true
+      required:
+      - batch_no
+      - expiry_date
+      - id
     BranchIn:
       type: object
       properties:
@@ -3892,6 +4618,106 @@ components:
       - id
       - sale_price
       - unit
+    CountIn:
+      type: object
+      properties:
+        branch_id:
+          type: string
+          format: uuid
+          description: 'Default: the session''s branch'
+        category_id:
+          type: string
+          format: uuid
+          description: Count only this category
+    CountItemOut:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        variant:
+          $ref: '#/components/schemas/VariantRef'
+        batch:
+          allOf:
+          - $ref: '#/components/schemas/BatchRef'
+          nullable: true
+        system_qty:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,11}(?:\.\d{0,3})?$
+        counted_qty:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,11}(?:\.\d{0,3})?$
+          nullable: true
+      required:
+      - batch
+      - counted_qty
+      - id
+      - system_qty
+      - variant
+    CountOut:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        branch_id:
+          type: string
+          format: uuid
+        status:
+          $ref: '#/components/schemas/CountOutStatusEnum'
+        started_by:
+          $ref: '#/components/schemas/UserRef'
+        started_at:
+          type: string
+          format: date-time
+        completed_at:
+          type: string
+          format: date-time
+          nullable: true
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CountItemOut'
+      required:
+      - branch_id
+      - completed_at
+      - id
+      - items
+      - started_at
+      - started_by
+      - status
+    CountOutStatusEnum:
+      enum:
+      - in_progress
+      - completed
+      type: string
+      description: |-
+        * `in_progress` - in_progress
+        * `completed` - completed
+    CountedIn:
+      type: object
+      properties:
+        item_id:
+          type: string
+          format: uuid
+        counted_qty:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,11}(?:\.\d{0,3})?$
+      required:
+      - counted_qty
+      - item_id
+    CountedItemsIn:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CountedIn'
+      required:
+      - items
     CurrentShiftOut:
       type: object
       properties:
@@ -4143,6 +4969,43 @@ components:
       description: |-
         * `bn` - bn
         * `en` - en
+    LevelOut:
+      type: object
+      properties:
+        variant:
+          $ref: '#/components/schemas/VariantRef'
+        batch:
+          allOf:
+          - $ref: '#/components/schemas/BatchRef'
+          nullable: true
+        quantity_on_hand:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,11}(?:\.\d{0,3})?$
+        min_stock:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,11}(?:\.\d{0,3})?$
+          nullable: true
+        avg_cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          nullable: true
+          description: product.cost.view
+        stock_value:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          nullable: true
+          description: product.cost.view
+      required:
+      - avg_cost
+      - batch
+      - min_stock
+      - quantity_on_hand
+      - stock_value
+      - variant
     LoginRequest:
       type: object
       properties:
@@ -4174,6 +5037,27 @@ components:
       - memberships
       - needs_context
       - user
+    LookupBatchOut:
+      type: object
+      properties:
+        batch_id:
+          type: string
+          format: uuid
+        batch_no:
+          type: string
+        expiry_date:
+          type: string
+          format: date
+          nullable: true
+        quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,11}(?:\.\d{0,3})?$
+      required:
+      - batch_id
+      - batch_no
+      - expiry_date
+      - quantity
     LookupOut:
       type: object
       properties:
@@ -4480,6 +5364,121 @@ components:
           type: boolean
         loyalty:
           type: boolean
+    MovementOut:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        branch_id:
+          type: string
+          format: uuid
+        variant:
+          $ref: '#/components/schemas/VariantRef'
+        batch:
+          allOf:
+          - $ref: '#/components/schemas/BatchRef'
+          nullable: true
+        movement_type:
+          type: string
+        quantity_delta:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,11}(?:\.\d{0,3})?$
+        unit_cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          nullable: true
+          description: product.cost.view
+        reference_type:
+          type: string
+        reference_id:
+          type: string
+          format: uuid
+          nullable: true
+        created_by:
+          $ref: '#/components/schemas/UserRef'
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - batch
+      - branch_id
+      - created_at
+      - created_by
+      - id
+      - movement_type
+      - quantity_delta
+      - reference_id
+      - reference_type
+      - unit_cost
+      - variant
+    OpeningIn:
+      type: object
+      properties:
+        client_request_id:
+          type: string
+          maxLength: 64
+        branch_id:
+          type: string
+          format: uuid
+          description: 'Default: the session''s branch'
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/OpeningItemIn'
+      required:
+      - client_request_id
+      - items
+    OpeningItemIn:
+      type: object
+      properties:
+        variant_id:
+          type: string
+          format: uuid
+        quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,11}(?:\.\d{0,3})?$
+        unit_cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        unit_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: A pack unit; quantity and cost are per pack
+        batch_no:
+          type: string
+          maxLength: 64
+        expiry_date:
+          type: string
+          format: date
+          nullable: true
+        manufactured_date:
+          type: string
+          format: date
+          nullable: true
+      required:
+      - quantity
+      - unit_cost
+      - variant_id
+    OpeningOut:
+      type: object
+      properties:
+        adjustment_id:
+          type: string
+          format: uuid
+        adjustment_no:
+          type: string
+        movements_created:
+          type: integer
+      required:
+      - adjustment_id
+      - adjustment_no
+      - movements_created
     OwnerMembershipOut:
       type: object
       properties:
@@ -4682,6 +5681,15 @@ components:
           maxLength: 255
         product_type:
           $ref: '#/components/schemas/ProductTypeEnum'
+    PatchedReasonIn:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 100
+        name_bn:
+          type: string
+          maxLength: 100
     PatchedRegisterIn:
       type: object
       properties:
@@ -5062,6 +6070,31 @@ components:
         * `variable` - With variants
         * `combo` - Combo
         * `service` - Service
+    ReasonIn:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 100
+        name_bn:
+          type: string
+          maxLength: 100
+      required:
+      - name
+    ReasonOut:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        name_bn:
+          type: string
+      required:
+      - id
+      - name
+      - name_bn
     ReasonRequest:
       type: object
       properties:
@@ -5688,6 +6721,25 @@ components:
       - default_settings
       - id
       - name
+    StockLookupOut:
+      type: object
+      properties:
+        variant_id:
+          type: string
+          format: uuid
+        quantity_on_hand:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,11}(?:\.\d{0,3})?$
+        batches:
+          type: array
+          items:
+            $ref: '#/components/schemas/LookupBatchOut'
+          description: First-expiring first
+      required:
+      - batches
+      - quantity_on_hand
+      - variant_id
     StockPolicyEnum:
       enum:
       - block
@@ -5848,6 +6900,17 @@ components:
       - is_platform_admin
       - must_change_password
       - phone
+    UserRef:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        full_name:
+          type: string
+      required:
+      - full_name
+      - id
     ValueTypeEnum:
       enum:
       - weight
@@ -5948,6 +7011,33 @@ components:
       - scale_plu
       - sku
       - status
+    VariantRef:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        sku:
+          type: string
+        name:
+          type: string
+        product_id:
+          type: string
+          format: uuid
+        product_name:
+          type: string
+        product_name_bn:
+          type: string
+        unit_code:
+          type: string
+      required:
+      - id
+      - name
+      - product_id
+      - product_name
+      - product_name_bn
+      - sku
+      - unit_code
     VatRegimeEnum:
       enum:
       - standard

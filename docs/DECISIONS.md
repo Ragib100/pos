@@ -1183,6 +1183,23 @@ A record of the choices that shape the system, with the reasons, so they are not
 
 ---
 
+## D-088: Stock posting, average cost, opening stock, adjustments and counts
+**Status:** Accepted (Ragib, B2-03, reassigned from Rashed). Builds on D-025, D-032, D-048 and D-083.
+
+**Decision:**
+- **One posting path.** `inventory.services.post_changes` writes every stock change: it locks the `stock_levels` row (created on first use, `UNIQUE (shop_id, branch_id, variant_id, batch_id) NULLS NOT DISTINCT` settles races), writes the `stock_movements` row and updates the cached level in the caller's transaction. Rows are locked in a fixed order (variant, batch), so two postings cannot deadlock. B1-03 builds the sales posting (FEFO allocation, combos) and the database protection of the ledger on top of it.
+- **Average cost per stock row**, kept to the paisa (half up): a receipt at a known cost (opening, purchase) re-averages; at zero or below its cost becomes the average (D-048). Every other movement uses the row's average, or the variant's `cost_price` when the row has none, as its `unit_cost`, and does not change the average.
+- **Negative stock** (D-025): only shop policy `block` refuses it (`OUT_OF_STOCK`, HTTP 422, `details` with `variant_id` and `available`), unless the product has `allow_negative_stock`. `warn_allow` and `allow` post; the warning is the client's, from `stock.lookup`. Opening stock and count corrections never check the policy.
+- **Batches:** an item with `track_batches` or `has_expiry` needs a batch on every movement (its expiry lives on the batch); other items take none. A batch is created on its first receipt; the same number with another expiry is refused. Items without `track_stock` (services, combos) have no stock rows.
+- **Opening stock** (`stock.opening`, D-032): a posted `opening` adjustment holding `client_request_id`; a repeat returns the first one with HTTP 200. A `unit_id` is a pack unit: quantity times its factor, cost divided by it.
+- **Adjustments:** created as numbered drafts (`ADJ` sequence, D-084), posted once (`CONFLICT` after). Posting, and completing a count, need a manager's approval (`stock_adjustment`, `stock_count`) when the actor's role holds `stock.adjust` or `stock.count` marked `requires_approval`, the cash-out rule of D-083. `stock_adjustments.posted_at` records when.
+- **Counts:** one count in progress per branch (partial unique index). The snapshot has one line per stock-tracked variant without batches (0 if never stocked) and one per batch with stock. Completing posts `count_correction` = counted minus snapshot for each counted line, so sales made during the count still count; uncounted lines change nothing.
+- **Reads:** `stock.levels` lists rows with stock (`include_zero` adds empty ones); `low_stock` keeps variants at or below `branch_variants.min_stock`; stock value is quantity x average cost over rows above zero; cost and value need `product.cost.view`. Dates in filters are days in the shop's time zone. `variants.lookup` reads stock through `settings.VARIANT_LOOKUP_STOCK` (D-087).
+- **Setup:** a new shop gets the adjustment reasons Damaged, Lost, Stolen, Expired and Other (English and Bangla) through `SHOP_CREATED_STEPS`.
+- **Transfers:** `stock_transfers` and `stock_transfer_items` are created with their endpoints after launch (D-025), not now.
+
+---
+
 ## Open items (not yet decided)
 
 Tracked in `REQUIREMENTS.md`, section 11, and in `PLAN.md`, section 3. Still open: the accountant's confirmation of the VAT model (gate G8, before M2: D-026, D-047, D-054, D-060), and the result of the real-printer test in final testing (M14, D-059).

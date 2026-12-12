@@ -72,7 +72,7 @@ class LookupTests(PricingApiTestCase):
             [("box", "24.000", "1100.00")],
         )
         self.assertEqual(item["tax"], {"rate_percent": "0.0000", "is_inclusive": False})
-        self.assertIsNone(item["stock_on_hand"])  # no inventory hook yet
+        self.assertEqual(item["stock_on_hand"], "0.000")  # tracked, nothing received yet
 
     def test_exactly_one_of_q_barcode_or_variant_id(self) -> None:
         self.assertEqual(self.lookup().status_code, 400)
@@ -115,6 +115,11 @@ class LookupTests(PricingApiTestCase):
         self.assertEqual(item["units"][0]["price"], "960.00")  # 24 x 40, group beats the pack
         (anonymous,) = self.lookup(q="tea").data
         self.assertEqual(anonymous["price_source"], "default")
+
+    @override_settings(VARIANT_LOOKUP_STOCK="")
+    def test_no_stock_hook_means_null(self) -> None:
+        (item,) = self.lookup(q="tea").data
+        self.assertIsNone(item["stock_on_hand"])
 
     @override_settings(VARIANT_LOOKUP_STOCK=f"{__name__}.stock_of")
     def test_stock_from_the_inventory_hook(self) -> None:

@@ -1,13 +1,15 @@
 """Read queries of the accounts app, for other apps and views."""
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from django.conf import settings
 from django.db import connection
 from django.db.models import Count, Q, QuerySet
+from django.utils import timezone
 
 from apps.accounts.models import (
     AuthSession,
@@ -78,14 +80,40 @@ def allowed_branches(membership: Membership) -> list[Branch]:
 def may_use_branch(membership_id: UUID, branch_id: UUID) -> bool:
     """Whether the member may work with this branch's data (an active branch they are allowed
     in). Needs the membership's shop in the context."""
+    return branch_id in allowed_branch_ids(membership_id)
+
+
+def allowed_branch_ids(membership_id: UUID) -> set[UUID]:
+    """Ids of the active branches the member may work in (API.md 2: branch scope)."""
     membership = Membership.objects.get(id=membership_id)
-    return any(b.id == branch_id for b in allowed_branches(membership))
+    return {b.id for b in allowed_branches(membership)}
 
 
 def shop_setting(shop_id: UUID, key: str) -> Any:
     """One shop setting (API.md settings.get): the shop's own value, or the starting value."""
     own = Shop.objects.filter(id=shop_id).values_list("settings", flat=True).first() or {}
     return own.get(key, BASE_SETTINGS[key])
+
+
+def needs_approval(membership_id: UUID, code: str) -> bool:
+    """Whether the member's role holds `code` marked as needing a manager's approval (D-083).
+    Owners never need one. Needs the membership's shop in the context."""
+    role = Membership.objects.select_related("role").get(id=membership_id).role
+    if role.is_owner:
+        return False
+    return RolePermission.objects.filter(
+        role_id=role.id, permission__code=code, requires_approval=True
+    ).exists()
+
+
+def shop_timezone(shop_id: UUID) -> ZoneInfo:
+    tz = Shop.objects.filter(id=shop_id).values_list("timezone", flat=True).first()
+    return ZoneInfo(tz or settings.SHOP_DEFAULT_TIMEZONE)
+
+
+def shop_today(shop_id: UUID) -> date:
+    """Today's date in the shop's time zone (times are stored in UTC)."""
+    return timezone.now().astimezone(shop_timezone(shop_id)).date()
 
 
 def membership_choices(user_id: UUID) -> list[dict[str, Any]]:

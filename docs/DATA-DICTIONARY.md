@@ -429,6 +429,7 @@ Companion to `ER-DIAGRAM.md`. For each of the **73 tables** it explains **why th
 | note | text | Extra explanation (nullable) |
 | created_by | uuid FK | User who made it |
 | approved_by | uuid FK | Approving manager (nullable) |
+| posted_at | timestamptz | When stock was changed (nullable while a draft, D-088) |
 | created_at | timestamptz | Creation time |
 
 ## 3.6 `stock_adjustment_items`
@@ -451,7 +452,7 @@ Companion to `ER-DIAGRAM.md`. For each of the **73 tables** it explains **why th
 | id | uuid PK | Count identifier |
 | shop_id | uuid FK | Owning shop |
 | branch_id | uuid FK | Branch being counted |
-| status | text | `in_progress` or `completed` |
+| status | text | `in_progress` or `completed`; one in progress per branch (D-088) |
 | started_by | uuid FK | User who started the count |
 | started_at | timestamptz | Start time |
 | completed_at | timestamptz | Finish time (nullable) |
