@@ -1,5 +1,11 @@
 import { isApiError } from "./errors";
-import { ACCOUNT_PATH, loginPath, TERMS_PATH } from "@/lib/session/routing";
+import {
+  ACCOUNT_PATH,
+  loginPath,
+  PIN_PATH,
+  SETUP_DEVICE_PATH,
+  TERMS_PATH,
+} from "@/lib/session/routing";
 
 /**
  * What to do app-wide when any call fails with a session-level error (PAGES.md section 2):
@@ -12,7 +18,9 @@ import { ACCOUNT_PATH, loginPath, TERMS_PATH } from "@/lib/session/routing";
  */
 export function routeForGlobalError(error: unknown, currentPath: string): string | null {
   if (isApiError(error, "AUTH_SESSION_ENDED")) {
-    return currentPath.startsWith("/login") ? null : loginPath(currentPath);
+    if (currentPath.startsWith("/login") || currentPath.startsWith(PIN_PATH)) return null;
+    if (currentPath.startsWith(SETUP_DEVICE_PATH)) return null;
+    return loginPath(currentPath);
   }
   if (isApiError(error, "AUTH_PASSWORD_CHANGE_REQUIRED")) {
     return currentPath.startsWith(ACCOUNT_PATH) ? null : ACCOUNT_PATH;

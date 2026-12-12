@@ -6,6 +6,7 @@ Next.js (App Router, TypeScript strict) on Node.js 24 LTS with pnpm, Tailwind CS
 - `src/components/ui` base components; `src/components/shared` building blocks (DataTable, Field and FormField, MoneyInput and QuantityInput, AttributeFields, PinKeypad); `src/components/shell` header, toolbar, navigation
 - `src/lib/api` typed client (`api`, `call`), `ApiError`, field errors, app-wide error routing; the types are `contracts/schema.d.ts` (import `@contracts/schema`), generated from `contracts/schema.yml` with `pnpm gen:api`
 - `src/lib/session` `useMe()`, `can()`, redirect rules; `src/components/session` the guard used by every signed-in layout
+- `src/lib/terminal`, `src/components/terminal` terminal sign-in: the device code lives in an httpOnly cookie set by `src/app/terminal-device` and is added as `X-Device-Id` by the proxy; screen lock and idle timer
 - `src/lib/shortcuts` keyboard shortcuts (`useShortcut("F2", ...)`, Ctrl + / lists them); `src/lib/draft` IndexedDB drafts (`useDraft`) and `newClientRequestId()`
 - `src/lib` decimal parsing, number formatting, URL filters, proxy headers
 - `src/i18n`, `messages/` next-intl, `bn` (default) and `en`; the choice is kept in a cookie

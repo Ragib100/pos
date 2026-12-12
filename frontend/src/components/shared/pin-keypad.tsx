@@ -2,7 +2,7 @@
 
 import { DeleteIcon } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { useCallback, type ComponentProps, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useRef, type ComponentProps, type KeyboardEvent } from "react";
 
 import { Button } from "@/components/ui/button";
 import { toAsciiDigits, toBanglaDigits } from "@/lib/decimal";
@@ -24,6 +24,7 @@ export function PinKeypad({
   submitLabel,
   minLength = PIN_MIN_LENGTH,
   maxLength = PIN_MAX_LENGTH,
+  autoFocus = false,
   className,
 }: {
   value: string;
@@ -33,12 +34,18 @@ export function PinKeypad({
   submitLabel?: string;
   minLength?: number;
   maxLength?: number;
+  /** Take keyboard focus when shown, so a PIN can be typed straight away. */
+  autoFocus?: boolean;
   className?: string;
 }) {
   const t = useTranslations("pinKeypad");
   const locale = useLocale();
   const showDigit = (digit: string) => (locale === "bn" ? toBanglaDigits(digit) : digit);
   const canSubmit = !disabled && value.length >= minLength;
+  const groupRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (autoFocus) groupRef.current?.focus();
+  }, [autoFocus]);
 
   const press = useCallback(
     (digit: string) => {
@@ -67,6 +74,7 @@ export function PinKeypad({
 
   return (
     <div
+      ref={groupRef}
       role="group"
       aria-label={t("label")}
       tabIndex={0}
