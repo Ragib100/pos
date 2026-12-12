@@ -88,6 +88,26 @@ class RequirePermission(HasShopContext):
         return True
 
 
+class RequireAnyPermission(HasShopContext):
+    """Any one of several permission codes, e.g. `variants.lookup` (`sale.create` or
+    `catalog.view`)."""
+
+    codes: tuple[str, ...] = ()
+
+    @classmethod
+    def of(cls, *codes: str) -> type[RequireAnyPermission]:
+        name = "_or_".join(c.replace(".", "_") for c in codes)
+        return type(f"RequireAny_{name}", (cls,), {"codes": codes})
+
+    def has_permission(self, request: Request, view: Any) -> bool:
+        super().has_permission(request, view)
+        if not any(role_allows(request.auth.membership_id, code) for code in self.codes):
+            raise ApiError(
+                "PERMISSION_DENIED", "Your role does not allow this.", status.HTTP_403_FORBIDDEN
+            )
+        return True
+
+
 class IsPlatformAdmin(IsSignedIn):
     """Platform-admin operations (API.md 4.3): no shop context needed; each operation opens the
     one shop it works on (D-031)."""

@@ -173,7 +173,7 @@ Standard resource operations (section 2 defines list, create, get, update, delet
 | `members` | `/members` | list, create, get, update, delete | `member.manage` | create: `full_name*`, `phone*`, `email`, `password` (required for a new account only), `role_id*`, `all_branches`, `branch_ids`, `pin`. update: `role_id`, `all_branches`, `branch_ids`, `status` ({active, suspended}) | `role_id`, `branch_id`, `status`, `q` | If the phone already has an account, a membership is created for that account and `password` is ignored. Nothing about their other shops is returned. `delete` removes the membership and fails with `LAST_OWNER` for the last owner. |
 | `audit_logs` | `/audit-logs` | list | `audit.view` | read only | `actor_user_id`, `action`, `entity_type`, `entity_id`, `branch_id`, `date_from`, `date_to` | Output: `{id, actor, action, entity_type, entity_id, old_data, new_data, ip_address, created_at}` |
 
-### 4.5 Catalog (M2, B2-02 and B1-02; `customer_groups` and their prices are catalog tables but their operations come in M8, section 4.11)
+### 4.5 Catalog (M2, B2-02 and B1-02; `customer_groups` and their prices are catalog tables, listed in section 4.11 and built in M2 by B1-02, D-087)
 
 Standard resource operations:
 
@@ -192,7 +192,7 @@ Other operations:
 | ID | Method and path | Perm | Input | Output | Errors |
 |---|---|---|---|---|---|
 | `variants.create` | POST `/products/{id}/variants` | `catalog.manage` | path: `id`. body: `sku*`, `name`, `option_values`, `cost_price`, `sale_price*`, `barcodes` | 201 variant | `CONFLICT` (duplicate SKU or barcode) |
-| `variants.lookup` | GET `/variants/lookup` | `sale.create` or `catalog.view` | query: one of `q`, `barcode`, `variant_id`; `customer_id`; `limit` (default 20) | `[ {variant_id, product_id, name, name_bn, sku, option_values, unit {id, code, allows_decimal}, units [conversions with price], price (resolved: customer group, then branch, then default), tax {rate_percent, is_inclusive}, is_weighted, track_batches, has_expiry, stock_on_hand (this branch), image_url} ]`. A barcode match returns one item (and which unit the barcode means). A weighing-scale barcode (shop's `scale_barcode` format) returns the variant with `scale_quantity`, the decoded weight or the quantity for the encoded price (D-046). | |
+| `variants.lookup` | GET `/variants/lookup` | `sale.create` or `catalog.view` | query: one of `q`, `barcode`, `variant_id`; `customer_id`; `limit` (default 20) | `[ {variant_id, product_id, name, name_bn, sku, option_values, unit {id, code, allows_decimal}, units [ {unit_id, code, allows_decimal, factor_to_base, price} ], price (resolved: customer group, then branch, then default), price_source ({group, branch, default}), tax {rate_percent, is_inclusive}, is_weighted, track_batches, has_expiry, stock_on_hand (this branch; null when not tracked), image_url} ]`. Active items only, not those switched off at this branch; `limit` at most 50. A barcode match returns one item with `barcode_unit_id` (the unit the barcode means, null = base). A weighing-scale barcode (shop's `scale_barcode` format) returns the variant with `scale_quantity`, the decoded weight or the quantity for the encoded price (D-046). Rules in D-087. | |
 | `variants.barcodes_add` | POST `/variants/{id}/barcodes` | `catalog.manage` | path: `id`. body: `barcode*`, `unit_id` | 201 barcode | `CONFLICT` |
 | `barcodes.generate` | POST `/variants/{id}/barcodes/generate` | `catalog.manage` | path: `id` | `{barcode}` a new EAN-13 in-store barcode with prefix `20` (D-046), saved on the variant | |
 | `barcodes.delete` | DELETE `/barcodes/{id}` | `catalog.manage` | path: `id` | 204 | |
@@ -200,8 +200,8 @@ Other operations:
 | `conversions.update` | PATCH `/conversions/{id}` | `catalog.manage` | path: `id`. body: `factor_to_base`, `sale_price` | conversion | |
 | `conversions.delete` | DELETE `/conversions/{id}` | `catalog.manage` | path: `id` | 204 | |
 | `variants.combo_items_put` | PUT `/variants/{id}/combo-items` | `catalog.manage` | path: `id`. body: `items* [ {component_variant_id*, quantity*} ]` (replaces the set) | `items` | `VALIDATION_ERROR` (combo inside itself) |
-| `branch_variants.list` | GET `/branch-variants` | `catalog.view` | query: `branch_id*`, `variant_id`, `product_id` | `[ {variant_id, branch_id, sale_price, min_stock, is_active} ]` | |
-| `branch_variants.put` | PUT `/branch-variants` | `product.price.update` (price), `catalog.manage` (others) | body: `branch_id*`, `variant_id*`, `sale_price` (null = use default), `min_stock`, `is_active` | the row | |
+| `branch_variants.list` | GET `/branch-variants` | `catalog.view` | query: `branch_id*` (a branch the member may use), `variant_id`, `product_id`, `limit`, `cursor` | list of `{variant_id, branch_id, sale_price, min_stock, is_active}` | |
+| `branch_variants.put` | PUT `/branch-variants` | `product.price.update` (price), `catalog.manage` (others) | body: `branch_id*`, `variant_id*`, `sale_price` (null = use default), `min_stock`, `is_active` (at least one of the three; creates the row if missing) | the row | |
 | `products.image` | PUT `/products/{id}/image` | `catalog.manage` | path: `id`. multipart: `file*` (png or jpg, up to 2 MB) | `{image_url}` (signed) | `VALIDATION_ERROR` |
 | `products.import_template` | GET `/products/import-template` | `catalog.manage` | query: `format*` ({csv, xlsx}) | file download | |
 | `products.import` | POST `/products/import` | `catalog.manage` | multipart: `file*` (csv or xlsx), `mode*` ({dry_run, apply}) | `dry_run`: `{rows_total, rows_ok, errors [ {row, field, message} ]}`. `apply`: runs inside the request (D-035) and returns 200 `{rows_total, rows_created, rows_updated, errors}`. Files are limited to 5,000 rows. One row per variant; columns, update and create rules in D-086. | `VALIDATION_ERROR` (including too many rows) |
@@ -295,7 +295,7 @@ Standard resource operations:
 
 | Resource | Path | Ops | Perm | Create and update fields | List filters | Notes |
 |---|---|---|---|---|---|---|
-| `customer_groups` | `/customer-groups` | list, create, get, update, delete | `customer.manage` (list: `customer.view`) | `name*`, `discount_percent` | `q` | |
+| `customer_groups` | `/customer-groups` | list, create, get, update, delete | `customer.manage` (list, get: `customer.view`) | `name*` (unique in the shop), `discount_percent` | `q` | Small list (page numbers). `delete` fails with `CONFLICT` while customers are in the group. |
 | `customers` | `/customers` | list, create, get, update | `customer.manage` (list, get: `customer.view`) | `customer_group_id`, `name*`, `phone*` (unique in the shop), `email`, `address`, `birthday`, `credit_limit`, `status` ({active, inactive}) | `q`, `group_id`, `has_due` (bool), `status` | Output includes `due_balance`, `store_credit_balance`, `loyalty_points` |
 | `gift_cards` | `/gift-cards` | list, create, get, update | `giftcard.manage` | create: `code` (auto if empty), `initial_value*`, `customer_id`, `expires_at`. update: `status` ({cancelled}), `expires_at` | `status`, `customer_id`, `q` | `get` includes the transaction history |
 
@@ -303,7 +303,7 @@ Other operations:
 
 | ID | Method and path | Perm | Input | Output | Errors |
 |---|---|---|---|---|---|
-| `customer_groups.prices_get` | GET `/customer-groups/{id}/prices` | `customer.view` | path: `id` | `[ {variant, price} ]` | |
+| `customer_groups.prices_get` | GET `/customer-groups/{id}/prices` | `customer.view` | path: `id` | `[ {variant {id, sku, name, product_id, product_name}, price} ]` | |
 | `customer_groups.prices_put` | PUT `/customer-groups/{id}/prices` | `customer.manage` | path: `id`. body: `prices* [ {variant_id*, price*} ]` (replaces the set) | `prices` | |
 | `customers.anonymize` | POST `/customers/{id}/anonymize` | `customer.manage` | path: `id`. body: `reason*` | 204. Clears name, phone, email, address and birthday and sets status `deleted`; sales and ledgers stay (D-054). | `CONFLICT` (due or store credit not zero) |
 | `customers.lookup` | GET `/customers/lookup` | `customer.view` or `sale.create` | query: `phone` or `q` | `[ {id, name, phone, group {id, name}, loyalty_points, due_balance, store_credit_balance, credit_limit} ]` | |

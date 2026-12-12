@@ -153,6 +153,14 @@ SEED_STEPS: list[str] = []
 # Apps above `accounts` add theirs (the catalog adds units, tax rates and custom fields).
 SHOP_CREATED_STEPS: list[str] = ["apps.catalog.services.apply_shop_preset"]
 
+# Data `variants.lookup` needs from apps above the catalog (D-087): dotted paths, empty until the
+# owning app sets them. VARIANT_LOOKUP_CUSTOMER_GROUP: `fn(customer_id) -> customer_group_id or
+# None` (customers, B2-08). VARIANT_LOOKUP_STOCK: `fn(branch_id, variant_ids) -> {variant_id:
+# Decimal}` in base units (inventory, B2-03). While empty, lookup ignores `customer_id` and
+# returns `stock_on_hand` null.
+VARIANT_LOOKUP_CUSTOMER_GROUP = ""
+VARIANT_LOOKUP_STOCK = ""
+
 # Parts of a shift's totals that live in apps above `accounts` (D-083): dotted paths to
 # `step(shift_id) -> dict` returning some of the keys in `apps.accounts.shifts.TOTAL_KEYS`
 # (amounts as Decimal). Their sums make the summary, the expected cash and the Z-report. Sales

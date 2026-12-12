@@ -1167,6 +1167,22 @@ A record of the choices that shape the system, with the reasons, so they are not
 
 ---
 
+## D-087: Price resolution, variant lookup and its hooks to higher layers
+**Status:** Accepted (Ragib, B1-02, reassigned from Rashed). Builds on D-008, D-034 and D-046.
+
+**Context:** `variants.lookup` lives in `catalog` (layer 3) but takes a `customer_id` and returns `stock_on_hand`, which belong to `customers` and `inventory` (layer 4); neither existed yet. Pack units and scale labels needed a price rule.
+
+**Decision:**
+- **Order** (`catalog.selectors.resolve_prices`): the customer group's price, then the branch's `sale_price` override (a `branch_variants` row with a null price falls through), then the variant's `sale_price`. The caller passes the `customer_group_id`. Each result carries its `source` (`group`, `branch`, `default`), also returned by the lookup as `price_source`.
+- **Pack units** (`unit_conversions`): the pack's own `sale_price` when set, unless a group price applies (the customer's price wins); otherwise the base price times `factor_to_base`, exactly, not rounded (D-037).
+- **Hooks** instead of imports upwards, like `SHOP_CREATED_STEPS`: `settings.VARIANT_LOOKUP_CUSTOMER_GROUP` (`fn(customer_id) -> group id or None`, set by `customers` in B2-08) and `settings.VARIANT_LOOKUP_STOCK` (`fn(branch_id, variant_ids) -> {variant_id: Decimal}`, set by `inventory` in B2-03). While unset, the lookup ignores `customer_id` and returns `stock_on_hand` null; once set, a stock-tracked variant with no row shows 0.
+- **Lookup** returns only active variants of active products, and not those switched off at the session's branch (`branch_variants.is_active = false`). `q` search is limited to 50 rows (default 20). A barcode first matches `variant_barcodes` exactly (returning `barcode_unit_id`), then the shop's scale format (D-046).
+- **Scale labels:** the item code matches `scale_plu` as stored or without leading zeros, weighted items only, and the EAN-13 check digit must be right. A weight label carries grams: the quantity is grams for a `g` base unit, otherwise grams / 1000 (kg). A price label carries poisha: the quantity is the amount divided by the resolved price, half up to 0.001.
+- **Branch overrides** (`branch_variants.put`): only branches the member may use (others are `NOT_FOUND`); `sale_price` needs `product.price.update`, `min_stock` and `is_active` need `catalog.manage`. Price changes are audited.
+- **Customer groups** are served now (M2) at `/customer-groups`: names are unique in the shop (case ignored); a group with customers cannot be deleted (`CONFLICT`); its price list goes with it. Discount and price-list changes are audited; `prices_put` replaces the whole list in one audit row.
+
+---
+
 ## Open items (not yet decided)
 
 Tracked in `REQUIREMENTS.md`, section 11, and in `PLAN.md`, section 3. Still open: the accountant's confirmation of the VAT model (gate G8, before M2: D-026, D-047, D-054, D-060), and the result of the real-printer test in final testing (M14, D-059).

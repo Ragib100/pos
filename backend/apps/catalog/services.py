@@ -13,8 +13,11 @@ from apps.accounts.selectors import shop_type_attributes
 from apps.audit.services import record
 from apps.catalog.models import (
     AttributeDefinition,
+    BranchVariant,
     Category,
     ComboItem,
+    CustomerGroup,
+    GroupPrice,
     Product,
     ProductVariant,
     TaxRate,
@@ -468,3 +471,98 @@ def set_product_image(who: Who, product: Product, content: bytes) -> str:
 def record_import(who: Who, created: int, updated: int) -> None:
     """One audit row per applied product import (rows are not audited one by one)."""
     _audit(who, "product.import", "shop", who.shop_id, new={"created": created, "updated": updated})
+
+
+# Branch overrides and customer groups (B1-02; API.md 4.5, 4.11; D-087) --------------------------
+
+
+def put_branch_variant(
+    who: Who, branch_id: UUID, variant: ProductVariant, changes: dict[str, Any]
+) -> BranchVariant:
+    """Create or change a variant's settings at one branch. A null `sale_price` means "use the
+    default price". Price changes are audited."""
+    row = BranchVariant.objects.select_for_update().filter(branch_id=branch_id, variant=variant)
+    current = row.first()
+    if current is None:
+        current = BranchVariant(shop_id=variant.shop_id, branch_id=branch_id, variant=variant)
+    old_price = _money(current.sale_price) if current.pk else None
+    for key, value in changes.items():
+        setattr(current, key, value)
+    current.save()
+    new_price = _money(current.sale_price)
+    if "sale_price" in changes and old_price != new_price:
+        _audit(
+            who,
+            "branch_variant.price_update",
+            "variant",
+            variant.id,
+            {"branch_id": str(branch_id), "sale_price": old_price},
+            {"branch_id": str(branch_id), "sale_price": new_price},
+        )
+    return current
+
+
+def save_customer_group(
+    who: Who, fields: dict[str, Any], group: CustomerGroup | None = None
+) -> CustomerGroup:
+    name = fields.get("name", group.name if group else "")
+    others = CustomerGroup.objects.filter(name__iexact=name)
+    if group is not None:
+        others = others.exclude(id=group.id)
+    if others.exists():
+        raise Conflict("A group with this name exists.")
+    if group is None:
+        group = CustomerGroup(shop_id=who.shop_id)
+    old = {"discount_percent": str(group.discount_percent)} if group.pk else None
+    for key, value in fields.items():
+        setattr(group, key, value)
+    group.save()
+    new = {"discount_percent": str(group.discount_percent)}
+    if old is not None and old != new:
+        _audit(who, "customer_group.discount_update", "customer_group", group.id, old, new)
+    return group
+
+
+def delete_customer_group(who: Who, group: CustomerGroup) -> None:
+    """Delete a group nobody is in; its price list goes with it. Customers point at groups from
+    a higher layer, so "in use" shows up as the database refusing the delete."""
+    group_id, name = group.id, group.name
+    try:
+        with transaction.atomic():
+            group.delete()
+    except IntegrityError, models.ProtectedError:
+        raise Conflict("Customers are still in this group.") from None
+    _audit(who, "customer_group.delete", "customer_group", group_id, {"name": name})
+
+
+def set_group_prices(
+    who: Who, group: CustomerGroup, prices: list[dict[str, Any]]
+) -> list[GroupPrice]:
+    """Replace the group's price list (`customer_groups.prices_put`). Audited as one change."""
+    ids = [p["variant_id"] for p in prices]
+    if len(set(ids)) != len(ids):
+        raise InvalidInput("prices", "A variant is listed twice.")
+    known = set(ProductVariant.objects.filter(id__in=ids).values_list("id", flat=True))
+    missing = [str(i) for i in ids if i not in known]
+    if missing:
+        raise InvalidInput("prices", f"Variants not found in this shop: {', '.join(missing)}.")
+    old = {
+        str(vid): _money(price)
+        for vid, price in GroupPrice.objects.filter(customer_group=group).values_list(
+            "variant_id", "price"
+        )
+    }
+    GroupPrice.objects.filter(customer_group=group).delete()
+    rows = GroupPrice.objects.bulk_create(
+        GroupPrice(
+            shop_id=group.shop_id,
+            customer_group=group,
+            variant_id=p["variant_id"],
+            price=p["price"],
+        )
+        for p in prices
+    )
+    new = {str(p["variant_id"]): _money(p["price"]) for p in prices}
+    if old != new:
+        _audit(who, "customer_group.prices_update", "customer_group", group.id, old, new)
+    return rows

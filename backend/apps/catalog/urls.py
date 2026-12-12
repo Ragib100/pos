@@ -29,6 +29,7 @@ urlpatterns = [
         name="product-variants",
     ),
     path("variants", v.VariantsView.as_view(), name="variants"),
+    path("variants/lookup", v.VariantLookupView.as_view(), name="variants-lookup"),
     path("variants/<uuid:variant_id>", v.VariantView.as_view(), name="variant"),
     path(
         "variants/<uuid:variant_id>/barcodes",
@@ -48,4 +49,12 @@ urlpatterns = [
     ),
     path("conversions/<uuid:conversion_id>", v.ConversionView.as_view(), name="conversion"),
     path("variants/<uuid:variant_id>/combo-items", v.ComboItemsView.as_view(), name="combo-items"),
+    path("branch-variants", v.BranchVariantsView.as_view(), name="branch-variants"),
+    path("customer-groups", v.CustomerGroupsView.as_view(), name="customer-groups"),
+    path("customer-groups/<uuid:group_id>", v.CustomerGroupView.as_view(), name="customer-group"),
+    path(
+        "customer-groups/<uuid:group_id>/prices",
+        v.CustomerGroupPricesView.as_view(),
+        name="customer-group-prices",
+    ),
 ]
