@@ -1,7 +1,7 @@
 from django.db import transaction
 from django.urls import path
 
-from . import views
+from . import platform_views, views
 
 urlpatterns = [
     # Outside the request transaction: a wrong password must stay counted (D-043).
@@ -31,4 +31,36 @@ urlpatterns = [
     ),
     path("auth/pin", views.SetPinView.as_view(), name="auth-set-pin"),
     path("audit-logs", views.AuditLogListView.as_view(), name="audit-logs"),
+    # Platform admin (API.md 4.3)
+    path("platform/shops", platform_views.PlatformShopsView.as_view(), name="platform-shops"),
+    path(
+        "platform/shops/<uuid:shop_id>",
+        platform_views.PlatformShopView.as_view(),
+        name="platform-shop",
+    ),
+    path(
+        "platform/shops/<uuid:shop_id>/suspend",
+        platform_views.PlatformShopSuspendView.as_view(),
+        name="platform-shop-suspend",
+    ),
+    path(
+        "platform/shops/<uuid:shop_id>/reactivate",
+        platform_views.PlatformShopReactivateView.as_view(),
+        name="platform-shop-reactivate",
+    ),
+    path(
+        "platform/shops/<uuid:shop_id>/owners",
+        platform_views.PlatformShopOwnersView.as_view(),
+        name="platform-shop-owners",
+    ),
+    path(
+        "platform/users/reset-password",
+        platform_views.PlatformResetPasswordView.as_view(),
+        name="platform-users-reset-password",
+    ),
+    path(
+        "platform/users/unlock",
+        platform_views.PlatformUnlockUserView.as_view(),
+        name="platform-users-unlock",
+    ),
 ]

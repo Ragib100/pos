@@ -68,6 +68,8 @@ One bucket per environment for files (D-036) and one for database dumps. Its key
 
 Open `https://<render hostname>/api/v1/health/ready` (expects 200), then the Vercel URL.
 
+Then create the first platform admin once (D-063), from a Render shell: `PLATFORM_ADMIN_PASSWORD=<strong password> python manage.py create_platform_admin --phone <phone> --full-name "<name>"`. Without the variable it asks for the password.
+
 ### 6. Rules for `main` (D-077)
 
 Active since 2026-12-12 as the repository ruleset **main** (Settings → Rules → Rulesets), for the default branch:

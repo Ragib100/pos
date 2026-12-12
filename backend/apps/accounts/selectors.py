@@ -5,6 +5,7 @@ from typing import Any
 from uuid import UUID
 
 from django.db import connection
+from django.db.models import Count, Q, QuerySet
 
 from apps.accounts.models import (
     AuthSession,
@@ -13,6 +14,7 @@ from apps.accounts.models import (
     MembershipBranch,
     Register,
     RolePermission,
+    Shop,
 )
 from apps.core.tenancy import set_shop_context
 
@@ -210,3 +212,53 @@ def role_allows(membership_id: UUID, code: str) -> bool:
         role.is_owner
         or RolePermission.objects.filter(role_id=role.id, permission__code=code).exists()
     )
+
+
+# ---- Platform admin reads (API.md 4.3) ------------------------------------------------------
+
+
+def platform_shops(
+    q: str = "", status: str = "", shop_type_id: UUID | None = None
+) -> QuerySet[Shop]:
+    """Shops for the platform list: the global `shops` table only (D-031)."""
+    shops = Shop.objects.select_related("shop_type").order_by("-created_at", "-id")
+    if q:
+        shops = shops.filter(Q(name__icontains=q) | Q(name_bn__icontains=q) | Q(phone=q))
+    if status:
+        shops = shops.filter(status=status)
+    if shop_type_id is not None:
+        shops = shops.filter(shop_type_id=shop_type_id)
+    return shops
+
+
+def shop_counts(shop_ids: list[UUID]) -> dict[UUID, dict[str, int]]:
+    """Active owners and branches per shop. Needs those shops in the context."""
+    counts = {shop_id: {"owners_count": 0, "branches_count": 0} for shop_id in shop_ids}
+    owners = (
+        Membership.objects.filter(
+            shop_id__in=shop_ids, status=Membership.Status.ACTIVE, role__is_owner=True
+        )
+        .values("shop_id")
+        .annotate(n=Count("id"))
+    )
+    for row in owners:
+        counts[row["shop_id"]]["owners_count"] = row["n"]
+    branches = Branch.objects.filter(shop_id__in=shop_ids).values("shop_id").annotate(n=Count("id"))
+    for row in branches:
+        counts[row["shop_id"]]["branches_count"] = row["n"]
+    return counts
+
+
+def shop_owners(shop_id: UUID) -> list[dict[str, Any]]:
+    """Active owners of a shop. Needs the shop in the context."""
+    members = (
+        Membership.objects.filter(
+            shop_id=shop_id, status=Membership.Status.ACTIVE, role__is_owner=True
+        )
+        .select_related("user")
+        .order_by("user__full_name")
+    )
+    return [
+        {"user_id": m.user_id, "full_name": m.user.full_name, "phone": m.user.phone}
+        for m in members
+    ]

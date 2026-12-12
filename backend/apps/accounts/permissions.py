@@ -71,3 +71,16 @@ class RequirePermission(HasShopContext):
                 "PERMISSION_DENIED", "Your role does not allow this.", status.HTTP_403_FORBIDDEN
             )
         return True
+
+
+class IsPlatformAdmin(IsSignedIn):
+    """Platform-admin operations (API.md 4.3): no shop context needed; each operation opens the
+    one shop it works on (D-031)."""
+
+    def has_permission(self, request: Request, view: Any) -> bool:
+        super().has_permission(request, view)
+        if not request.user.is_platform_admin:
+            raise ApiError(
+                "PERMISSION_DENIED", "Only platform admins may do this.", status.HTTP_403_FORBIDDEN
+            )
+        return True
