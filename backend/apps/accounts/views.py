@@ -8,6 +8,7 @@ from django.db import transaction
 from django.middleware.csrf import get_token
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import serializers, status
+from rest_framework.generics import ListAPIView
 from rest_framework.permissions import AllowAny
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -17,8 +18,10 @@ from rest_framework.views import APIView
 from apps.accounts import selectors, services
 from apps.accounts.middleware import client_ip
 from apps.accounts.models import AuthSession, Membership
-from apps.accounts.permissions import IsSignedIn, IsSignedInMayChangePassword
+from apps.accounts.permissions import IsSignedIn, IsSignedInMayChangePassword, RequirePermission
 from apps.accounts.serializers import (
+    AuditLogOut,
+    AuditLogQuery,
     ChangePasswordRequest,
     ContextRequest,
     DeviceCheckResponse,
@@ -31,7 +34,9 @@ from apps.accounts.serializers import (
     SetPinRequest,
     TerminalStaffOut,
 )
+from apps.audit import selectors as audit_selectors
 from apps.core.errors import ApiError
+from apps.core.pagination import NewestFirstCursorPagination
 from apps.core.tenancy import set_shop_context
 
 TAGS = ["auth"]
@@ -418,3 +423,32 @@ class SetPinView(APIView):
                 "AUTH_INVALID_CREDENTIALS", "The password is wrong.", status.HTTP_401_UNAUTHORIZED
             ) from None
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+# ---- Audit log (API.md 4.4; audit.view) ------------------------------------------------------
+
+
+@extend_schema(tags=["audit"])
+class AuditLogListView(ListAPIView):
+    """`audit_logs`: the shop's audit trail, newest first. Read only; RLS keeps it to the
+    session's shop. The rows live in the `audit` app, read through `audit.selectors`."""
+
+    permission_classes = [RequirePermission.of("audit.view")]
+    serializer_class = AuditLogOut
+    pagination_class = NewestFirstCursorPagination
+
+    @extend_schema(operation_id="audit_logs_list", parameters=[AuditLogQuery])
+    def get(self, request: Request, *args: Any, **kwargs: Any) -> Response:
+        return super().get(request, *args, **kwargs)
+
+    def get_queryset(self) -> Any:
+        if getattr(self, "swagger_fake_view", False):  # schema generation, no request
+            return audit_selectors.audit_logs().none()
+        query = AuditLogQuery(data=self.request.query_params)
+        query.is_valid(raise_exception=True)
+        shop_tz = (
+            Membership.objects.select_related("shop")
+            .get(id=self.request.auth.membership_id)
+            .shop.timezone
+        )
+        return audit_selectors.audit_logs(**query.validated_data, tz=shop_tz)

@@ -115,3 +115,30 @@ class DeviceCheckResponse(serializers.Serializer):
 class TerminalStaffOut(serializers.Serializer):
     user_id = serializers.UUIDField()
     full_name = serializers.CharField()
+
+
+class AuditLogQuery(serializers.Serializer):
+    actor_user_id = serializers.UUIDField(required=False)
+    action = serializers.CharField(required=False, max_length=100)
+    entity_type = serializers.CharField(required=False, max_length=100)
+    entity_id = serializers.UUIDField(required=False)
+    branch_id = serializers.UUIDField(required=False)
+    date_from = serializers.DateField(required=False, help_text="In the shop's time zone")
+    date_to = serializers.DateField(required=False, help_text="In the shop's time zone")
+
+
+class _Actor(serializers.Serializer):
+    id = serializers.UUIDField(source="actor_user.id")
+    full_name = serializers.CharField(source="actor_user.full_name")
+
+
+class AuditLogOut(serializers.Serializer):
+    id = serializers.UUIDField()
+    actor = _Actor(source="*")
+    action = serializers.CharField()
+    entity_type = serializers.CharField()
+    entity_id = serializers.UUIDField(allow_null=True)
+    old_data = serializers.JSONField(allow_null=True)
+    new_data = serializers.JSONField(allow_null=True)
+    ip_address = serializers.CharField()
+    created_at = serializers.DateTimeField()
