@@ -5,7 +5,7 @@ COMPOSE := docker compose --env-file backend/.env -f infra/docker-compose.yml
 BACKEND := cd backend && uv run
 FRONTEND := cd frontend && pnpm
 
-.PHONY: help env up down down-volumes logs migrate test test-unit test-integration \
+.PHONY: help env up run up-backend down down-volumes logs migrate test test-unit test-integration \
         test-backend test-frontend lint lint-backend lint-frontend format schema seed
 
 help:
@@ -22,17 +22,23 @@ env: ## Create backend/.env with random secrets (never commit it)
 	    backend/.env.example > backend/.env; \
 	echo "Created backend/.env. Copy its PROXY_SECRET into frontend/.env.local."
 
-up: ## Start PostgreSQL and the Django dev server
-	$(COMPOSE) up -d --build
+up: ## Start PostgreSQL in Docker (Django runs locally: make run)
+	$(COMPOSE) up -d --wait db
+
+run: ## Django dev server on :8000, on your machine (needs make up)
+	$(BACKEND) python manage.py runserver
+
+up-backend: ## Optional: also run Django in a container instead of make run
+	$(COMPOSE) --profile backend up -d --build
 
 down: ## Stop the containers (keeps the database)
-	$(COMPOSE) down
+	$(COMPOSE) --profile backend down
 
 down-volumes: ## Stop the containers and DELETE the local database
-	$(COMPOSE) down --volumes
+	$(COMPOSE) --profile backend down --volumes
 
-logs: ## Follow the container logs
-	$(COMPOSE) logs -f
+logs: ## Follow the database (and optional backend container) logs
+	$(COMPOSE) --profile backend logs -f
 
 migrate: ## Apply migrations as the migration role
 	$(BACKEND) python manage.py migrate --database=migrator

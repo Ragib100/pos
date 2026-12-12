@@ -161,7 +161,7 @@ Product images, receipt logos and export files go through Django's storage API: 
 ## 9. Deployment
 
 Hosting (D-076, replacing the VM and Cloudflare Tunnel of D-056; set up at the end, D-072):
-- Environments: development (Docker on each PC), staging and production. Each of staging and production has a Vercel environment, a Render web service and a Neon project, all in Singapore: Vercel functions in `sin1`, Render's Singapore region, Neon on AWS `ap-southeast-1`.
+- Environments: development (PostgreSQL in Docker, Django with uv on each PC, D-078), staging and production. Each of staging and production has a Vercel environment, a Render web service and a Neon project, all in Singapore: Vercel functions in `sin1`, Render's Singapore region, Neon on AWS `ap-southeast-1`.
 - Secrets are environment variables in Render and Vercel (D-061); none are committed. Neon gives two connection strings per environment: the pooled one for the app role and the direct one for the migration role.
 - Staging is reseeded with demo shops after each release (D-066).
 - **Frontend:** Next.js on Vercel. Pull requests get preview deployments that call the staging API.

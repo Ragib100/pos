@@ -1,8 +1,10 @@
-# Development environment (D-044, D-056). Use the Makefile: `make env`, `make up`, `make migrate`.
+# Development database (D-044, D-078). Use the Makefile: `make env`, `make up`, `make migrate`, `make run`.
+# Docker runs only PostgreSQL; Django runs on your machine with uv (`make run`).
 # Values come from backend/.env (make env creates it from backend/.env.example).
 #   db       PostgreSQL 17. On first start, postgres/init-roles.sh creates the migration role,
 #            the limited app role and pos_auth (CLAUDE.md rule 3, D-031).
-#   backend  Django dev server on :8000, connecting as the app role. Source is mounted.
+#   backend  optional: Django in a container (profile "backend", `make up-backend`), for anyone
+#            who cannot run uv locally. Not started by default.
 # The roles script runs only when the data volume is new: after changing role passwords, run
 # `make down-volumes` (deletes local data) or run the script again by hand.
 name: pos
@@ -30,6 +32,7 @@ services:
       retries: 10
 
   backend:
+    profiles: ["backend"]
     build:
       context: ../backend
       dockerfile: ../infra/backend.Dockerfile

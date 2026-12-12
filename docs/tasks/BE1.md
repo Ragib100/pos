@@ -28,7 +28,7 @@ Size M · Milestone M0 (Foundations) · Depends: none · Unblocks: B1-01 · Gate
 - Shared abstract tenant base model.
 - UUIDv7 keys.
 - CI pipeline.
-- Docker dev environment.
+- Docker dev environment (PostgreSQL only since D-078; Django runs with uv).
 - Staging: deferred to the end (D-072) and moved to Vercel, Render and Neon (D-076); now part of B1-14.
 - `.env.example` lists the backend's environment variable names (D-061).
 - ruff and mypy (on `services.py` and `selectors.py`) and `make lint`, enforced in CI (D-062).
