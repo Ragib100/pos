@@ -85,7 +85,7 @@ Companion to `ER-DIAGRAM.md`. For each of the **73 tables** it explains **why th
 | email | text | Shop's own contact email (nullable) |
 | currency_code | text | Currency, e.g. `BDT` |
 | timezone | text | Shop's time zone for day boundaries and reports |
-| default_language | text | `bn` or `en` for UI and receipts |
+| default_language | text | `bn` or `en`: the language the shop's screens open in; both are always available. Default `bn` (D-079). Receipts print in English for now (D-040). |
 | enabled_modules | jsonb | Feature flags: batch_expiry, variants, weighted, combos, credit_sales, loyalty |
 | settings | jsonb | Shop rules: `return_days`, `stock_policy` (`block`, `warn_allow`, `allow`), `idle_lock_minutes`, `service_charge_percent`, `loyalty_rule`, `digits`, `expiry_warning_days`, `scale_barcode` (D-046), `vat_regime` (`standard`, `reduced_no_credit`, `turnover_tax`, `exempt`) and `turnover_tax_percent` (D-060). Defaults: `service_charge_percent` 0 (D-047), loyalty 1 point per 100 taka and 1 point = 1 taka (D-050). No rounding setting (D-037). |
 | status | text | `active` or `suspended` |

@@ -1,14 +1,15 @@
-"""Accounts models. B1-00 adds only the custom user model, which must exist before the first
-migration (AUTH_USER_MODEL). Shops, memberships, sessions and the rest come in B1-01."""
+"""Accounts models: users (B1-00) and the tenancy tables (B1-01): shop types, shops, branches and
+registers. Roles, memberships, sessions and the rest come later in B1-01."""
 
 from typing import Any, ClassVar
 
+from django.conf import settings as django_settings
 from django.contrib.auth.base_user import AbstractBaseUser, BaseUserManager
 from django.db import models
 from django.db.models.functions import Lower
 from django.utils.translation import gettext_lazy as _
 
-from apps.core.models import BaseModel
+from apps.core.models import BaseModel, TenantModel
 
 
 class UserManager(BaseUserManager["User"]):
@@ -71,3 +72,129 @@ class User(AbstractBaseUser, BaseModel):
     @property
     def is_active(self) -> bool:  # type: ignore[override]
         return self.status == self.Status.ACTIVE
+
+
+class ShopType(BaseModel):
+    """A preset such as grocery or pharmacy (DATA-DICTIONARY 1.2). Global: no shop_id, no RLS.
+    Its defaults are copied into a new shop; the preset data itself comes with B2-01."""
+
+    code = models.CharField(max_length=30, unique=True)
+    name = models.CharField(max_length=100)
+    default_modules = models.JSONField(default=dict, blank=True)
+    default_attributes = models.JSONField(default=list, blank=True)
+    default_settings = models.JSONField(default=dict, blank=True)
+
+    class Meta:
+        db_table = "shop_types"
+
+    def __str__(self) -> str:
+        return self.code
+
+
+class Shop(BaseModel):
+    """The tenant (DATA-DICTIONARY 1.3). Global: its id is the value RLS checks, and access to a
+    shop is decided by memberships, not by RLS on this table (ER-DIAGRAM, global tables)."""
+
+    class Status(models.TextChoices):
+        ACTIVE = "active", _("Active")
+        SUSPENDED = "suspended", _("Suspended")
+
+    class Language(models.TextChoices):
+        BANGLA = "bn", _("Bangla")
+        ENGLISH = "en", _("English")
+
+    shop_type = models.ForeignKey(ShopType, on_delete=models.PROTECT, related_name="shops")
+    name = models.CharField(max_length=200)
+    name_bn = models.CharField(max_length=200, blank=True, default="")
+    bin_number = models.CharField(max_length=20, blank=True, default="")
+    phone = models.CharField(max_length=20, blank=True, default="")
+    email = models.CharField(max_length=254, blank=True, default="")
+    currency_code = models.CharField(max_length=3, default="BDT")
+    timezone = models.CharField(max_length=64, default=django_settings.SHOP_DEFAULT_TIMEZONE)
+    default_language = models.CharField(
+        max_length=2, choices=Language.choices, default=Language.BANGLA
+    )
+    enabled_modules = models.JSONField(default=dict, blank=True)
+    settings = models.JSONField(default=dict, blank=True)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.ACTIVE)
+    terms_version = models.CharField(max_length=20, blank=True, default="")
+    terms_accepted_at = models.DateTimeField(null=True, blank=True)
+    terms_accepted_by = models.ForeignKey(
+        User, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    is_demo = models.BooleanField(default=False)
+
+    class Meta:
+        db_table = "shops"
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(status__in=["active", "suspended"]), name="shops_status_valid"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(default_language__in=["bn", "en"]),
+                name="shops_default_language_valid",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return self.name
+
+
+class Branch(TenantModel):
+    """A physical location of a shop (DATA-DICTIONARY 1.4). Tenant table with RLS."""
+
+    class Status(models.TextChoices):
+        ACTIVE = "active", _("Active")
+        INACTIVE = "inactive", _("Inactive")
+
+    code = models.CharField(max_length=10)
+    name = models.CharField(max_length=200)
+    address = models.TextField(blank=True, default="")
+    phone = models.CharField(max_length=20, blank=True, default="")
+    bin_number = models.CharField(max_length=20, blank=True, default="")
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.ACTIVE)
+
+    class Meta:
+        db_table = "branches"
+        constraints = [
+            models.UniqueConstraint(fields=["shop", "code"], name="branches_shop_code_unique"),
+            # Target of the composite "same shop" foreign keys from branch-scoped tables.
+            models.UniqueConstraint(fields=["shop", "id"], name="branches_shop_id_unique"),
+            models.CheckConstraint(
+                condition=models.Q(status__in=["active", "inactive"]), name="branches_status_valid"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.code} {self.name}"
+
+
+class Register(TenantModel):
+    """A POS terminal in a branch (DATA-DICTIONARY 1.5). Tenant table with RLS. The device code is
+    shown once and only its SHA-256 hash is stored (D-033); a register is found by that hash
+    before any shop context exists only through a SECURITY DEFINER function (D-031)."""
+
+    class Status(models.TextChoices):
+        ACTIVE = "active", _("Active")
+        INACTIVE = "inactive", _("Inactive")
+
+    branch = models.ForeignKey(Branch, on_delete=models.PROTECT, related_name="registers")
+    code = models.CharField(max_length=10)
+    name = models.CharField(max_length=100)
+    device_token_hash = models.CharField(max_length=64, unique=True)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.ACTIVE)
+
+    class Meta:
+        db_table = "registers"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["shop", "branch", "code"], name="registers_shop_branch_code_unique"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(status__in=["active", "inactive"]),
+                name="registers_status_valid",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.code} {self.name}"

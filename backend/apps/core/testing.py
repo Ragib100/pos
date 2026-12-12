@@ -4,8 +4,8 @@ Tests run as the limited app role (config/test_runner.py), so RLS applies: a tes
 rows only after `use_shops`. Every tenant table needs a cross-shop case; `TenantTestCase` gives
 three shops so a test can check one shop, a multi-shop owner (two shops) and a stranger.
 
-Until the `shops` table exists (B1-01), the shops are fixed ids; B1-01 makes `setUpTestData`
-create the matching `shops` rows (one per preset type), keeping these ids and names.
+`setUpTestData` creates the three `shops` rows (and their shop types) with these fixed ids, so
+tenant rows can point at them. Branch-scoped tests add their own branches.
 """
 
 from collections.abc import Iterable, Iterator
@@ -13,6 +13,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from uuid import UUID
 
+from django.apps import apps
 from django.db import connection
 from django.test import TestCase
 
@@ -37,12 +38,35 @@ def _ids(shops: Iterable[TestShop | UUID]) -> list[UUID]:
     return [shop.id if isinstance(shop, TestShop) else shop for shop in shops]
 
 
+def create_test_shops() -> None:
+    """Create the `shops` rows for SHOP_A, SHOP_B and SHOP_C (and their shop types) if missing.
+
+    `shops` and `shop_types` are global tables, so no tenant context is needed. The models are
+    looked up by name because `core` imports no app (D-034, D-073).
+    """
+    shop_type_model = apps.get_model("accounts", "ShopType")
+    shop_model = apps.get_model("accounts", "Shop")
+    for shop in TEST_SHOPS:
+        shop_type, _ = shop_type_model.objects.get_or_create(
+            code=shop.shop_type, defaults={"name": shop.shop_type.title()}
+        )
+        shop_model.objects.get_or_create(
+            id=shop.id,
+            defaults={"name": shop.name, "shop_type": shop_type, "default_language": "bn"},
+        )
+
+
 class TenantTestCase(TestCase):
     """`TestCase` with three shops and helpers to switch the tenant context inside a test."""
 
     shop_a = SHOP_A
     shop_b = SHOP_B
     shop_c = SHOP_C
+
+    @classmethod
+    def setUpTestData(cls) -> None:
+        super().setUpTestData()
+        create_test_shops()
 
     def use_shops(self, *shops: TestShop | UUID) -> None:
         """Make only these shops visible for the rest of the test (no shops: see nothing)."""
