@@ -63,6 +63,7 @@ import {
   variantPatch,
   type ProductFormValues,
 } from "./product-form";
+import { BranchTab } from "./branch-tab";
 import { ProductImage } from "./product-image";
 import { VariantExtras } from "./variant-extras";
 
@@ -567,6 +568,7 @@ function ProductForm({
 
       {product ? <ProductImage product={product} /> : null}
       {product ? <VariantExtras product={product} /> : null}
+      {product ? <BranchTab product={product} /> : null}
     </FormProvider>
   );
 }

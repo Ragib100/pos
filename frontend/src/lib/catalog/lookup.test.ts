@@ -20,7 +20,7 @@ const shirt = (size: string, color: string) =>
     variant_id: `v-${size}-${color}`,
     product_id: "p-shirt",
     name: "Polo Shirt",
-    name_bn: null,
+    name_bn: "",
     sku: `POLO-${size}-${color}`,
     option_values: { size, color },
   });
