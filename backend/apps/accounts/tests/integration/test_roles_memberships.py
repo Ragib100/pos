@@ -38,7 +38,7 @@ class AccountsTestCase(TenantTestCase):
 @tag("integration")
 class PermissionTests(AccountsTestCase):
     def test_code_is_unique_and_area_is_its_first_part(self) -> None:
-        permission = Permission.objects.create(code="sale.void", description="Void a sale")
+        permission = Permission.objects.get(code="sale.void")  # seeded by migration 0007
         self.assertEqual(permission.area, "sale")
         with self.assertRaises(IntegrityError), transaction.atomic():
             Permission.objects.create(code="sale.void", description="Again")
@@ -62,7 +62,7 @@ class RoleTests(AccountsTestCase):
         self.assertFalse(Role.objects.exists())
 
     def test_role_permission_must_be_in_the_roles_shop(self) -> None:
-        permission = Permission.objects.create(code="sale.create", description="Sell")
+        permission = Permission.objects.get(code="sale.create")
         RolePermission.objects.create(
             shop_id=self.shop_a.id, role=self.cashier_a, permission=permission
         )

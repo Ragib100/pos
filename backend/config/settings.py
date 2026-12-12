@@ -148,6 +148,15 @@ SHOP_DEFAULT_TIMEZONE = "Asia/Dhaka"
 # make seed (D-058): dotted paths to seed steps, run in order. Each owning task adds its step.
 SEED_STEPS: list[str] = []
 
+# Steps run when a platform admin creates a shop, after the shop, its roles and first owner exist
+# (D-082): dotted paths to `step(shop_id, shop_type_code, preset_settings)`, in the shop's context.
+# Apps above `accounts` add theirs (the catalog adds units, tax rates and custom fields).
+SHOP_CREATED_STEPS: list[str] = []
+
+# The terms and privacy version owners must accept (D-067). It must equal the version of the terms
+# text bundled with the frontend; changing it makes every owner accept again.
+CURRENT_TERMS_VERSION = env("TERMS_VERSION", "2026-12-draft")
+
 STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 
@@ -215,6 +224,7 @@ SPECTACULAR_SETTINGS = {
         "ActiveInactiveStatusEnum": "apps.accounts.models.Branch.Status",
         "ActiveSuspendedStatusEnum": ["active", "suspended"],
         "MembershipStatusEnum": ["active", "suspended", "removed"],
+        "LanguageEnum": ["bn", "en"],
     },
 }
 

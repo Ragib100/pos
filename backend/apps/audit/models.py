@@ -35,3 +35,23 @@ class AuditLog(models.Model):
 
     def __str__(self) -> str:
         return f"{self.action} {self.entity_type} {self.entity_id}"
+
+
+class AppSettingsHistory(models.Model):
+    """Before and after of each changed shop setting (DATA-DICTIONARY 9.7, D-068). Written by
+    `audit.services.record_setting_changes`; `audit_logs` records the same change."""
+
+    id = models.UUIDField(primary_key=True, default=uuid7, editable=False)
+    shop = models.ForeignKey("accounts.Shop", on_delete=models.PROTECT, related_name="+")
+    setting_key = models.CharField(max_length=100)
+    old_value = models.JSONField(null=True, blank=True)
+    new_value = models.JSONField(null=True, blank=True)
+    changed_by = models.ForeignKey("accounts.User", on_delete=models.PROTECT, related_name="+")
+    changed_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "app_settings_history"
+        indexes = [shop_index("setting_key", "-changed_at", name="settings_history_shop_idx")]
+
+    def __str__(self) -> str:
+        return f"{self.setting_key} changed"

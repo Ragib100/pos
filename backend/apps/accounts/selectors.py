@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from typing import Any
 from uuid import UUID
 
+from django.conf import settings
 from django.db import connection
 from django.db.models import Count, Q, QuerySet
 
@@ -145,7 +146,7 @@ def me(session: AuthSession) -> dict[str, Any]:
             "default_language": shop.default_language,
             "enabled_modules": shop.enabled_modules,
             "bin_number": shop.bin_number,
-            "terms_accepted": shop.terms_accepted_at is not None,
+            "terms_accepted": shop.terms_version == settings.CURRENT_TERMS_VERSION,
         },
         "branch": {"id": branch.id, "name": branch.name} if branch else None,
         "register": {"id": register.id, "name": register.name} if register else None,

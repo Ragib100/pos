@@ -10,11 +10,13 @@
 
 from typing import Any
 
+from django.conf import settings
 from rest_framework import status
 from rest_framework.exceptions import NotAuthenticated
 from rest_framework.permissions import BasePermission
 from rest_framework.request import Request
 
+from apps.accounts.models import Shop
 from apps.accounts.selectors import role_allows
 from apps.core.errors import ApiError
 
@@ -51,6 +53,19 @@ class HasShopContext(IsSignedIn):
                 "Choose a shop and branch first.",
                 status.HTTP_401_UNAUTHORIZED,
             )
+        # D-067: until an owner accepts the current terms, only the views that say so work.
+        if not getattr(view, "allow_without_terms", False):
+            version = (
+                Shop.objects.filter(id=request.shop_id)
+                .values_list("terms_version", flat=True)
+                .first()
+            )
+            if version != settings.CURRENT_TERMS_VERSION:
+                raise ApiError(
+                    "TERMS_NOT_ACCEPTED",
+                    "The shop's owner must accept the terms first.",
+                    status.HTTP_403_FORBIDDEN,
+                )
         return True
 
 

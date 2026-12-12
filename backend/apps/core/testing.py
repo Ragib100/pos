@@ -14,8 +14,10 @@ from dataclasses import dataclass
 from uuid import UUID
 
 from django.apps import apps
+from django.conf import settings
 from django.db import connection
 from django.test import TestCase
+from django.utils import timezone
 
 from apps.core.tenancy import set_shop_context
 from config.test_runner import migrator_connection
@@ -52,7 +54,14 @@ def create_test_shops() -> None:
         )
         shop_model.objects.get_or_create(
             id=shop.id,
-            defaults={"name": shop.name, "shop_type": shop_type, "default_language": "bn"},
+            defaults={
+                "name": shop.name,
+                "shop_type": shop_type,
+                "default_language": "bn",
+                # Accepted, so shop-scoped calls work in tests (D-067); terms tests reset it.
+                "terms_version": settings.CURRENT_TERMS_VERSION,
+                "terms_accepted_at": timezone.now(),
+            },
         )
 
 

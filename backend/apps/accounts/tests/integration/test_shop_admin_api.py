@@ -168,7 +168,7 @@ class RoleApiTests(ShopAdminTestCase):
     def test_permissions_catalog(self) -> None:
         response = self.owner.get("/api/v1/permissions")
         self.assertIn(
-            {"code": "audit.view", "description": "audit.view", "area": "audit"},
+            {"code": "audit.view", "description": "See the audit log", "area": "audit"},
             response.data["results"],
         )
 

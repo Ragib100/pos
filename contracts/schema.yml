@@ -758,6 +758,58 @@ paths:
                 items:
                   $ref: '#/components/schemas/PermissionOut'
           description: ''
+  /api/v1/platform/shop-types:
+    get:
+      operationId: platform_shop_types_list
+      summary: Shop-type presets
+      tags:
+      - platform
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ShopTypeOut'
+          description: ''
+  /api/v1/platform/shop-types/{shop_type_id}:
+    patch:
+      operationId: platform_shop_types_update
+      summary: Change a preset; it applies to shops created afterwards
+      parameters:
+      - in: path
+        name: shop_type_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - platform
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedShopTypeUpdate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedShopTypeUpdate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedShopTypeUpdate'
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShopTypeOut'
+          description: ''
   /api/v1/platform/shops:
     get:
       operationId: platform_shops_list
@@ -1284,6 +1336,153 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/settings:
+    get:
+      operationId: settings_get
+      description: |-
+        A view whose methods need different permission codes: `codes = {"POST": "x.manage"}`;
+        a method without a code needs only a shop context.
+      tags:
+      - shop admin
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShopSettings'
+          description: ''
+    patch:
+      operationId: settings_update
+      description: |-
+        A view whose methods need different permission codes: `codes = {"POST": "x.manage"}`;
+        a method without a code needs only a shop context.
+      tags:
+      - shop admin
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedShopSettings'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedShopSettings'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedShopSettings'
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShopSettings'
+          description: ''
+  /api/v1/settings/modules:
+    patch:
+      operationId: settings_modules_update
+      description: |-
+        A view whose methods need different permission codes: `codes = {"POST": "x.manage"}`;
+        a method without a code needs only a shop context.
+      tags:
+      - shop admin
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedModulesRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedModulesRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedModulesRequest'
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Modules'
+          description: ''
+  /api/v1/shop:
+    get:
+      operationId: shop_get
+      description: |-
+        A view whose methods need different permission codes: `codes = {"POST": "x.manage"}`;
+        a method without a code needs only a shop context.
+      tags:
+      - shop admin
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShopOut'
+          description: ''
+    patch:
+      operationId: shop_update
+      description: |-
+        A view whose methods need different permission codes: `codes = {"POST": "x.manage"}`;
+        a method without a code needs only a shop context.
+      tags:
+      - shop admin
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedShopUpdate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedShopUpdate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedShopUpdate'
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShopOut'
+          description: ''
+  /api/v1/shop/terms-acceptance:
+    post:
+      operationId: shop_accept_terms
+      description: |-
+        A view whose methods need different permission codes: `codes = {"POST": "x.manage"}`;
+        a method without a code needs only a shop context.
+      tags:
+      - shop admin
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TermsRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TermsRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TermsRequest'
+        required: true
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '204':
+          description: No response body
 components:
   schemas:
     ActiveInactiveStatusEnum:
@@ -1443,14 +1642,6 @@ components:
       required:
       - branch_id
       - membership_id
-    DefaultLanguageEnum:
-      enum:
-      - bn
-      - en
-      type: string
-      description: |-
-        * `bn` - bn
-        * `en` - en
     DeviceCheckResponse:
       type: object
       properties:
@@ -1500,6 +1691,14 @@ components:
       required:
       - database
       - status
+    LanguageEnum:
+      enum:
+      - bn
+      - en
+      type: string
+      description: |-
+        * `bn` - bn
+        * `en` - en
     LoginRequest:
       type: object
       properties:
@@ -1531,6 +1730,22 @@ components:
       - memberships
       - needs_context
       - user
+    LoyaltyRule:
+      type: object
+      properties:
+        points_per_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          description: Taka paid for one point (default 100.00, D-050)
+        point_value:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          description: Taka one point is worth when paying (default 1.00)
+      required:
+      - point_value
+      - points_per_amount
     MeResponse:
       type: object
       properties:
@@ -1659,6 +1874,21 @@ components:
       - registers
       - role
       - shop
+    Modules:
+      type: object
+      properties:
+        batch_expiry:
+          type: boolean
+        variants:
+          type: boolean
+        weighted:
+          type: boolean
+        combos:
+          type: boolean
+        credit_sales:
+          type: boolean
+        loyalty:
+          type: boolean
     OwnerMembershipOut:
       type: object
       properties:
@@ -1744,6 +1974,11 @@ components:
             format: uuid
         status:
           $ref: '#/components/schemas/ActiveSuspendedStatusEnum'
+    PatchedModulesRequest:
+      type: object
+      properties:
+        enabled_modules:
+          $ref: '#/components/schemas/Modules'
     PatchedRegisterIn:
       type: object
       properties:
@@ -1772,6 +2007,78 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Grant'
+    PatchedShopSettings:
+      type: object
+      properties:
+        return_days:
+          type: integer
+          maximum: 365
+          minimum: 0
+        stock_policy:
+          $ref: '#/components/schemas/StockPolicyEnum'
+        idle_lock_minutes:
+          type: integer
+          maximum: 120
+          minimum: 1
+        service_charge_percent:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+        loyalty_rule:
+          $ref: '#/components/schemas/LoyaltyRule'
+        digits:
+          $ref: '#/components/schemas/LanguageEnum'
+        expiry_warning_days:
+          type: integer
+          maximum: 365
+          minimum: 0
+        scale_barcode:
+          allOf:
+          - $ref: '#/components/schemas/ScaleBarcode'
+          nullable: true
+        vat_regime:
+          $ref: '#/components/schemas/VatRegimeEnum'
+        turnover_tax_percent:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+    PatchedShopTypeUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 100
+        default_modules:
+          $ref: '#/components/schemas/Modules'
+        default_attributes:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+        default_settings:
+          type: object
+          additionalProperties: {}
+    PatchedShopUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 200
+        name_bn:
+          type: string
+          maxLength: 200
+        bin_number:
+          type: string
+          maxLength: 20
+        phone:
+          type: string
+          maxLength: 20
+        email:
+          oneOf:
+          - type: string
+            format: email
+          - type: string
+            maxLength: 0
     PatchedShopUpdateRequest:
       type: object
       properties:
@@ -1794,7 +2101,7 @@ components:
           type: string
           maxLength: 64
         default_language:
-          $ref: '#/components/schemas/DefaultLanguageEnum'
+          $ref: '#/components/schemas/LanguageEnum'
         name:
           type: string
           maxLength: 200
@@ -1967,6 +2274,29 @@ components:
       - max_discount_percent
       - name
       - permissions
+    ScaleBarcode:
+      type: object
+      description: 'D-046: one weighing-scale EAN-13 format per shop.'
+      properties:
+        prefix:
+          type: string
+          description: Two digits, not 20
+          pattern: ^\d{2}$
+        item_digits:
+          type: integer
+          maximum: 7
+          minimum: 1
+        value_type:
+          $ref: '#/components/schemas/ValueTypeEnum'
+        value_digits:
+          type: integer
+          maximum: 7
+          minimum: 1
+      required:
+      - item_digits
+      - prefix
+      - value_digits
+      - value_type
     SetPinRequest:
       type: object
       properties:
@@ -2002,7 +2332,7 @@ components:
           type: string
           maxLength: 64
         default_language:
-          $ref: '#/components/schemas/DefaultLanguageEnum'
+          $ref: '#/components/schemas/LanguageEnum'
         name:
           type: string
           maxLength: 200
@@ -2170,6 +2500,139 @@ components:
       - owners_count
       - status
       - type
+    ShopOut:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        name_bn:
+          type: string
+        bin_number:
+          type: string
+        phone:
+          type: string
+        email:
+          type: string
+        currency_code:
+          type: string
+        timezone:
+          type: string
+        default_language:
+          type: string
+        enabled_modules:
+          type: object
+          additionalProperties:
+            type: boolean
+        status:
+          type: string
+        terms_version:
+          type: string
+          description: The version this shop accepted, or empty
+        current_terms_version:
+          type: string
+          description: The version owners must accept
+      required:
+      - bin_number
+      - currency_code
+      - current_terms_version
+      - default_language
+      - email
+      - enabled_modules
+      - id
+      - name
+      - name_bn
+      - phone
+      - status
+      - terms_version
+      - timezone
+    ShopSettings:
+      type: object
+      properties:
+        return_days:
+          type: integer
+          maximum: 365
+          minimum: 0
+        stock_policy:
+          $ref: '#/components/schemas/StockPolicyEnum'
+        idle_lock_minutes:
+          type: integer
+          maximum: 120
+          minimum: 1
+        service_charge_percent:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+        loyalty_rule:
+          $ref: '#/components/schemas/LoyaltyRule'
+        digits:
+          $ref: '#/components/schemas/LanguageEnum'
+        expiry_warning_days:
+          type: integer
+          maximum: 365
+          minimum: 0
+        scale_barcode:
+          allOf:
+          - $ref: '#/components/schemas/ScaleBarcode'
+          nullable: true
+        vat_regime:
+          $ref: '#/components/schemas/VatRegimeEnum'
+        turnover_tax_percent:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+      required:
+      - digits
+      - expiry_warning_days
+      - idle_lock_minutes
+      - loyalty_rule
+      - return_days
+      - scale_barcode
+      - service_charge_percent
+      - stock_policy
+      - turnover_tax_percent
+      - vat_regime
+    ShopTypeOut:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        name:
+          type: string
+        default_modules:
+          type: object
+          additionalProperties:
+            type: boolean
+        default_attributes:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+        default_settings:
+          type: object
+          additionalProperties: {}
+      required:
+      - code
+      - default_attributes
+      - default_modules
+      - default_settings
+      - id
+      - name
+    StockPolicyEnum:
+      enum:
+      - block
+      - warn_allow
+      - allow
+      type: string
+      description: |-
+        * `block` - block
+        * `warn_allow` - warn_allow
+        * `allow` - allow
     TemporaryPasswordOut:
       type: object
       properties:
@@ -2189,6 +2652,14 @@ components:
       required:
       - full_name
       - user_id
+    TermsRequest:
+      type: object
+      properties:
+        terms_version:
+          type: string
+          maxLength: 20
+      required:
+      - terms_version
     UserOut:
       type: object
       properties:
@@ -2209,6 +2680,26 @@ components:
       - is_platform_admin
       - must_change_password
       - phone
+    ValueTypeEnum:
+      enum:
+      - weight
+      - price
+      type: string
+      description: |-
+        * `weight` - weight
+        * `price` - price
+    VatRegimeEnum:
+      enum:
+      - standard
+      - reduced_no_credit
+      - turnover_tax
+      - exempt
+      type: string
+      description: |-
+        * `standard` - standard
+        * `reduced_no_credit` - reduced_no_credit
+        * `turnover_tax` - turnover_tax
+        * `exempt` - exempt
     _Actor:
       type: object
       properties:

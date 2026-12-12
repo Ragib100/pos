@@ -32,6 +32,14 @@ urlpatterns = [
     path("auth/pin", views.SetPinView.as_view(), name="auth-set-pin"),
     path("audit-logs", views.AuditLogListView.as_view(), name="audit-logs"),
     # Shop admin (API.md 4.4)
+    path("shop", admin_views.ShopView.as_view(), name="shop"),
+    path(
+        "shop/terms-acceptance",
+        admin_views.TermsAcceptanceView.as_view(),
+        name="shop-terms-acceptance",
+    ),
+    path("settings", admin_views.SettingsView.as_view(), name="settings"),
+    path("settings/modules", admin_views.ModulesView.as_view(), name="settings-modules"),
     path("branches", admin_views.BranchesView.as_view(), name="branches"),
     path("branches/<uuid:branch_id>", admin_views.BranchView.as_view(), name="branch"),
     path("registers", admin_views.RegistersView.as_view(), name="registers"),
@@ -58,6 +66,16 @@ urlpatterns = [
         name="member-reset-password",
     ),
     # Platform admin (API.md 4.3)
+    path(
+        "platform/shop-types",
+        platform_views.PlatformShopTypesView.as_view(),
+        name="platform-shop-types",
+    ),
+    path(
+        "platform/shop-types/<uuid:shop_type_id>",
+        platform_views.PlatformShopTypeView.as_view(),
+        name="platform-shop-type",
+    ),
     path("platform/shops", platform_views.PlatformShopsView.as_view(), name="platform-shops"),
     path(
         "platform/shops/<uuid:shop_id>",

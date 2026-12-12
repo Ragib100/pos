@@ -1,5 +1,7 @@
 """Request and response shapes of the shop admin operations (API.md 4.4)."""
 
+from decimal import Decimal
+
 from rest_framework import serializers
 
 from apps.accounts.models import Branch, Membership, Register
@@ -145,3 +147,131 @@ class MemberQuery(serializers.Serializer):
 
 class MemberPin(serializers.Serializer):
     pin = serializers.RegexField(r"^\d{4,6}$", help_text="4 to 6 digits")
+
+
+# ---- Shop, settings and terms (API.md 4.4, B2-01) -------------------------------------------
+
+
+class _Money(serializers.DecimalField):
+    """A decimal kept as a string in `shops.settings` (rule 4: never a float)."""
+
+    def run_validation(self, data: object = serializers.empty) -> str | None:
+        value = super().run_validation(data)  # parsed and range-checked as a Decimal
+        return None if value is None else str(value)
+
+
+class LoyaltyRule(serializers.Serializer):
+    points_per_amount = _Money(
+        max_digits=14,
+        decimal_places=2,
+        min_value=Decimal("0.01"),
+        help_text="Taka paid for one point (default 100.00, D-050)",
+    )
+    point_value = _Money(
+        max_digits=14,
+        decimal_places=2,
+        min_value=Decimal("0.01"),
+        help_text="Taka one point is worth when paying (default 1.00)",
+    )
+
+
+class ScaleBarcode(serializers.Serializer):
+    """D-046: one weighing-scale EAN-13 format per shop."""
+
+    prefix = serializers.RegexField(r"^\d{2}$", help_text="Two digits, not 20")
+    item_digits = serializers.IntegerField(min_value=1, max_value=7)
+    value_type = serializers.ChoiceField(choices=["weight", "price"])
+    value_digits = serializers.IntegerField(min_value=1, max_value=7)
+
+    def validate(self, data: dict) -> dict:
+        if data["prefix"] == "20":
+            raise serializers.ValidationError({"prefix": ["20 is kept for in-store barcodes."]})
+        if len(data["prefix"]) + data["item_digits"] + data["value_digits"] != 12:
+            raise serializers.ValidationError(
+                "Prefix, item and value digits must make 12 digits (plus the check digit)."
+            )
+        return data
+
+
+class ShopSettings(serializers.Serializer):
+    return_days = serializers.IntegerField(min_value=0, max_value=365)
+    stock_policy = serializers.ChoiceField(choices=["block", "warn_allow", "allow"])
+    idle_lock_minutes = serializers.IntegerField(min_value=1, max_value=120)
+    service_charge_percent = _Money(
+        max_digits=5, decimal_places=2, min_value=Decimal("0"), max_value=Decimal("100")
+    )
+    loyalty_rule = LoyaltyRule()
+    digits = serializers.ChoiceField(choices=["bn", "en"])
+    expiry_warning_days = serializers.IntegerField(min_value=0, max_value=365)
+    scale_barcode = ScaleBarcode(allow_null=True)
+    vat_regime = serializers.ChoiceField(
+        choices=["standard", "reduced_no_credit", "turnover_tax", "exempt"]
+    )
+    turnover_tax_percent = _Money(
+        max_digits=5, decimal_places=2, min_value=Decimal("0"), max_value=Decimal("100")
+    )
+
+
+class Modules(serializers.Serializer):
+    batch_expiry = serializers.BooleanField(required=False)
+    variants = serializers.BooleanField(required=False)
+    weighted = serializers.BooleanField(required=False)
+    combos = serializers.BooleanField(required=False)
+    credit_sales = serializers.BooleanField(required=False)
+    loyalty = serializers.BooleanField(required=False)
+
+
+class ModulesRequest(serializers.Serializer):
+    enabled_modules = Modules()
+
+
+class ShopOut(serializers.Serializer):
+    id = serializers.UUIDField()
+    name = serializers.CharField()
+    name_bn = serializers.CharField()
+    bin_number = serializers.CharField()
+    phone = serializers.CharField()
+    email = serializers.CharField()
+    currency_code = serializers.CharField()
+    timezone = serializers.CharField()
+    default_language = serializers.CharField()
+    enabled_modules = serializers.DictField(child=serializers.BooleanField())
+    status = serializers.CharField()
+    terms_version = serializers.CharField(help_text="The version this shop accepted, or empty")
+    current_terms_version = serializers.CharField(help_text="The version owners must accept")
+
+
+class ShopUpdate(serializers.Serializer):
+    name = serializers.CharField(max_length=200, required=False)
+    name_bn = serializers.CharField(max_length=200, required=False, allow_blank=True)
+    bin_number = serializers.CharField(max_length=20, required=False, allow_blank=True)
+    phone = serializers.CharField(max_length=20, required=False, allow_blank=True)
+    email = serializers.EmailField(required=False, allow_blank=True)
+
+
+class TermsRequest(serializers.Serializer):
+    terms_version = serializers.CharField(max_length=20)
+
+
+class ShopTypeOut(serializers.Serializer):
+    id = serializers.UUIDField()
+    code = serializers.CharField()
+    name = serializers.CharField()
+    default_modules = serializers.DictField(child=serializers.BooleanField())
+    default_attributes = serializers.ListField(child=serializers.DictField())
+    default_settings = serializers.DictField()
+
+
+class ShopTypeUpdate(serializers.Serializer):
+    name = serializers.CharField(max_length=100, required=False)
+    default_modules = Modules(required=False)
+    default_attributes = serializers.ListField(child=serializers.DictField(), required=False)
+    default_settings = serializers.DictField(required=False)
+
+    def validate_default_settings(self, value: dict) -> dict:
+        """The shop-setting keys must be valid settings; other keys (units, tax) are catalog
+        defaults kept as given."""
+        shop_keys = {k: v for k, v in value.items() if k in ShopSettings().fields}
+        checked = ShopSettings(data=shop_keys, partial=True)
+        checked.is_valid(raise_exception=True)
+        return {**value, **checked.validated_data}
