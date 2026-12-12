@@ -62,6 +62,12 @@ describe("loginPath and safeReturnPath", () => {
     expect(loginPath("/login?next=x")).toBe("/login");
   });
 
+  it("sends the terminal back to PIN sign-in on this device", () => {
+    expect(loginPath("/pos")).toBe("/pos/pin");
+    expect(loginPath("/pos/returns")).toBe("/pos/pin");
+    expect(loginPath("/possible")).toBe("/login?next=%2Fpossible");
+  });
+
   it("accepts only same-site paths", () => {
     expect(safeReturnPath("/pos")).toBe("/pos");
     expect(safeReturnPath("https://evil.example")).toBeNull();
@@ -73,9 +79,11 @@ describe("loginPath and safeReturnPath", () => {
 
 describe("routeForGlobalError", () => {
   it("handles session-level errors app-wide", () => {
-    expect(routeForGlobalError(error("AUTH_SESSION_ENDED", 401), "/pos")).toBe(
-      "/login?next=%2Fpos",
+    expect(routeForGlobalError(error("AUTH_SESSION_ENDED", 401), "/admin/sales")).toBe(
+      "/login?next=%2Fadmin%2Fsales",
     );
+    expect(routeForGlobalError(error("AUTH_SESSION_ENDED", 401), "/pos")).toBe("/pos/pin");
+    expect(routeForGlobalError(error("AUTH_SESSION_ENDED", 401), "/pos/pin")).toBeNull();
     expect(routeForGlobalError(error("AUTH_PASSWORD_CHANGE_REQUIRED", 403), "/pos")).toBe(
       "/account",
     );

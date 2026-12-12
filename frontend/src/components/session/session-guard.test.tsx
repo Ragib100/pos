@@ -52,12 +52,12 @@ describe("SessionGuard", () => {
     expect(replace).not.toHaveBeenCalled();
   });
 
-  it("sends an ended session to sign-in and back here afterwards", async () => {
+  it("sends an ended terminal session to PIN sign-in", async () => {
     fetchMock.mockImplementation(async () =>
       json(401, { error: { code: "AUTH_SESSION_ENDED", message: "Signed out.", details: {} } }),
     );
     renderGuard();
-    await waitFor(() => expect(replace).toHaveBeenCalledWith("/login?next=%2Fpos"));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/pos/pin"));
     expect(screen.queryByText("Sales screen")).not.toBeInTheDocument();
   });
 
