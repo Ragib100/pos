@@ -18,7 +18,11 @@ urlpatterns = [
         name="attribute-definition",
     ),
     path("products", v.ProductsView.as_view(), name="products"),
+    path("products/import-template", v.ImportTemplateView.as_view(), name="import-template"),
+    path("products/import", v.ImportView.as_view(), name="products-import"),
+    path("products/export", v.ExportView.as_view(), name="products-export"),
     path("products/<uuid:product_id>", v.ProductView.as_view(), name="product"),
+    path("products/<uuid:product_id>/image", v.ProductImageView.as_view(), name="product-image"),
     path(
         "products/<uuid:product_id>/variants",
         v.ProductVariantsView.as_view(),

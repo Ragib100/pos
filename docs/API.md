@@ -204,7 +204,7 @@ Other operations:
 | `branch_variants.put` | PUT `/branch-variants` | `product.price.update` (price), `catalog.manage` (others) | body: `branch_id*`, `variant_id*`, `sale_price` (null = use default), `min_stock`, `is_active` | the row | |
 | `products.image` | PUT `/products/{id}/image` | `catalog.manage` | path: `id`. multipart: `file*` (png or jpg, up to 2 MB) | `{image_url}` (signed) | `VALIDATION_ERROR` |
 | `products.import_template` | GET `/products/import-template` | `catalog.manage` | query: `format*` ({csv, xlsx}) | file download | |
-| `products.import` | POST `/products/import` | `catalog.manage` | multipart: `file*` (csv or xlsx), `mode*` ({dry_run, apply}) | `dry_run`: `{rows_total, rows_ok, errors [ {row, field, message} ]}`. `apply`: runs inside the request (D-035) and returns 200 `{rows_total, rows_created, rows_updated, errors}`. Files are limited to 5,000 rows. | `VALIDATION_ERROR` (including too many rows) |
+| `products.import` | POST `/products/import` | `catalog.manage` | multipart: `file*` (csv or xlsx), `mode*` ({dry_run, apply}) | `dry_run`: `{rows_total, rows_ok, errors [ {row, field, message} ]}`. `apply`: runs inside the request (D-035) and returns 200 `{rows_total, rows_created, rows_updated, errors}`. Files are limited to 5,000 rows. One row per variant; columns, update and create rules in D-086. | `VALIDATION_ERROR` (including too many rows) |
 | `products.export` | GET `/products/export` | `catalog.view` | query: `format*` ({csv, xlsx}) plus the `products.list` filters | file download | |
 
 ### 4.6 Inventory (M3, B2-03, B1-03)

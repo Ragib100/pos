@@ -5,9 +5,11 @@ requires-python = ">=3.14"
 dependencies = [
     "django>=5.2,<5.3",
     "django-filter>=26.2",
+    "django-storages[s3]>=1.14",
     "djangorestframework>=3.18.3",
     "drf-spectacular>=0.30.0",
     "gunicorn>=27.0.1",
+    "openpyxl>=3.1",
     "psycopg[binary]>=3.3.9",
     "python-dotenv>=1.2.4",
 ]
@@ -18,6 +20,7 @@ dev = [
     "djangorestframework-stubs>=3.18.2",
     "mypy>=2.4.1",
     "ruff>=0.17.6",
+    "types-openpyxl>=3.1.5.20261204",
 ]
 
 [tool.ruff]
@@ -31,7 +34,7 @@ select = ["E", "F", "I", "B", "UP", "DJ"]
 [tool.mypy]
 plugins = ["mypy_django_plugin.main", "mypy_drf_plugin.main"]
 strict = true
-files = ["apps/*/services.py", "apps/*/selectors.py"]
+files = ["apps/*/services.py", "apps/*/selectors.py", "apps/catalog/importing.py"]
 
 [tool.django-stubs]
 django_settings_module = "config.settings"

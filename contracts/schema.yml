@@ -1710,6 +1710,35 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/products/{product_id}/image:
+    put:
+      operationId: products_image
+      description: GET needs catalog.view, any change catalog.manage.
+      parameters:
+      - in: path
+        name: product_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - catalog
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ImageIn'
+        required: true
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImageOut'
+          description: ''
   /api/v1/products/{product_id}/variants:
     post:
       operationId: variants_create
@@ -1745,6 +1774,138 @@ paths:
               schema:
                 $ref: '#/components/schemas/VariantOut'
           description: ''
+  /api/v1/products/export:
+    get:
+      operationId: products_export
+      description: GET needs catalog.view, any change catalog.manage.
+      parameters:
+      - in: query
+        name: brand_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: category_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: format
+        schema:
+          enum:
+          - csv
+          - xlsx
+          type: string
+          minLength: 1
+        description: |-
+          * `csv` - CSV
+          * `xlsx` - Excel
+        required: true
+      - in: query
+        name: has_expiry
+        schema:
+          type: boolean
+          nullable: true
+      - in: query
+        name: product_type
+        schema:
+          enum:
+          - simple
+          - variable
+          - combo
+          - service
+          type: string
+          minLength: 1
+        description: |-
+          * `simple` - Simple
+          * `variable` - With variants
+          * `combo` - Combo
+          * `service` - Service
+      - in: query
+        name: q
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          enum:
+          - active
+          - inactive
+          type: string
+          minLength: 1
+        description: |-
+          * `active` - Active
+          * `inactive` - Inactive
+      - in: query
+        name: track_batches
+        schema:
+          type: boolean
+          nullable: true
+      tags:
+      - catalog
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+          description: A CSV or Excel (.xlsx) file
+  /api/v1/products/import:
+    post:
+      operationId: products_import
+      description: GET needs catalog.view, any change catalog.manage.
+      tags:
+      - catalog
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ImportIn'
+        required: true
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportOut'
+          description: ''
+  /api/v1/products/import-template:
+    get:
+      operationId: products_import_template
+      description: GET needs catalog.view, any change catalog.manage.
+      parameters:
+      - in: query
+        name: format
+        schema:
+          enum:
+          - csv
+          - xlsx
+          type: string
+          minLength: 1
+        description: |-
+          * `csv` - CSV
+          * `xlsx` - Excel
+        required: true
+      tags:
+      - catalog
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+          description: A CSV or Excel (.xlsx) file
   /api/v1/registers:
     get:
       operationId: registers_list
@@ -3474,6 +3635,70 @@ components:
       required:
       - database
       - status
+    ImageIn:
+      type: object
+      properties:
+        file:
+          type: string
+          format: uri
+          description: PNG or JPEG, up to 2 MB
+      required:
+      - file
+    ImageOut:
+      type: object
+      properties:
+        image_url:
+          type: string
+          description: Signed URL, valid for a few minutes (D-036)
+      required:
+      - image_url
+    ImportErrorOut:
+      type: object
+      properties:
+        row:
+          type: integer
+          description: Row number in the file; 1 is the header
+        field:
+          type: string
+        message:
+          type: string
+      required:
+      - field
+      - message
+      - row
+    ImportIn:
+      type: object
+      properties:
+        file:
+          type: string
+          format: uri
+          description: CSV (UTF-8) or Excel (.xlsx), up to 5,000 rows
+        mode:
+          $ref: '#/components/schemas/ModeEnum'
+      required:
+      - file
+      - mode
+    ImportOut:
+      type: object
+      properties:
+        rows_total:
+          type: integer
+        rows_ok:
+          type: integer
+          description: dry_run only
+        rows_created:
+          type: integer
+          description: apply only
+        rows_updated:
+          type: integer
+          description: apply only
+        errors:
+          type: array
+          items:
+            $ref: '#/components/schemas/ImportErrorOut'
+      required:
+      - errors
+      - rows_total
     LanguageEnum:
       enum:
       - bn
@@ -3668,6 +3893,14 @@ components:
       - registers
       - role
       - shop
+    ModeEnum:
+      enum:
+      - dry_run
+      - apply
+      type: string
+      description: |-
+        * `dry_run` - Check only
+        * `apply` - Import
     Modules:
       type: object
       properties:

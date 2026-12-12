@@ -6,9 +6,13 @@ from contextlib import contextmanager
 from typing import Any
 from uuid import UUID
 
+from django.conf import settings
 from django.db.models import Prefetch, Q, QuerySet
-from drf_spectacular.utils import extend_schema
+from django.http import HttpResponse, HttpResponseBase, StreamingHttpResponse
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import serializers, status
+from rest_framework.parsers import MultiPartParser
 from rest_framework.permissions import BasePermission
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -16,8 +20,8 @@ from rest_framework.views import APIView
 
 from apps.accounts.permissions import RequirePermission
 from apps.accounts.selectors import role_allows
+from apps.catalog import importing, selectors, services
 from apps.catalog import serializers as s
-from apps.catalog import services
 from apps.catalog.models import (
     AttributeDefinition,
     Brand,
@@ -30,6 +34,7 @@ from apps.catalog.models import (
     UnitConversion,
     VariantBarcode,
 )
+from apps.core import files
 from apps.core.errors import ApiError
 from apps.core.http import client_ip
 from apps.core.pagination import NewestFirstCursorPagination, SmallListPagination
@@ -307,7 +312,7 @@ def _product_out(product: Product, sees_cost: bool) -> dict[str, Any]:
     data = {
         f: getattr(product, f) for f in s.ProductOut().fields if f not in ("variants", "image_url")
     }
-    data["image_url"] = None  # images arrive in part 3 (signed URLs, D-036)
+    data["image_url"] = files.signed_url(product.image_path)
     out = s.ProductOut({**data, "variants": []}).data
     out["variants"] = [_variant_out(v, sees_cost) for v in product.variants.all()]
     return out
@@ -324,14 +329,14 @@ def _check_product_refs(data: dict[str, Any]) -> None:
     _exists(TaxRate, "tax_rate_id", data.get("tax_rate_id"))
 
 
-def _search(rows: QuerySet[Any], q: str, *, variant_path: str = "variants__") -> QuerySet[Any]:
-    """Name (English or Bangla), SKU or barcode. Fast search for 50,000 products comes in part 3."""
-    return rows.filter(
-        Q(name__icontains=q)
-        | Q(name_bn__icontains=q)
-        | Q(**{f"{variant_path}sku": q})
-        | Q(**{f"{variant_path}barcodes__barcode": q})
-    ).distinct()
+def _filtered_products(rows: QuerySet[Product], query: dict[str, Any]) -> QuerySet[Product]:
+    """The `products.list` filters, shared with `products.export`."""
+    for key in ("category_id", "brand_id", "product_type", "status", "track_batches", "has_expiry"):
+        if query.get(key) is not None and query.get(key) != "":
+            rows = rows.filter(**{key: query[key]})
+    if query.get("q"):
+        rows = selectors.search_products(rows, query["q"])
+    return rows
 
 
 @extend_schema(tags=["catalog"])
@@ -342,20 +347,7 @@ class ProductsView(_CatalogView):
         responses={200: s.ProductOut(many=True)},
     )
     def get(self, request: Request) -> Response:
-        query = _valid(s.ProductQuery, request.query_params)
-        rows = _products()
-        for key in (
-            "category_id",
-            "brand_id",
-            "product_type",
-            "status",
-            "track_batches",
-            "has_expiry",
-        ):
-            if query.get(key) is not None and query.get(key) != "":
-                rows = rows.filter(**{key: query[key]})
-        if query.get("q"):
-            rows = _search(rows, query["q"])
+        rows = _filtered_products(_products(), _valid(s.ProductQuery, request.query_params))
         paginator = NewestFirstCursorPagination()
         page = paginator.paginate_queryset(rows, request, view=self) or []
         sees_cost = _sees_cost(request)
@@ -427,13 +419,7 @@ class VariantsView(_CatalogView):
         if query.get("barcode"):
             rows = rows.filter(barcodes__barcode=query["barcode"])
         if query.get("q"):
-            q = query["q"]
-            rows = rows.filter(
-                Q(sku=q)
-                | Q(name__icontains=q)
-                | Q(product__name__icontains=q)
-                | Q(product__name_bn__icontains=q)
-            ).distinct()
+            rows = selectors.search_variants(rows, query["q"])
         paginator = NewestFirstCursorPagination()
         page = paginator.paginate_queryset(rows, request, view=self) or []
         sees_cost = _sees_cost(request)
@@ -546,3 +532,115 @@ class ComboItemsView(_CatalogView):
         with _errors():
             saved = services.set_combo_items(variant, [dict(i) for i in items])
         return Response(s.ComboItemsOut({"items": saved}).data)
+
+
+@extend_schema(tags=["catalog"])
+class ProductImageView(_CatalogView):
+    parser_classes = [MultiPartParser]
+
+    @extend_schema(
+        operation_id="products_image",
+        request={"multipart/form-data": s.ImageIn},
+        responses={200: s.ImageOut},
+    )
+    def put(self, request: Request, product_id: UUID) -> Response:
+        product = _get(Product.objects.all(), product_id)
+        upload = _valid(s.ImageIn, request.data)["file"]
+        if upload.size > settings.UPLOAD_MAX_BYTES:
+            raise serializers.ValidationError({"file": ["The picture is larger than 2 MB."]})
+        with _errors():
+            path = services.set_product_image(_who(request), product, upload.read())
+        return Response({"image_url": files.signed_url(path)})
+
+
+# ---- Import and export (FR-PR-04, D-035, D-086) ------------------------------------------------
+
+_CONTENT_TYPES = {
+    "csv": "text/csv; charset=utf-8",
+    "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+}
+
+
+def _download(name: str, file_format: str, header: list[str], rows: Any) -> HttpResponseBase:
+    if file_format == "xlsx":
+        response: HttpResponseBase = HttpResponse(
+            importing.xlsx_bytes(header, rows), content_type=_CONTENT_TYPES["xlsx"]
+        )
+    else:
+        response = StreamingHttpResponse(
+            importing.csv_chunks(header, rows), content_type=_CONTENT_TYPES["csv"]
+        )
+    response["Content-Disposition"] = f'attachment; filename="{name}.{file_format}"'
+    return response
+
+
+def _definitions() -> list[AttributeDefinition]:
+    return list(AttributeDefinition.objects.order_by("sort_order", "key"))
+
+
+_file_response = OpenApiResponse(
+    response=OpenApiTypes.BINARY, description="A CSV or Excel (.xlsx) file"
+)
+
+
+@extend_schema(tags=["catalog"])
+class ImportTemplateView(_CatalogView):
+    def get_permissions(self) -> list[BasePermission]:
+        return [RequirePermission.of(MANAGE)()]
+
+    @extend_schema(
+        operation_id="products_import_template",
+        parameters=[s.FileFormatQuery],
+        responses={(200, "application/octet-stream"): _file_response},
+    )
+    def get(self, request: Request) -> HttpResponseBase:
+        file_format = _valid(s.FileFormatQuery, request.query_params)["format"]
+        return _download(
+            "product-import-template", file_format, importing.columns(_definitions()), []
+        )
+
+
+@extend_schema(tags=["catalog"])
+class ImportView(_CatalogView):
+    parser_classes = [MultiPartParser]
+
+    @extend_schema(
+        operation_id="products_import",
+        request={"multipart/form-data": s.ImportIn},
+        responses={200: s.ImportOut},
+    )
+    def post(self, request: Request) -> Response:
+        data = _valid(s.ImportIn, request.data)
+        upload = data["file"]
+        file_format = "xlsx" if upload.name.lower().endswith(".xlsx") else "csv"
+        try:
+            result = importing.import_products(
+                _who(request), upload.read(), file_format, apply=data["mode"] == "apply"
+            )
+        except importing.FileError as exc:
+            raise serializers.ValidationError({"file": [str(exc)]}) from None
+        out: dict[str, Any] = {
+            "rows_total": result.rows_total,
+            "errors": [vars(e) for e in result.errors],
+        }
+        if data["mode"] == "apply":
+            out |= {"rows_created": result.rows_created, "rows_updated": result.rows_updated}
+        else:
+            bad_rows = {e.row for e in result.errors}
+            out["rows_ok"] = 0 if 1 in bad_rows else result.rows_total - len(bad_rows)
+        return Response(out)
+
+
+@extend_schema(tags=["catalog"])
+class ExportView(_CatalogView):
+    @extend_schema(
+        operation_id="products_export",
+        parameters=[s.ExportQuery],
+        responses={(200, "application/octet-stream"): _file_response},
+    )
+    def get(self, request: Request) -> HttpResponseBase:
+        query = _valid(s.ExportQuery, request.query_params)
+        definitions = _definitions()
+        products = _filtered_products(Product.objects.all(), query)
+        rows = importing.export_rows(products, definitions, _sees_cost(request))
+        return _download("products", query["format"], importing.columns(definitions), rows)

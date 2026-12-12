@@ -291,3 +291,41 @@ class ProductOut(serializers.Serializer):
 
 class GeneratedBarcodeOut(serializers.Serializer):
     barcode = serializers.CharField()
+
+
+class ImageIn(serializers.Serializer):
+    file = serializers.FileField(help_text="PNG or JPEG, up to 2 MB")
+
+
+class ImageOut(serializers.Serializer):
+    image_url = serializers.CharField(help_text="Signed URL, valid for a few minutes (D-036)")
+
+
+FILE_FORMATS = [("csv", "CSV"), ("xlsx", "Excel")]
+
+
+class FileFormatQuery(serializers.Serializer):
+    format = serializers.ChoiceField(choices=FILE_FORMATS)
+
+
+class ExportQuery(ProductQuery):
+    format = serializers.ChoiceField(choices=FILE_FORMATS)
+
+
+class ImportIn(serializers.Serializer):
+    file = serializers.FileField(help_text="CSV (UTF-8) or Excel (.xlsx), up to 5,000 rows")
+    mode = serializers.ChoiceField(choices=[("dry_run", "Check only"), ("apply", "Import")])
+
+
+class ImportErrorOut(serializers.Serializer):
+    row = serializers.IntegerField(help_text="Row number in the file; 1 is the header")
+    field = serializers.CharField()
+    message = serializers.CharField()
+
+
+class ImportOut(serializers.Serializer):
+    rows_total = serializers.IntegerField()
+    rows_ok = serializers.IntegerField(required=False, help_text="dry_run only")
+    rows_created = serializers.IntegerField(required=False, help_text="apply only")
+    rows_updated = serializers.IntegerField(required=False, help_text="apply only")
+    errors = ImportErrorOut(many=True)

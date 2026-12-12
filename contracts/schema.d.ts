@@ -821,6 +821,23 @@ export interface paths {
         patch: operations["products_update"];
         trace?: never;
     };
+    "/api/v1/products/{product_id}/image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description GET needs catalog.view, any change catalog.manage. */
+        put: operations["products_image"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/products/{product_id}/variants": {
         parameters: {
             query?: never;
@@ -832,6 +849,57 @@ export interface paths {
         put?: never;
         /** @description GET needs catalog.view, any change catalog.manage. */
         post: operations["variants_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/products/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description GET needs catalog.view, any change catalog.manage. */
+        get: operations["products_export"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/products/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description GET needs catalog.view, any change catalog.manage. */
+        post: operations["products_import"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/products/import-template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description GET needs catalog.view, any change catalog.manage. */
+        get: operations["products_import_template"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1618,6 +1686,41 @@ export interface components {
             status: string;
             database: string;
         };
+        ImageIn: {
+            /**
+             * Format: uri
+             * @description PNG or JPEG, up to 2 MB
+             */
+            file: string;
+        };
+        ImageOut: {
+            /** @description Signed URL, valid for a few minutes (D-036) */
+            image_url: string;
+        };
+        ImportErrorOut: {
+            /** @description Row number in the file; 1 is the header */
+            row: number;
+            field: string;
+            message: string;
+        };
+        ImportIn: {
+            /**
+             * Format: uri
+             * @description CSV (UTF-8) or Excel (.xlsx), up to 5,000 rows
+             */
+            file: string;
+            mode: components["schemas"]["ModeEnum"];
+        };
+        ImportOut: {
+            rows_total: number;
+            /** @description dry_run only */
+            rows_ok?: number;
+            /** @description apply only */
+            rows_created?: number;
+            /** @description apply only */
+            rows_updated?: number;
+            errors: components["schemas"]["ImportErrorOut"][];
+        };
         /**
          * @description * `bn` - bn
          *     * `en` - en
@@ -1703,6 +1806,12 @@ export interface components {
             branches: components["schemas"]["_IdName"][];
             registers: components["schemas"]["_RegisterRef"][];
         };
+        /**
+         * @description * `dry_run` - Check only
+         *     * `apply` - Import
+         * @enum {string}
+         */
+        ModeEnum: "dry_run" | "apply";
         Modules: {
             batch_expiry?: boolean;
             variants?: boolean;
@@ -3901,6 +4010,31 @@ export interface operations {
             };
         };
     };
+    products_image: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                product_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["ImageIn"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImageOut"];
+                };
+            };
+        };
+    };
     variants_create: {
         parameters: {
             query?: never;
@@ -3924,6 +4058,98 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VariantOut"];
+                };
+            };
+        };
+    };
+    products_export: {
+        parameters: {
+            query: {
+                brand_id?: string;
+                category_id?: string;
+                /**
+                 * @description * `csv` - CSV
+                 *     * `xlsx` - Excel
+                 */
+                format: "csv" | "xlsx";
+                has_expiry?: boolean | null;
+                /**
+                 * @description * `simple` - Simple
+                 *     * `variable` - With variants
+                 *     * `combo` - Combo
+                 *     * `service` - Service
+                 */
+                product_type?: "simple" | "variable" | "combo" | "service";
+                q?: string;
+                /**
+                 * @description * `active` - Active
+                 *     * `inactive` - Inactive
+                 */
+                status?: "active" | "inactive";
+                track_batches?: boolean | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A CSV or Excel (.xlsx) file */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+        };
+    };
+    products_import: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["ImportIn"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportOut"];
+                };
+            };
+        };
+    };
+    products_import_template: {
+        parameters: {
+            query: {
+                /**
+                 * @description * `csv` - CSV
+                 *     * `xlsx` - Excel
+                 */
+                format: "csv" | "xlsx";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A CSV or Excel (.xlsx) file */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
                 };
             };
         };

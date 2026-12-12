@@ -182,6 +182,7 @@ PROXY_SECRET_EXEMPT_PATHS = [
     "/api/v1/auth/device/",
     "/api/v1/auth/terminal/",
     "/api/v1/auth/pin-login",
+    "/api/v1/files/",  # local signed file URLs (D-036): the token is the permission
 ]
 if DEBUG:  # open the API docs straight from Django in development
     PROXY_SECRET_EXEMPT_PATHS += ["/api/schema/", "/api/docs/"]
@@ -193,6 +194,9 @@ REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": ["apps.accounts.permissions.HasShopContext"],
     "UNAUTHENTICATED_USER": None,
     "EXCEPTION_HANDLER": "apps.core.errors.exception_handler",
+    # `format` is an ordinary query parameter here (products.export, import_template: csv or
+    # xlsx), not DRF's renderer switch, which would answer 404 for an unknown renderer.
+    "URL_FORMAT_OVERRIDE": None,
     "DEFAULT_THROTTLE_RATES": {
         "login": env("LOGIN_THROTTLE_RATE", "20/minute"),
         "pin": env("PIN_THROTTLE_RATE", "30/minute"),
@@ -243,4 +247,38 @@ LOGGING = {
     },
     "handlers": {"console": {"class": "logging.StreamHandler", "formatter": "plain"}},
     "root": {"handlers": ["console"], "level": env("DJANGO_LOG_LEVEL", "INFO")},
+}
+
+
+# File storage (D-036): R2 when R2_BUCKET is set (staging, production), else the local folder
+# backend/media. Signed file URLs live FILE_URL_SECONDS. Uploads: PNG or JPEG up to 2 MB.
+FILE_URL_SECONDS = int(env("FILE_URL_SECONDS", "300"))
+UPLOAD_MAX_BYTES = 2 * 1024 * 1024
+R2_BUCKET = env("R2_BUCKET", "")
+FILES_ON_R2 = bool(R2_BUCKET)
+MEDIA_ROOT = BASE_DIR / "media"
+STORAGES = {
+    "default": (
+        {
+            "BACKEND": "storages.backends.s3.S3Storage",
+            "OPTIONS": {
+                "bucket_name": R2_BUCKET,
+                "endpoint_url": f"https://{env('R2_ACCOUNT_ID')}.r2.cloudflarestorage.com",
+                "access_key": env("R2_ACCESS_KEY_ID"),
+                "secret_key": env("R2_SECRET_ACCESS_KEY"),
+                "region_name": "auto",
+                "signature_version": "s3v4",
+                "querystring_auth": True,
+                "querystring_expire": FILE_URL_SECONDS,
+                "file_overwrite": False,
+                "default_acl": None,
+            },
+        }
+        if FILES_ON_R2
+        else {
+            "BACKEND": "django.core.files.storage.FileSystemStorage",
+            "OPTIONS": {"location": MEDIA_ROOT},
+        }
+    ),
+    "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
 }
