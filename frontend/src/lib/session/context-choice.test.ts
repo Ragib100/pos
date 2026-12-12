@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { initialChoice, isValidChoice, registersOf, type Membership } from "./context-choice";
+import {
+  initialChoice,
+  isValidChoice,
+  registersOf,
+  singleContextChoice,
+  type Membership,
+} from "./context-choice";
 
 const membership = (overrides: Partial<Membership> = {}): Membership => ({
   membership_id: "m1",
@@ -68,5 +74,45 @@ describe("isValidChoice", () => {
       isValidChoice([membership()], { membership_id: "m1", branch_id: "b1", register_id: "x" }),
     ).toBe(false);
     expect(isValidChoice([membership()], null)).toBe(false);
+  });
+});
+
+describe("singleContextChoice", () => {
+  it("chooses for one shop, one branch and at most one register", () => {
+    expect(singleContextChoice([membership()])).toEqual({
+      membership_id: "m1",
+      branch_id: "b1",
+      register_id: "reg1",
+    });
+    expect(singleContextChoice([membership({ registers: [] })])).toEqual({
+      membership_id: "m1",
+      branch_id: "b1",
+      register_id: null,
+    });
+  });
+
+  it("returns null when there is anything to choose", () => {
+    expect(singleContextChoice([])).toBeNull();
+    expect(singleContextChoice([membership(), membership({ membership_id: "m2" })])).toBeNull();
+    expect(
+      singleContextChoice([
+        membership({
+          branches: [
+            { id: "b1", name: "Mirpur" },
+            { id: "b2", name: "Uttara" },
+          ],
+        }),
+      ]),
+    ).toBeNull();
+    expect(
+      singleContextChoice([
+        membership({
+          registers: [
+            { id: "reg1", name: "Counter 1", branch_id: "b1" },
+            { id: "reg2", name: "Counter 2", branch_id: "b1" },
+          ],
+        }),
+      ]),
+    ).toBeNull();
   });
 });
