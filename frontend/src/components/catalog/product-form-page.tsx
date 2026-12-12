@@ -63,6 +63,7 @@ import {
   variantPatch,
   type ProductFormValues,
 } from "./product-form";
+import { ProductImage } from "./product-image";
 import { VariantExtras } from "./variant-extras";
 
 /** PG-23 Product form, new (`productId` null) or edit (FR-PR-01 to 07, FR-CFG-03). */
@@ -72,7 +73,6 @@ export function ProductFormPage({ productId }: { productId: string | null }) {
   const definitions = useAttributeDefinitions();
   const units = useUnits();
   const taxRates = useTaxRates({ status: "active" });
-  // Kept here: the form remounts with fresh data after a save.
   const [saved, setSaved] = useState(false);
 
   const loading =
@@ -98,7 +98,7 @@ export function ProductFormPage({ productId }: { productId: string | null }) {
         <p className="text-sm text-muted-foreground">{t("loading")}</p>
       ) : (
         <ProductForm
-          key={product.data ? `${product.data.id}-${product.dataUpdatedAt}` : "new"}
+          key={product.data?.id ?? "new"}
           product={product.data ?? null}
           saved={saved}
           setSaved={setSaved}
@@ -208,8 +208,17 @@ function ProductForm({
     },
     onSuccess: async (created) => {
       await queryClient.invalidateQueries({ queryKey: catalogKeys.all });
-      if (created) router.replace(`/admin/catalog/products/${created.id}`);
-      else setSaved(true);
+      if (created) {
+        router.replace(`/admin/catalog/products/${created.id}`);
+        return;
+      }
+      // Show the saved state (new variants now have ids). Barcode and pack-size changes below
+      // refresh the product without touching the form, so unsaved edits are kept.
+      const fresh = product
+        ? queryClient.getQueryData<Product>(catalogKeys.product(product.id))
+        : undefined;
+      if (fresh) methods.reset(toFormValues(fresh, definitions));
+      setSaved(true);
     },
     onError: (error) => applyFieldErrors(error, setError),
   });
@@ -556,6 +565,7 @@ function ProductForm({
         ) : null}
       </form>
 
+      {product ? <ProductImage product={product} /> : null}
       {product ? <VariantExtras product={product} /> : null}
     </FormProvider>
   );

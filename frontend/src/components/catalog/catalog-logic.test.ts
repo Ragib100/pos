@@ -5,6 +5,7 @@ import { makeProduct, makeVariant } from "@/test/catalog-fixtures";
 import type { Category } from "./catalog-api";
 import { buildCategoryTree, categoryAndDescendants } from "./category-tree";
 import { canApply, isImportFile, sortedErrors } from "./import-logic";
+import { imageProblem } from "./product-image";
 import { priceRange, productQuery } from "./products-page";
 import { parseOptions, taxTypeForcesZero } from "./setup-pages";
 
@@ -136,5 +137,15 @@ describe("import helpers", () => {
       ],
     });
     expect(sorted.map((e) => `${e.row}:${e.field}`)).toEqual(["2:name", "2:sale_price", "7:sku"]);
+  });
+});
+
+describe("product image checks", () => {
+  it("takes PNG or JPEG up to 2 MB", () => {
+    expect(imageProblem({ type: "image/png", size: 1000 })).toBeNull();
+    expect(imageProblem({ type: "image/jpeg", size: 2 * 1024 * 1024 })).toBeNull();
+    expect(imageProblem({ type: "image/jpeg", size: 2 * 1024 * 1024 + 1 })).toBe("size");
+    expect(imageProblem({ type: "image/gif", size: 10 })).toBe("type");
+    expect(imageProblem({ type: "", size: 10 })).toBe("type");
   });
 });
