@@ -18,6 +18,7 @@ from apps.accounts.models import (
     RolePermission,
     Shift,
     Shop,
+    ShopType,
 )
 from apps.accounts.presets import APPROVAL_CODES
 from apps.core.tenancy import set_shop_context
@@ -321,3 +322,10 @@ def closed_shifts(
     if user_id is not None:
         rows = rows.filter(user_id=user_id)
     return rows
+
+
+def shop_type_attributes(shop_type_code: str) -> list[dict[str, Any]]:
+    """A shop type's starting custom product fields (D-082), for the catalog's shop-created step.
+    `shop_types` is a global table: no context needed."""
+    shop_type = ShopType.objects.filter(code=shop_type_code).first()
+    return list(shop_type.default_attributes) if shop_type is not None else []
