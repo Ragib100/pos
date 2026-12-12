@@ -59,7 +59,8 @@ async function catalog(
 test.beforeEach(async ({ context, baseURL, page }) => {
   await context.clearCookies();
   await context.addCookies([{ name: "NEXT_LOCALE", value: "en", url: baseURL! }]);
-  await stub(page, "auth/me", 200, makeMe());
+  // Selling needs an open shift (F1-04).
+  await stub(page, "auth/me", 200, makeMe({ context: { open_shift_id: "sh1" } }));
   // The sales screen checks stock for each added item (F1-03).
   await page.route("**/api/v1/stock/lookup?**", (route) => {
     const variantId = new URL(route.request().url()).searchParams.get("variant_id");

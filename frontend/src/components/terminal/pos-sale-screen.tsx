@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 
@@ -10,6 +11,9 @@ import { displayName, variantLabel, type PickedVariant } from "@/lib/catalog/loo
 import { useNumberFormat } from "@/lib/number-format";
 import { formatShortcut } from "@/lib/shortcuts/keys";
 import { useShortcut } from "@/lib/shortcuts/shortcut-provider";
+
+import { CashDialog } from "@/components/shift/cash-dialog";
+import { useMe } from "@/lib/session/me";
 
 import { StockCheckDialog } from "./stock-check-dialog";
 import { StockHint } from "./stock-hint";
@@ -26,7 +30,34 @@ export function PosSaleScreen() {
   /** Batch chosen for the last item; empty = the first-expiring one (F1-03). */
   const [batchId, setBatchId] = useState("");
   const [checking, setChecking] = useState(false);
+  const [cash, setCash] = useState(false);
+  const { data: me } = useMe();
+  const shiftId = me?.context?.open_shift_id ?? null;
   useShortcut("F4", () => setChecking(true), { description: t("checkStock"), allowInInputs: true });
+  useShortcut("F8", () => setCash(true), {
+    description: t("cashInOut"),
+    allowInInputs: true,
+    enabled: Boolean(shiftId),
+  });
+
+  // Selling needs an open shift on this register (FR-SH-01).
+  if (me?.context && !shiftId) {
+    return (
+      <div className="mx-auto max-w-md" data-testid="no-shift">
+        <Card>
+          <CardHeader>
+            <CardTitle>{t("noShiftTitle")}</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <p className="text-sm text-muted-foreground">{t("noShiftHint")}</p>
+            <Button asChild size="touch" className="w-full">
+              <Link href="/pos/shift/open">{t("openShift")}</Link>
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
 
   const unit = last
     ? last.unitId === last.item.unit.id
@@ -56,6 +87,16 @@ export function PosSaleScreen() {
         </Button>
       </div>
       {checking ? <StockCheckDialog onClose={() => setChecking(false)} /> : null}
+      {cash && shiftId ? <CashDialog shiftId={shiftId} onClose={() => setCash(false)} /> : null}
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button type="button" variant="outline" onClick={() => setCash(true)}>
+          {t("cashInOut")}
+          <kbd className="font-mono text-xs text-muted-foreground">{formatShortcut("F8")}</kbd>
+        </Button>
+        <Button asChild variant="outline">
+          <Link href="/pos/shift/close">{t("closeShift")}</Link>
+        </Button>
+      </div>
       <Card data-testid="last-item">
         <CardHeader>
           <CardTitle>{t("lastItem")}</CardTitle>
