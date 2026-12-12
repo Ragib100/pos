@@ -315,6 +315,7 @@
     "policy_allow": "Allow",
     "terminal": "Terminal",
     "idleLock": "Lock the screen after (minutes)",
+    "approvalMinutes": "Manager approval is valid for (minutes)",
     "digits": "Digits on screens and receipts",
     "digits_bn": "Bangla digits (১২৩)",
     "digits_en": "English digits (123)",
@@ -404,5 +405,33 @@
     "oldValues": "Before",
     "newValues": "After",
     "noChanges": "No values recorded."
+  },
+  "lookup": {
+    "label": "Search or scan a product",
+    "placeholder": "Scan a barcode, or type a name or SKU",
+    "focus": "Go to product search",
+    "searching": "Searching",
+    "results": "Products found",
+    "notFound": "No product has the barcode or SKU {code}.",
+    "failed": "Search did not work. Check the connection and try again.",
+    "noResults": "No product matches “{text}”.",
+    "back": "Back",
+    "chooseVariant": "Choose a variant of {name}",
+    "variants": "{count, plural, one {# variant} other {# variants}}",
+    "weighted": "Sold by weight",
+    "outOfStock": "Out of stock",
+    "inStock": "{quantity} {unit} in stock",
+    "keys": "↑ ↓ choose · Enter add · → variants · Esc clear"
+  },
+  "posSale": {
+    "title": "Sale",
+    "lastItem": "Last item",
+    "nothing": "Scan or search for a product to start.",
+    "quantity": "Quantity",
+    "unit": "Unit",
+    "price": "Price",
+    "stock": "Stock",
+    "scale": "Weight from the scale label",
+    "cartLater": "The bill (cart, totals and payment) is built in the next step of the sales screen."
   }
 }

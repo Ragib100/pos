@@ -186,6 +186,7 @@ function SettingsFormCard({ settings }: { settings: ShopSettings }) {
 
           <Section title={t("terminal")}>
             {text("idle_lock_minutes", t("idleLock"))}
+            {text("approval_minutes", t("approvalMinutes"))}
             {select("digits", t("digits"), [
               ["bn", t("digits_bn")],
               ["en", t("digits_en")],

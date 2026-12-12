@@ -1,4 +1,5 @@
 import type { Me, MeContext } from "@/lib/session/me";
+import type { LookupItem } from "@/lib/catalog/lookup";
 
 /**
  * A cashier with a chosen context, shaped like auth.me in contracts/schema.yml.
@@ -45,5 +46,27 @@ export function makeMe({
             open_shift_id: null,
             ...context,
           },
+  };
+}
+
+/** A `variants.lookup` result row (API.md 4.5): 1 kg of rice unless overridden. */
+export function makeLookupItem(overrides: Partial<LookupItem> = {}): LookupItem {
+  return {
+    variant_id: "v-rice",
+    product_id: "p-rice",
+    name: "Miniket Rice",
+    name_bn: "মিনিকেট চাল",
+    sku: "RICE-1KG",
+    option_values: {},
+    unit: { id: "u-kg", code: "kg", allows_decimal: true },
+    units: [],
+    price: "78.00",
+    tax: { rate_percent: "0.00", is_inclusive: false },
+    is_weighted: false,
+    track_batches: false,
+    has_expiry: false,
+    stock_on_hand: "40.000",
+    image_url: null,
+    ...overrides,
   };
 }
