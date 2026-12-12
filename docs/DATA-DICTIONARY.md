@@ -813,6 +813,7 @@ Companion to `ER-DIAGRAM.md`. For each of the **73 tables** it explains **why th
 | order_date | date | Date the order was placed |
 | expected_date | date | Expected delivery date (nullable) |
 | total | numeric | Order value |
+| note | text | Note to the supplier (nullable) |
 | created_by | uuid FK | User who created it |
 | created_at | timestamptz | Creation time |
 
@@ -827,7 +828,7 @@ Companion to `ER-DIAGRAM.md`. For each of the **73 tables** it explains **why th
 | variant_id | uuid FK | Variant ordered |
 | unit_id | uuid FK | Unit ordered in, e.g. carton (converted to base unit when stock is posted) |
 | qty_ordered | numeric | Quantity ordered |
-| qty_received | numeric | Quantity received so far |
+| qty_received | numeric | Quantity received so far, in `unit_id` (converted from the unit received, D-094) |
 | unit_cost | numeric | Agreed cost per unit |
 
 ## 6.4 `goods_receipts`
@@ -865,7 +866,12 @@ Companion to `ER-DIAGRAM.md`. For each of the **73 tables** it explains **why th
 | batch_no | text | Batch number printed on the goods (nullable) |
 | expiry_date | date | Expiry date (nullable) |
 | quantity | numeric | Quantity received |
+| unit_factor | numeric | Base units per unit received, copied at receipt |
+| base_quantity | numeric | `quantity x unit_factor`, the stock added |
 | unit_cost | numeric | Actual cost per unit |
+| line_total | numeric | `quantity x unit_cost` |
+| landed_unit_cost | numeric(14,4) | Cost per base unit after the line's share of discount, SD and unclaimable VAT; the stock's cost (D-094) |
+| purchase_order_item_id | uuid FK | The order line received against (nullable) |
 
 ## 6.6 `purchase_returns`
 **Why:** Goods sent back to a supplier (damaged, expired), reducing stock and the amount owed.
@@ -893,8 +899,8 @@ Companion to `ER-DIAGRAM.md`. For each of the **73 tables** it explains **why th
 | purchase_return_id | uuid FK | Parent return |
 | variant_id | uuid FK | Variant returned |
 | batch_id | uuid FK | Batch (nullable) |
-| quantity | numeric | Quantity returned |
-| unit_cost | numeric | Cost per unit |
+| quantity | numeric | Quantity returned, in base units |
+| unit_cost | numeric | Cost per base unit |
 
 ## 6.8 `supplier_payments`
 **Why:** Payments made to suppliers, reducing the payable balance.
@@ -914,7 +920,7 @@ Companion to `ER-DIAGRAM.md`. For each of the **73 tables** it explains **why th
 | paid_at | timestamptz | Payment time |
 
 ## 6.9 `supplier_ledger`
-**Why:** Running record of what the shop owes each supplier (receipts add, returns and payments reduce). Makes payables auditable.
+**Why:** Running record of what the shop owes each supplier (receipts add, returns and payments reduce). Makes payables auditable. Append-only (rule 5, D-094).
 
 | Column | Type | Description |
 |---|---|---|
@@ -927,6 +933,7 @@ Companion to `ER-DIAGRAM.md`. For each of the **73 tables** it explains **why th
 | goods_receipt_id | uuid FK | Related receipt (nullable) |
 | supplier_payment_id | uuid FK | Related payment (nullable) |
 | purchase_return_id | uuid FK | Related purchase return (nullable) |
+| created_by | uuid FK | User who made the change |
 | created_at | timestamptz | Entry time |
 
 ---
@@ -1133,7 +1140,7 @@ Companion to `ER-DIAGRAM.md`. For each of the **73 tables** it explains **why th
 | shop_id | uuid FK | Owning shop |
 | branch_id | uuid FK | Branch the sequence belongs to |
 | register_id | uuid FK | Register (nullable for branch-wide sequences) |
-| sequence_type | text | `bill`, `return`, `credit_note`, `po`, `receipt`, `transfer`, `adjustment` |
+| sequence_type | text | `bill`, `return`, `credit_note`, `po`, `receipt`, `transfer`, `adjustment`, `purchase_return` (D-094) |
 | prefix | text | Text added before the number; set when the sequence is first used (`<branch code>-<register code>-` for bills, plus a type code such as `RT` or `PO` for other documents, D-084) and editable afterwards |
 | last_value | bigint | Last number issued |
 

@@ -500,6 +500,7 @@ class NumberSequence(TenantModel):
         RECEIPT = "receipt", _("Goods receipt")
         TRANSFER = "transfer", _("Transfer")
         ADJUSTMENT = "adjustment", _("Stock adjustment")
+        PURCHASE_RETURN = "purchase_return", _("Purchase return")
 
     branch = models.ForeignKey(Branch, on_delete=models.PROTECT, related_name="+")
     register = models.ForeignKey(
@@ -533,6 +534,7 @@ class NumberSequence(TenantModel):
                         "receipt",
                         "transfer",
                         "adjustment",
+                        "purchase_return",
                     ]
                 ),
                 name="number_sequences_type_valid",

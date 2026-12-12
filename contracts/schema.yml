@@ -2149,6 +2149,106 @@ paths:
               schema:
                 $ref: '#/components/schemas/GiftCardByCodeOut'
           description: ''
+  /api/v1/goods-receipts:
+    get:
+      operationId: goods_receipts_list
+      parameters:
+      - in: query
+        name: cursor
+        schema:
+          type: string
+        description: The `next` value of the previous page
+      - in: query
+        name: date_from
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: date_to
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: limit
+        schema:
+          type: integer
+        description: Rows per page (default 50, at most 200)
+      - in: query
+        name: purchase_order_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: supplier_id
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - purchasing
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GROutCursorPage'
+          description: ''
+    post:
+      operationId: goods_receipts_create
+      tags:
+      - purchasing
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GRIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/GRIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/GRIn'
+        required: true
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GROut'
+          description: ''
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GROut'
+          description: Repeated client_request_id
+  /api/v1/goods-receipts/{receipt_id}:
+    get:
+      operationId: goods_receipts_get
+      parameters:
+      - in: path
+        name: receipt_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - purchasing
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GROut'
+          description: ''
   /api/v1/health/live:
     get:
       operationId: health_live
@@ -3320,6 +3420,301 @@ paths:
                 type: string
                 format: binary
           description: A CSV or Excel (.xlsx) file
+  /api/v1/purchase-orders:
+    get:
+      operationId: purchase_orders_list
+      parameters:
+      - in: query
+        name: cursor
+        schema:
+          type: string
+        description: The `next` value of the previous page
+      - in: query
+        name: date_from
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: date_to
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: limit
+        schema:
+          type: integer
+        description: Rows per page (default 50, at most 200)
+      - in: query
+        name: status
+        schema:
+          enum:
+          - draft
+          - sent
+          - partially_received
+          - received
+          - cancelled
+          type: string
+          minLength: 1
+        description: |-
+          * `draft` - draft
+          * `sent` - sent
+          * `partially_received` - partially_received
+          * `received` - received
+          * `cancelled` - cancelled
+      - in: query
+        name: supplier_id
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - purchasing
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/POOutCursorPage'
+          description: ''
+    post:
+      operationId: purchase_orders_create
+      tags:
+      - purchasing
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/POIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/POIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/POIn'
+        required: true
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/POOut'
+          description: ''
+  /api/v1/purchase-orders/{order_id}:
+    get:
+      operationId: purchase_orders_get
+      parameters:
+      - in: path
+        name: order_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - purchasing
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/POOut'
+          description: ''
+    patch:
+      operationId: purchase_orders_update
+      parameters:
+      - in: path
+        name: order_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - purchasing
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedPOPatch'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedPOPatch'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedPOPatch'
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/POOut'
+          description: ''
+  /api/v1/purchase-orders/{order_id}/cancel:
+    post:
+      operationId: purchase_orders_cancel
+      parameters:
+      - in: path
+        name: order_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - purchasing
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/POOut'
+          description: ''
+  /api/v1/purchase-orders/{order_id}/print:
+    get:
+      operationId: purchase_orders_print
+      description: Printable order data in English (D-040); lines are in the unit
+        ordered.
+      parameters:
+      - in: path
+        name: order_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - purchasing
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/POPrintOut'
+          description: ''
+  /api/v1/purchase-orders/{order_id}/send:
+    post:
+      operationId: purchase_orders_send
+      parameters:
+      - in: path
+        name: order_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - purchasing
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/POOut'
+          description: ''
+  /api/v1/purchase-returns:
+    get:
+      operationId: purchase_returns_list
+      parameters:
+      - in: query
+        name: cursor
+        schema:
+          type: string
+        description: The `next` value of the previous page
+      - in: query
+        name: date_from
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: date_to
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: limit
+        schema:
+          type: integer
+        description: Rows per page (default 50, at most 200)
+      - in: query
+        name: supplier_id
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - purchasing
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PROutCursorPage'
+          description: ''
+    post:
+      operationId: purchase_returns_create
+      tags:
+      - purchasing
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PRIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PRIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PRIn'
+        required: true
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PROut'
+          description: ''
+  /api/v1/purchase-returns/{return_id}:
+    get:
+      operationId: purchase_returns_get
+      parameters:
+      - in: path
+        name: return_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - purchasing
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PROut'
+          description: ''
   /api/v1/registers:
     get:
       operationId: registers_list
@@ -4429,6 +4824,208 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/OpeningOut'
+          description: ''
+  /api/v1/suppliers:
+    get:
+      operationId: suppliers_list
+      parameters:
+      - in: query
+        name: cursor
+        schema:
+          type: string
+        description: The `next` value of the previous page
+      - in: query
+        name: has_payable
+        schema:
+          type: boolean
+          nullable: true
+      - in: query
+        name: limit
+        schema:
+          type: integer
+        description: Rows per page (default 50, at most 200)
+      - in: query
+        name: q
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 1
+      - in: query
+        name: status
+        schema:
+          enum:
+          - active
+          - inactive
+          type: string
+          minLength: 1
+        description: |-
+          * `active` - Active
+          * `inactive` - Inactive
+      tags:
+      - purchasing
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupplierOutCursorPage'
+          description: ''
+    post:
+      operationId: suppliers_create
+      tags:
+      - purchasing
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SupplierIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SupplierIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SupplierIn'
+        required: true
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupplierOut'
+          description: ''
+  /api/v1/suppliers/{supplier_id}:
+    get:
+      operationId: suppliers_get
+      parameters:
+      - in: path
+        name: supplier_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - purchasing
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupplierOut'
+          description: ''
+    patch:
+      operationId: suppliers_update
+      parameters:
+      - in: path
+        name: supplier_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - purchasing
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedSupplierPatch'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedSupplierPatch'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedSupplierPatch'
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupplierOut'
+          description: ''
+  /api/v1/suppliers/{supplier_id}/ledger:
+    get:
+      operationId: suppliers_ledger
+      parameters:
+      - in: query
+        name: cursor
+        schema:
+          type: string
+        description: The `next` value of the previous page
+      - in: query
+        name: date_from
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: date_to
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: limit
+        schema:
+          type: integer
+        description: Rows per page (default 50, at most 200)
+      - in: path
+        name: supplier_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - purchasing
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupplierLedgerOutCursorPage'
+          description: ''
+  /api/v1/suppliers/{supplier_id}/payments:
+    get:
+      operationId: supplier_payments_list
+      parameters:
+      - in: query
+        name: cursor
+        schema:
+          type: string
+        description: The `next` value of the previous page
+      - in: query
+        name: limit
+        schema:
+          type: integer
+        description: Rows per page (default 50, at most 200)
+      - in: path
+        name: supplier_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - purchasing
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupplierPaymentOutCursorPage'
           description: ''
   /api/v1/tax-rates:
     get:
@@ -6339,6 +6936,217 @@ components:
       - tendered
       - transaction_ref
       - verification_status
+    GRIn:
+      type: object
+      properties:
+        client_request_id:
+          type: string
+          maxLength: 64
+        supplier_id:
+          type: string
+          format: uuid
+        purchase_order_id:
+          type: string
+          format: uuid
+          nullable: true
+        supplier_invoice_no:
+          type: string
+          maxLength: 64
+        received_at:
+          type: string
+          format: date-time
+          nullable: true
+        discount_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        sd_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        vat_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/GRItemIn'
+      required:
+      - client_request_id
+      - items
+      - supplier_id
+    GRItemIn:
+      type: object
+      properties:
+        variant_id:
+          type: string
+          format: uuid
+        unit_id:
+          type: string
+          format: uuid
+        quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,11}(?:\.\d{0,3})?$
+        unit_cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        purchase_order_item_id:
+          type: string
+          format: uuid
+          nullable: true
+        batch_no:
+          type: string
+          maxLength: 64
+        expiry_date:
+          type: string
+          format: date
+          nullable: true
+        manufactured_date:
+          type: string
+          format: date
+          nullable: true
+      required:
+      - quantity
+      - unit_cost
+      - unit_id
+      - variant_id
+    GRItemOut:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        variant:
+          $ref: '#/components/schemas/PurchaseVariantRef'
+        unit:
+          $ref: '#/components/schemas/PurchaseUnitRef'
+        purchase_order_item_id:
+          type: string
+          format: uuid
+          nullable: true
+        batch_id:
+          type: string
+          format: uuid
+          nullable: true
+        batch_no:
+          type: string
+        expiry_date:
+          type: string
+          format: date
+          nullable: true
+        quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,11}(?:\.\d{0,3})?$
+        base_quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,11}(?:\.\d{0,3})?$
+        unit_cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        line_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        landed_unit_cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,4})?$
+          description: Cost per base unit after discount, SD, VAT
+      required:
+      - base_quantity
+      - batch_id
+      - batch_no
+      - expiry_date
+      - id
+      - landed_unit_cost
+      - line_total
+      - purchase_order_item_id
+      - quantity
+      - unit
+      - unit_cost
+      - variant
+    GROut:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        receipt_no:
+          type: string
+        branch:
+          $ref: '#/components/schemas/PurchaseRef'
+        supplier:
+          $ref: '#/components/schemas/PurchaseRef'
+        purchase_order_id:
+          type: string
+          format: uuid
+          nullable: true
+        supplier_invoice_no:
+          type: string
+        subtotal:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        discount_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        sd_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        vat_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        received_by:
+          $ref: '#/components/schemas/PurchaseRef'
+        received_at:
+          type: string
+          format: date-time
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/GRItemOut'
+      required:
+      - branch
+      - discount_total
+      - id
+      - items
+      - purchase_order_id
+      - receipt_no
+      - received_at
+      - received_by
+      - sd_total
+      - subtotal
+      - supplier
+      - supplier_invoice_no
+      - total
+      - vat_total
+    GROutCursorPage:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/GROut'
+        next:
+          type: string
+          nullable: true
+          description: Cursor of the next page, or null
+      required:
+      - next
+      - results
     GeneratedBarcodeOut:
       type: object
       properties:
@@ -7425,6 +8233,351 @@ components:
           maxLength: 128
       required:
       - phone
+    POIn:
+      type: object
+      properties:
+        supplier_id:
+          type: string
+          format: uuid
+        order_date:
+          type: string
+          format: date
+        expected_date:
+          type: string
+          format: date
+          nullable: true
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/POItemIn'
+        note:
+          type: string
+          maxLength: 1000
+      required:
+      - items
+      - order_date
+      - supplier_id
+    POItemIn:
+      type: object
+      properties:
+        variant_id:
+          type: string
+          format: uuid
+        unit_id:
+          type: string
+          format: uuid
+        qty_ordered:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,11}(?:\.\d{0,3})?$
+        unit_cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+      required:
+      - qty_ordered
+      - unit_cost
+      - unit_id
+      - variant_id
+    POItemOut:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        variant:
+          $ref: '#/components/schemas/PurchaseVariantRef'
+        unit:
+          $ref: '#/components/schemas/PurchaseUnitRef'
+        qty_ordered:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,11}(?:\.\d{0,3})?$
+        qty_received:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,11}(?:\.\d{0,3})?$
+        unit_cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        line_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+      required:
+      - id
+      - line_total
+      - qty_ordered
+      - qty_received
+      - unit
+      - unit_cost
+      - variant
+    POOut:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        po_no:
+          type: string
+        status:
+          type: string
+        branch:
+          $ref: '#/components/schemas/PurchaseRef'
+        supplier:
+          $ref: '#/components/schemas/PurchaseRef'
+        order_date:
+          type: string
+          format: date
+        expected_date:
+          type: string
+          format: date
+          nullable: true
+        total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        note:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/POItemOut'
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - branch
+      - created_at
+      - expected_date
+      - id
+      - items
+      - note
+      - order_date
+      - po_no
+      - status
+      - supplier
+      - total
+    POOutCursorPage:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/POOut'
+        next:
+          type: string
+          nullable: true
+          description: Cursor of the next page, or null
+      required:
+      - next
+      - results
+    POPrintOut:
+      type: object
+      properties:
+        shop:
+          $ref: '#/components/schemas/POPrintShop'
+        branch:
+          $ref: '#/components/schemas/POPrintShop'
+        supplier:
+          $ref: '#/components/schemas/POPrintSupplier'
+        po_no:
+          type: string
+        status:
+          type: string
+        order_date:
+          type: string
+          format: date
+        expected_date:
+          type: string
+          format: date
+          nullable: true
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/POItemOut'
+        total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        note:
+          type: string
+      required:
+      - branch
+      - expected_date
+      - lines
+      - note
+      - order_date
+      - po_no
+      - shop
+      - status
+      - supplier
+      - total
+    POPrintShop:
+      type: object
+      properties:
+        name:
+          type: string
+        name_bn:
+          type: string
+        bin_number:
+          type: string
+        phone:
+          type: string
+        address:
+          type: string
+      required:
+      - address
+      - bin_number
+      - name
+      - name_bn
+      - phone
+    POPrintSupplier:
+      type: object
+      properties:
+        name:
+          type: string
+        contact_person:
+          type: string
+        phone:
+          type: string
+        address:
+          type: string
+        bin_number:
+          type: string
+      required:
+      - address
+      - bin_number
+      - contact_person
+      - name
+      - phone
+    PRIn:
+      type: object
+      properties:
+        supplier_id:
+          type: string
+          format: uuid
+        goods_receipt_id:
+          type: string
+          format: uuid
+          nullable: true
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PRItemIn'
+        reason:
+          type: string
+          maxLength: 500
+      required:
+      - items
+      - supplier_id
+    PRItemIn:
+      type: object
+      properties:
+        variant_id:
+          type: string
+          format: uuid
+        batch_id:
+          type: string
+          format: uuid
+          nullable: true
+        quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,11}(?:\.\d{0,3})?$
+          description: In base units
+        unit_cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          description: Per base unit
+      required:
+      - quantity
+      - unit_cost
+      - variant_id
+    PRItemOut:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        variant:
+          $ref: '#/components/schemas/PurchaseVariantRef'
+        batch_id:
+          type: string
+          format: uuid
+          nullable: true
+        quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,11}(?:\.\d{0,3})?$
+        unit_cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+      required:
+      - batch_id
+      - id
+      - quantity
+      - unit_cost
+      - variant
+    PROut:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        return_no:
+          type: string
+        branch:
+          $ref: '#/components/schemas/PurchaseRef'
+        supplier:
+          $ref: '#/components/schemas/PurchaseRef'
+        goods_receipt_id:
+          type: string
+          format: uuid
+          nullable: true
+        total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        reason:
+          type: string
+        created_by:
+          $ref: '#/components/schemas/PurchaseRef'
+        created_at:
+          type: string
+          format: date-time
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PRItemOut'
+      required:
+      - branch
+      - created_at
+      - created_by
+      - goods_receipt_id
+      - id
+      - items
+      - reason
+      - return_no
+      - supplier
+      - total
+    PROutCursorPage:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/PROut'
+        next:
+          type: string
+          nullable: true
+          description: Cursor of the next page, or null
+      required:
+      - next
+      - results
     PaginatedAuditLogOutList:
       type: object
       required:
@@ -7589,6 +8742,26 @@ components:
       properties:
         enabled_modules:
           $ref: '#/components/schemas/Modules'
+    PatchedPOPatch:
+      type: object
+      properties:
+        supplier_id:
+          type: string
+          format: uuid
+        order_date:
+          type: string
+          format: date
+        expected_date:
+          type: string
+          format: date
+          nullable: true
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/POItemIn'
+        note:
+          type: string
+          maxLength: 1000
     PatchedPaymentFailIn:
       type: object
       properties:
@@ -7798,6 +8971,33 @@ components:
         name:
           type: string
           maxLength: 200
+    PatchedSupplierPatch:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 200
+        contact_person:
+          type: string
+          maxLength: 200
+        phone:
+          type: string
+          maxLength: 20
+        email:
+          oneOf:
+          - type: string
+            format: email
+            maxLength: 254
+          - type: string
+            maxLength: 0
+        address:
+          type: string
+          maxLength: 500
+        bin_number:
+          type: string
+          maxLength: 30
+        status:
+          $ref: '#/components/schemas/ActiveInactiveStatusEnum'
     PatchedTaxRateIn:
       type: object
       properties:
@@ -8342,6 +9542,42 @@ components:
         * `variable` - With variants
         * `combo` - Combo
         * `service` - Service
+    PurchaseRef:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+      required:
+      - id
+      - name
+    PurchaseUnitRef:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+      required:
+      - code
+      - id
+    PurchaseVariantRef:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        sku:
+          type: string
+        name:
+          type: string
+      required:
+      - id
+      - name
+      - sku
     ReasonIn:
       type: object
       properties:
@@ -9515,6 +10751,179 @@ components:
         * `block` - block
         * `warn_allow` - warn_allow
         * `allow` - allow
+    SupplierIn:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 200
+        contact_person:
+          type: string
+          maxLength: 200
+        phone:
+          type: string
+          maxLength: 20
+        email:
+          oneOf:
+          - type: string
+            format: email
+            maxLength: 254
+          - type: string
+            maxLength: 0
+        address:
+          type: string
+          maxLength: 500
+        bin_number:
+          type: string
+          maxLength: 30
+        status:
+          $ref: '#/components/schemas/ActiveInactiveStatusEnum'
+      required:
+      - name
+    SupplierLedgerOut:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        entry_type:
+          type: string
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        balance_after:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        goods_receipt_id:
+          type: string
+          format: uuid
+          nullable: true
+        purchase_return_id:
+          type: string
+          format: uuid
+          nullable: true
+        supplier_payment_id:
+          type: string
+          format: uuid
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - amount
+      - balance_after
+      - created_at
+      - entry_type
+      - goods_receipt_id
+      - id
+      - purchase_return_id
+      - supplier_payment_id
+    SupplierLedgerOutCursorPage:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/SupplierLedgerOut'
+        next:
+          type: string
+          nullable: true
+          description: Cursor of the next page, or null
+      required:
+      - next
+      - results
+    SupplierOut:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        contact_person:
+          type: string
+        phone:
+          type: string
+        email:
+          type: string
+        address:
+          type: string
+        bin_number:
+          type: string
+        payable_balance:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        status:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - address
+      - bin_number
+      - contact_person
+      - created_at
+      - email
+      - id
+      - name
+      - payable_balance
+      - phone
+      - status
+    SupplierOutCursorPage:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/SupplierOut'
+        next:
+          type: string
+          nullable: true
+          description: Cursor of the next page, or null
+      required:
+      - next
+      - results
+    SupplierPaymentOut:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        method:
+          type: string
+          description: The payment method's code
+        reference:
+          type: string
+        paid_at:
+          type: string
+          format: date-time
+      required:
+      - amount
+      - id
+      - method
+      - paid_at
+      - reference
+    SupplierPaymentOutCursorPage:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/SupplierPaymentOut'
+        next:
+          type: string
+          nullable: true
+          description: Cursor of the next page, or null
+      required:
+      - next
+      - results
     TaxRateIn:
       type: object
       properties:

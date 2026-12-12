@@ -101,6 +101,28 @@ def module_enabled(shop_id: UUID, code: str) -> bool:
     return bool((modules or {}).get(code, False))
 
 
+def letterhead(shop_id: UUID, branch_id: UUID) -> dict[str, dict[str, str]]:
+    """The shop's and branch's name, BIN and contact details for printed documents."""
+    shop = Shop.objects.get(id=shop_id)
+    branch = Branch.objects.get(id=branch_id)
+    return {
+        "shop": {
+            "name": shop.name,
+            "name_bn": shop.name_bn,
+            "bin_number": shop.bin_number,
+            "phone": shop.phone,
+            "address": "",
+        },
+        "branch": {
+            "name": branch.name,
+            "name_bn": "",
+            "bin_number": branch.bin_number or shop.bin_number,
+            "phone": branch.phone or shop.phone,
+            "address": branch.address,
+        },
+    }
+
+
 def needs_approval(membership_id: UUID, code: str) -> bool:
     """Whether the member's role holds `code` marked as needing a manager's approval (D-083).
     Owners never need one. Needs the membership's shop in the context."""

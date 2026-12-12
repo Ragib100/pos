@@ -172,6 +172,7 @@ VARIANT_LOOKUP_STOCK = "apps.inventory.selectors.on_hand_by_variant"
 SHIFT_TOTALS_STEPS: list[str] = [
     "apps.sales.selectors.shift_totals",
     "apps.customers.selectors.shift_totals",
+    "apps.purchasing.selectors.shift_totals",
 ]
 
 # The terms and privacy version owners must accept (D-067). It must equal the version of the terms
