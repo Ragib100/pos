@@ -28,7 +28,13 @@ from apps.accounts.services import ApprovalRequired
 from apps.catalog.selectors import min_stocks, variant_ids_matching, variant_summaries
 from apps.core.errors import ApiError
 from apps.core.http import client_ip
-from apps.core.pagination import NewestFirstCursorPagination, SmallListPagination
+from apps.core.pagination import (
+    CURSOR_PARAMS,
+    PAGE_PARAMS,
+    NewestFirstCursorPagination,
+    SmallListPagination,
+    paged,
+)
 from apps.inventory import selectors, services
 from apps.inventory import serializers as s
 from apps.inventory.models import (
@@ -138,7 +144,11 @@ class _Perm(APIView):
 class ReasonsView(_Perm):
     code = "stock.adjust"
 
-    @extend_schema(operation_id="adjustment_reasons_list", responses={200: s.ReasonOut(many=True)})
+    @extend_schema(
+        operation_id="adjustment_reasons_list",
+        parameters=PAGE_PARAMS,
+        responses={200: paged(s.ReasonOut, cursor=False)},
+    )
     def get(self, request: Request) -> Response:
         paginator = SmallListPagination()
         rows = StockAdjustmentReason.objects.order_by("name", "id")
@@ -227,8 +237,8 @@ class AdjustmentsView(_Perm):
 
     @extend_schema(
         operation_id="adjustments_list",
-        parameters=[s.AdjustmentQuery],
-        responses={200: s.AdjustmentOut(many=True)},
+        parameters=[s.AdjustmentQuery, *CURSOR_PARAMS],
+        responses={200: paged(s.AdjustmentOut, cursor=True)},
     )
     def get(self, request: Request) -> Response:
         query = _valid(s.AdjustmentQuery, request.query_params)
@@ -364,8 +374,8 @@ class CountsView(_Perm):
 
     @extend_schema(
         operation_id="counts_list",
-        parameters=[s.CountQuery],
-        responses={200: s.CountOut(many=True)},
+        parameters=[s.CountQuery, *CURSOR_PARAMS],
+        responses={200: paged(s.CountOut, cursor=True)},
     )
     def get(self, request: Request) -> Response:
         query = _valid(s.CountQuery, request.query_params)
@@ -445,8 +455,8 @@ class LevelsView(_Perm):
 
     @extend_schema(
         operation_id="stock_levels",
-        parameters=[s.LevelsQuery],
-        responses={200: s.LevelOut(many=True)},
+        parameters=[s.LevelsQuery, *CURSOR_PARAMS],
+        responses={200: paged(s.LevelOut, cursor=True)},
     )
     def get(self, request: Request) -> Response:
         query = _valid(s.LevelsQuery, request.query_params)
@@ -543,8 +553,8 @@ class MovementsView(_Perm):
 
     @extend_schema(
         operation_id="stock_movements",
-        parameters=[s.MovementsQuery],
-        responses={200: s.MovementOut(many=True)},
+        parameters=[s.MovementsQuery, *CURSOR_PARAMS],
+        responses={200: paged(s.MovementOut, cursor=True)},
     )
     def get(self, request: Request) -> Response:
         query = _valid(s.MovementsQuery, request.query_params)

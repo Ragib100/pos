@@ -28,7 +28,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
-import { api, call } from "@/lib/api/client";
+import { api, call, results } from "@/lib/api/client";
 import { isApiError } from "@/lib/api/errors";
 import { applyFieldErrors } from "@/lib/api/form-errors";
 import { can, useMe } from "@/lib/session/me";
@@ -87,7 +87,7 @@ export function MembersPage() {
             },
           },
         }),
-      ),
+      ).then(results),
   });
   const refresh = () => queryClient.invalidateQueries({ queryKey: membersKey });
 

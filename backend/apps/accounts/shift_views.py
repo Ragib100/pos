@@ -33,7 +33,7 @@ from apps.accounts.shift_serializers import (
 )
 from apps.core.errors import ApiError
 from apps.core.http import client_ip
-from apps.core.pagination import NewestFirstCursorPagination
+from apps.core.pagination import CURSOR_PARAMS, NewestFirstCursorPagination, paged
 
 TAGS = ["shifts"]
 
@@ -101,7 +101,9 @@ class ShiftsView(_PerMethod):
     codes = {"GET": "shift.view_all", "POST": "shift.use"}
 
     @extend_schema(
-        operation_id="shifts_list", parameters=[ShiftQuery], responses={200: ShiftOut(many=True)}
+        operation_id="shifts_list",
+        parameters=[ShiftQuery, *CURSOR_PARAMS],
+        responses={200: paged(ShiftOut, cursor=True)},
     )
     def get(self, request: Request) -> Response:
         query = _valid(ShiftQuery, request.query_params)

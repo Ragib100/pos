@@ -54,7 +54,13 @@ from apps.accounts.permissions import HasShopContext, RequirePermission
 from apps.accounts.serializers import TemporaryPasswordOut
 from apps.core.errors import ApiError
 from apps.core.http import client_ip
-from apps.core.pagination import NewestFirstCursorPagination, SmallListPagination
+from apps.core.pagination import (
+    CURSOR_PARAMS,
+    PAGE_PARAMS,
+    NewestFirstCursorPagination,
+    SmallListPagination,
+    paged,
+)
 
 TAGS = ["shop admin"]
 
@@ -127,8 +133,8 @@ class BranchesView(_PerMethod):
 
     @extend_schema(
         operation_id="branches_list",
-        parameters=[BranchQuery],
-        responses={200: BranchOut(many=True)},
+        parameters=[BranchQuery, *PAGE_PARAMS],
+        responses={200: paged(BranchOut, cursor=False)},
     )
     def get(self, request: Request) -> Response:
         query = _valid(BranchQuery, request.query_params)
@@ -174,8 +180,8 @@ class RegistersView(_PerMethod):
 
     @extend_schema(
         operation_id="registers_list",
-        parameters=[RegisterQuery],
-        responses={200: RegisterOut(many=True)},
+        parameters=[RegisterQuery, *PAGE_PARAMS],
+        responses={200: paged(RegisterOut, cursor=False)},
     )
     def get(self, request: Request) -> Response:
         query = _valid(RegisterQuery, request.query_params)
@@ -248,7 +254,11 @@ def _role_out(role: Role) -> dict[str, Any]:
 class RolesView(_PerMethod):
     codes = {"GET": "role.manage", "POST": "role.manage"}
 
-    @extend_schema(operation_id="roles_list", responses={200: RoleOut(many=True)})
+    @extend_schema(
+        operation_id="roles_list",
+        parameters=PAGE_PARAMS,
+        responses={200: paged(RoleOut, cursor=False)},
+    )
     def get(self, request: Request) -> Response:
         return self.page(_roles().order_by("name"), lambda rows: [_role_out(r) for r in rows])
 
@@ -288,7 +298,11 @@ class RoleView(_PerMethod):
 class PermissionsView(_PerMethod):
     codes = {"GET": "role.manage"}
 
-    @extend_schema(operation_id="permissions_list", responses={200: PermissionOut(many=True)})
+    @extend_schema(
+        operation_id="permissions_list",
+        parameters=PAGE_PARAMS,
+        responses={200: paged(PermissionOut, cursor=False)},
+    )
     def get(self, request: Request) -> Response:
         return self.page(
             Permission.objects.order_by("code"), lambda rows: PermissionOut(rows, many=True).data
@@ -326,7 +340,9 @@ class MembersView(_PerMethod):
     codes = {"GET": "member.manage", "POST": "member.manage"}
 
     @extend_schema(
-        operation_id="members_list", parameters=[MemberQuery], responses={200: MemberOut(many=True)}
+        operation_id="members_list",
+        parameters=[MemberQuery, *CURSOR_PARAMS],
+        responses={200: paged(MemberOut, cursor=True)},
     )
     def get(self, request: Request) -> Response:
         query = _valid(MemberQuery, request.query_params)

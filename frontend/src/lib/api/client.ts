@@ -61,3 +61,13 @@ export async function call<T>(request: Promise<FetchResult<T>>): Promise<T> {
   if (!response.ok) throw toApiError(response.status, error, response.headers);
   return data as T;
 }
+
+/**
+ * The rows of a paged list (`{results, next}` or `{results, count, next}`, D-092):
+ *   queryFn: () => call(api.GET("/api/v1/branches")).then(results)
+ * Only the first page is read (up to 50 rows, or `limit`/`page_size`); screens that need more
+ * page with `next`, like the audit log.
+ */
+export function results<T>(page: { results: T[] }): T[] {
+  return page.results;
+}

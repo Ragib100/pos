@@ -14,7 +14,7 @@ import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
-import { api, call } from "@/lib/api/client";
+import { api, call, results } from "@/lib/api/client";
 import { useUrlFilters } from "@/lib/use-url-filters";
 import type { components } from "@contracts/schema";
 
@@ -65,7 +65,7 @@ export function ShopsPage() {
             },
           },
         }),
-      ),
+      ).then(results),
   });
 
   const change = useMutation({

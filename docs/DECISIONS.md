@@ -1255,6 +1255,18 @@ A record of the choices that shape the system, with the reasons, so they are not
 
 ---
 
+## D-092: Paged lists declare their envelope in the schema
+**Status:** Accepted (Ragib, also on Ariful's behalf for the frontend part).
+
+**Context:** 22 list endpoints paged their rows by hand (`paginator.get_paginated_response`) but declared a plain array in `contracts/schema.yml`. The frontend's types and its Prism mock both come from the schema, so every unit and Playwright test passed while the screens crashed against the real backend (`rows.map is not a function` on `/platform/shops`).
+
+**Decision:**
+- A paged list declares its response with `apps.core.pagination.paged(ItemSerializer, cursor=...)`: `{results, next}` with a cursor, `{results, count, next}` for the small lists that use page numbers (D-045, D-081). Its parameters add `CURSOR_PARAMS` or `PAGE_PARAMS`. The responses themselves did not change, so this is backward compatible.
+- `sales/tests/integration/test_list_contract.py` calls every GET without path parameters and fails when a response's shape (page or array) differs from its schema.
+- Frontend: `results(page)` in `src/lib/api/client.ts` reads a page's rows: `call(api.GET(...)).then(results)`. Screens read the first page (50 rows by default); a screen that needs more pages with `next`, like the audit log. Playwright stubs answer lists with `paged(rows)` from `e2e/helpers/api.ts`.
+
+---
+
 ## Open items (not yet decided)
 
 Tracked in `REQUIREMENTS.md`, section 11, and in `PLAN.md`, section 3. Still open: the accountant's confirmation of the VAT model (gate G8, before M2: D-026, D-047, D-054, D-060), and the result of the real-printer test in final testing (M14, D-059).

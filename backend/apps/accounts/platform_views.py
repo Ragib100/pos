@@ -31,7 +31,7 @@ from apps.accounts.serializers import (
 from apps.audit.services import record
 from apps.core.errors import ApiError
 from apps.core.http import client_ip
-from apps.core.pagination import NewestFirstCursorPagination
+from apps.core.pagination import CURSOR_PARAMS, NewestFirstCursorPagination, paged
 from apps.core.tenancy import set_shop_context
 
 TAGS = ["platform"]
@@ -86,8 +86,8 @@ class PlatformShopsView(_PlatformView):
     @extend_schema(
         operation_id="platform_shops_list",
         summary="All shops",
-        parameters=[ShopListQuery],
-        responses={200: ShopListItem(many=True)},
+        parameters=[ShopListQuery, *CURSOR_PARAMS],
+        responses={200: paged(ShopListItem, cursor=True)},
     )
     def get(self, request: Request) -> Response:
         query = ShopListQuery(data=request.query_params)

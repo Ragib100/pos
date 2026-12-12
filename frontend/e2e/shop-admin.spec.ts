@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import { makeMe } from "../src/test/fixtures";
-import { capture, envelope, stub } from "./helpers/api";
+import { capture, envelope, paged, stub } from "./helpers/api";
 
 // F2-01 part 3: shop administration (PG-11 to PG-16).
 
@@ -101,8 +101,8 @@ test.beforeEach(async ({ context, baseURL, page }) => {
   await context.addCookies([{ name: "NEXT_LOCALE", value: "en", url: baseURL! }]);
   await stub(page, "auth/me", 200, owner());
   await stub(page, "shop", 200, SHOP, "GET");
-  await stub(page, "branches", 200, BRANCHES, "GET");
-  await stub(page, "roles", 200, ROLES, "GET");
+  await stub(page, "branches", 200, paged(BRANCHES), "GET");
+  await stub(page, "roles", 200, paged(ROLES), "GET");
 });
 
 test("Settings in the menu opens the first allowed tab; shop details save", async ({ page }) => {
@@ -170,7 +170,7 @@ test("modules: saving reloads auth.me", async ({ page }) => {
 });
 
 test("branches: adding a register shows its device code once (D-033)", async ({ page }) => {
-  await stub(page, "registers?branch_id=b1", 200, [], "GET");
+  await stub(page, "registers?branch_id=b1", 200, paged([]), "GET");
   const create = await capture(page, "registers", 201, {
     id: "r1",
     branch_id: "b1",
@@ -194,7 +194,7 @@ test("branches: adding a register shows its device code once (D-033)", async ({ 
 test("roles: the matrix sends grants with approval flags; owner role is read-only", async ({
   page,
 }) => {
-  await stub(page, "permissions", 200, PERMISSIONS, "GET");
+  await stub(page, "permissions", 200, paged(PERMISSIONS), "GET");
   const update = await capture(page, "roles/rc", 200, ROLES[1], "PATCH");
   await page.goto("/admin/roles");
   await page.getByRole("button", { name: /Owner/ }).click();
@@ -217,7 +217,7 @@ test("roles: the matrix sends grants with approval flags; owner role is read-onl
 });
 
 test("members: removing the last owner is refused with a clear message", async ({ page }) => {
-  await stub(page, "members", 200, [member({ role: { id: "ro", name: "Owner" } })], "GET");
+  await stub(page, "members", 200, paged([member({ role: { id: "ro", name: "Owner" } })]), "GET");
   await stub(page, "members/mem1", 422, envelope("LAST_OWNER"), "DELETE");
   await page.goto("/admin/members");
   await page.getByRole("button", { name: "Remove Karim Mia" }).click();
@@ -228,7 +228,13 @@ test("members: removing the last owner is refused with a clear message", async (
 test("members: a manager with only member.unlock_pin sees just Unlock PIN", async ({ page }) => {
   await page.unroute("**/api/v1/auth/me");
   await stub(page, "auth/me", 200, makeMe({ permissions: ["member.unlock_pin"] }));
-  await stub(page, "members", 200, [member({ pin_locked_until: "2099-01-01T00:00:00Z" })], "GET");
+  await stub(
+    page,
+    "members",
+    200,
+    paged([member({ pin_locked_until: "2099-01-01T00:00:00Z" })]),
+    "GET",
+  );
   const unlock = await capture(page, "members/mem1/unlock-pin", 204);
   await page.goto("/admin/members");
   await expect(page.getByText("Locked")).toBeVisible();
@@ -240,7 +246,7 @@ test("members: a manager with only member.unlock_pin sees just Unlock PIN", asyn
 });
 
 test("members: add a member with chosen branches", async ({ page }) => {
-  await stub(page, "members", 200, [], "GET");
+  await stub(page, "members", 200, paged([]), "GET");
   const create = await capture(page, "members", 201, member());
   await page.goto("/admin/members");
   await page.getByRole("button", { name: "Add member" }).click();
@@ -264,7 +270,7 @@ test("members: add a member with chosen branches", async ({ page }) => {
 });
 
 test("audit log: expand a row to see before and after, then load more", async ({ page }) => {
-  await stub(page, "members", 200, [member()], "GET");
+  await stub(page, "members", 200, paged([member()]), "GET");
   const entry = (id: string) => ({
     id,
     actor: { id: "u1", full_name: "Rahim Uddin" },

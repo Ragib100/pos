@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
-import { api, call } from "@/lib/api/client";
+import { api, call, results } from "@/lib/api/client";
 import { normalizeInput } from "@/lib/catalog/lookup";
 import { useNumberFormat } from "@/lib/number-format";
 import { can, useMe } from "@/lib/session/me";
@@ -374,7 +374,9 @@ function ComboItems({ product, variant }: { product: Product; variant: Variant }
   const search = useQuery({
     queryKey: catalogKeys.variants({ q: q.trim(), status: "active" }),
     queryFn: () =>
-      call(api.GET("/api/v1/variants", { params: { query: { q: q.trim(), status: "active" } } })),
+      call(
+        api.GET("/api/v1/variants", { params: { query: { q: q.trim(), status: "active" } } }),
+      ).then(results),
     enabled: q.trim().length >= 2,
   });
   const save = useMutation({

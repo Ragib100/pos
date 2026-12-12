@@ -16,7 +16,7 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
-import { api, call } from "@/lib/api/client";
+import { api, call, results } from "@/lib/api/client";
 import { normalizeInput } from "@/lib/catalog/lookup";
 import { useNumberFormat } from "@/lib/number-format";
 import { can, useMe } from "@/lib/session/me";
@@ -330,7 +330,8 @@ function BarcodeOpen({ onOpen }: { onOpen: (productId: string) => void }) {
     mutationFn: (barcode: string) =>
       queryClient.fetchQuery({
         queryKey: catalogKeys.variants({ barcode }),
-        queryFn: () => call(api.GET("/api/v1/variants", { params: { query: { barcode } } })),
+        queryFn: () =>
+          call(api.GET("/api/v1/variants", { params: { query: { barcode } } })).then(results),
         staleTime: 0,
       }),
     onSuccess: (variants, barcode) => {

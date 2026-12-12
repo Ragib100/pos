@@ -13,7 +13,7 @@ import { PageHeader } from "@/components/shared/page-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
-import { api, call } from "@/lib/api/client";
+import { api, call, results } from "@/lib/api/client";
 import { useNumberFormat } from "@/lib/number-format";
 import { can, useMe } from "@/lib/session/me";
 import { cn } from "@/lib/utils";
@@ -59,7 +59,8 @@ export function StockItemPage({ variantId }: { variantId: string }) {
   };
   const movements = useQuery({
     queryKey: stockKeys.movements(movementQuery),
-    queryFn: () => call(api.GET("/api/v1/stock/movements", { params: { query: movementQuery } })),
+    queryFn: () =>
+      call(api.GET("/api/v1/stock/movements", { params: { query: movementQuery } })).then(results),
     placeholderData: (previous) => previous,
   });
 

@@ -42,3 +42,8 @@ export async function capture(
 export const envelope = (code: string, message = code, details = {}) => ({
   error: { code, message, details },
 });
+
+/** A paged list answer (D-092): the shape every paged list endpoint returns. */
+export function paged<T>(rows: T[]) {
+  return { results: rows, count: rows.length, next: null };
+}

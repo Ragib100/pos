@@ -1,7 +1,7 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
 
 import { makeLookupItem, makeMe } from "../src/test/fixtures";
-import { envelope, stub } from "./helpers/api";
+import { envelope, paged, stub } from "./helpers/api";
 
 // F2-03: inventory screens (PG-26 to PG-30) and the manager approval dialog (PG-39).
 
@@ -60,7 +60,8 @@ async function list(page: Page, path: string, body: unknown) {
   await page.route(new RegExp(`/api/v1/${path}(\\?.*)?$`), (route: Route) => {
     if (route.request().method() !== "GET") return route.fallback();
     queries.push(new URL(route.request().url()).searchParams);
-    return route.fulfill({ contentType: "application/json", body: JSON.stringify(body) });
+    const answer = Array.isArray(body) && path !== "approvals/managers" ? paged(body) : body;
+    return route.fulfill({ contentType: "application/json", body: JSON.stringify(answer) });
   });
   return queries;
 }

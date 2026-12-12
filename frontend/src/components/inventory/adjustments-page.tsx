@@ -25,7 +25,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
-import { api, call } from "@/lib/api/client";
+import { api, call, results } from "@/lib/api/client";
 import { isApiError } from "@/lib/api/errors";
 import { displayName, variantLabel } from "@/lib/catalog/lookup";
 import { useNumberFormat } from "@/lib/number-format";
@@ -61,7 +61,7 @@ export function AdjustmentsPage() {
   };
   const list = useQuery({
     queryKey: stockKeys.adjustments(query),
-    queryFn: () => call(api.GET("/api/v1/adjustments", { params: { query } })),
+    queryFn: () => call(api.GET("/api/v1/adjustments", { params: { query } })).then(results),
     placeholderData: (previous) => previous,
   });
   const [openId, setOpenId] = useState<string | null>(null);

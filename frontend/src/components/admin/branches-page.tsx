@@ -27,7 +27,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
-import { api, call } from "@/lib/api/client";
+import { api, call, results } from "@/lib/api/client";
 import { isApiError } from "@/lib/api/errors";
 import { applyFieldErrors } from "@/lib/api/form-errors";
 import { can, useMe } from "@/lib/session/me";
@@ -41,7 +41,10 @@ type Register = components["schemas"]["RegisterOut"];
 export const branchesKey = ["branches"] as const;
 
 export function useBranches() {
-  return useQuery({ queryKey: branchesKey, queryFn: () => call(api.GET("/api/v1/branches")) });
+  return useQuery({
+    queryKey: branchesKey,
+    queryFn: () => call(api.GET("/api/v1/branches")).then(results),
+  });
 }
 
 /** PG-13 Branches and registers (FR-B-01, FR-T-06). Device codes are shown once (D-033). */
@@ -251,7 +254,9 @@ function RegistersPanel({ branch }: { branch: Branch }) {
   const registers = useQuery({
     queryKey: key,
     queryFn: () =>
-      call(api.GET("/api/v1/registers", { params: { query: { branch_id: branch.id } } })),
+      call(api.GET("/api/v1/registers", { params: { query: { branch_id: branch.id } } })).then(
+        results,
+      ),
   });
   const rotate = useMutation({
     mutationFn: (register: Register) =>

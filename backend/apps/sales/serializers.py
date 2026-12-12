@@ -149,7 +149,7 @@ class UnitRef(serializers.Serializer):
     code = serializers.CharField()
 
 
-class BatchRef(serializers.Serializer):
+class SaleBatchRef(serializers.Serializer):
     id = serializers.UUIDField()
     batch_no = serializers.CharField()
     expiry_date = serializers.DateField(allow_null=True)
@@ -194,7 +194,7 @@ class PreviewOut(_Totals):
 
 class SaleLineOut(PreviewLineOut):
     id = serializers.UUIDField()
-    batch = BatchRef(allow_null=True)
+    batch = SaleBatchRef(allow_null=True)
 
 
 class PaymentOut(serializers.Serializer):

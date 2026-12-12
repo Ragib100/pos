@@ -41,7 +41,13 @@ from apps.catalog.models import (
 from apps.core import files
 from apps.core.errors import ApiError
 from apps.core.http import client_ip
-from apps.core.pagination import NewestFirstCursorPagination, SmallListPagination
+from apps.core.pagination import (
+    CURSOR_PARAMS,
+    PAGE_PARAMS,
+    NewestFirstCursorPagination,
+    SmallListPagination,
+    paged,
+)
 
 VIEW, MANAGE = "catalog.view", "catalog.manage"
 
@@ -145,8 +151,8 @@ def _small_list_views(
     class ListView(base):  # type: ignore[valid-type,misc]
         @extend_schema(
             operation_id=f"{name}_list",
-            parameters=[query] if query else [],
-            responses={200: base.serializer_out(many=True)},
+            parameters=[*([query] if query else []), *PAGE_PARAMS],
+            responses={200: paged(base.serializer_out, cursor=False)},
             tags=["catalog"],
         )
         def get(self, request: Request) -> Response:
@@ -347,8 +353,8 @@ def _filtered_products(rows: QuerySet[Product], query: dict[str, Any]) -> QueryS
 class ProductsView(_CatalogView):
     @extend_schema(
         operation_id="products_list",
-        parameters=[s.ProductQuery],
-        responses={200: s.ProductOut(many=True)},
+        parameters=[s.ProductQuery, *CURSOR_PARAMS],
+        responses={200: paged(s.ProductOut, cursor=True)},
     )
     def get(self, request: Request) -> Response:
         rows = _filtered_products(_products(), _valid(s.ProductQuery, request.query_params))
@@ -411,8 +417,8 @@ class ProductVariantsView(_CatalogView):
 class VariantsView(_CatalogView):
     @extend_schema(
         operation_id="variants_list",
-        parameters=[s.VariantQuery],
-        responses={200: s.VariantOut(many=True)},
+        parameters=[s.VariantQuery, *CURSOR_PARAMS],
+        responses={200: paged(s.VariantOut, cursor=True)},
     )
     def get(self, request: Request) -> Response:
         query = _valid(s.VariantQuery, request.query_params)
@@ -805,8 +811,8 @@ class BranchVariantsView(APIView):
 
     @extend_schema(
         operation_id="branch_variants_list",
-        parameters=[s.BranchVariantQuery],
-        responses={200: s.BranchVariantOut(many=True)},
+        parameters=[s.BranchVariantQuery, *CURSOR_PARAMS],
+        responses={200: paged(s.BranchVariantOut, cursor=True)},
     )
     def get(self, request: Request) -> Response:
         query = _valid(s.BranchVariantQuery, request.query_params)
@@ -868,8 +874,8 @@ class _GroupView(APIView):
 class CustomerGroupsView(_GroupView):
     @extend_schema(
         operation_id="customer_groups_list",
-        parameters=[s.SearchQuery],
-        responses={200: s.CustomerGroupOut(many=True)},
+        parameters=[s.SearchQuery, *PAGE_PARAMS],
+        responses={200: paged(s.CustomerGroupOut, cursor=False)},
     )
     def get(self, request: Request) -> Response:
         query = _valid(s.SearchQuery, request.query_params)

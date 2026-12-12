@@ -5,6 +5,8 @@
 from typing import Any
 from urllib.parse import parse_qs, urlparse
 
+from drf_spectacular.utils import OpenApiParameter, inline_serializer
+from rest_framework import serializers
 from rest_framework.pagination import CursorPagination, PageNumberPagination
 from rest_framework.response import Response
 
@@ -61,3 +63,42 @@ class SmallListPagination(PageNumberPagination):
                 "next": {"type": "integer", "nullable": True, "description": "Next page number"},
             },
         }
+
+
+# ---- Schema of paged responses (D-092) --------------------------------------------------------
+# A view that pages by hand (`paginator.get_paginated_response`) must say so in its schema, or
+# the generated client types it as a plain array. Use `paged(ItemSerializer)` as the 200 response
+# and `CURSOR_PARAMS` or `PAGE_PARAMS` as extra parameters.
+
+CURSOR_PARAMS = [
+    OpenApiParameter("limit", int, description="Rows per page (default 50, at most 200)"),
+    OpenApiParameter("cursor", str, description="The `next` value of the previous page"),
+]
+PAGE_PARAMS = [
+    OpenApiParameter("page", int, description="Page number, from 1"),
+    OpenApiParameter("page_size", int, description="Rows per page (default 50, at most 200)"),
+]
+
+_PAGED: dict[tuple[type, bool], serializers.Serializer] = {}
+
+
+def paged(item: type[serializers.Serializer], *, cursor: bool = True) -> serializers.Serializer:
+    """The response schema of a paged list of `item`: `{results, next}` with a cursor, or
+    `{results, count, next}` for the small lists that use page numbers."""
+    key = (item, cursor)
+    if key not in _PAGED:
+        base = item.__name__.removesuffix("Serializer")
+        fields: dict[str, serializers.Field] = {"results": item(many=True)}
+        if cursor:
+            fields["next"] = serializers.CharField(
+                allow_null=True, help_text="Cursor of the next page, or null"
+            )
+            name = f"{base}CursorPage"
+        else:
+            fields["count"] = serializers.IntegerField()
+            fields["next"] = serializers.IntegerField(
+                allow_null=True, help_text="Next page number, or null"
+            )
+            name = f"{base}Page"
+        _PAGED[key] = inline_serializer(name=name, fields=fields)
+    return _PAGED[key]
