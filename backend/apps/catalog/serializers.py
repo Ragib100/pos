@@ -2,6 +2,7 @@
 decimal strings (rule 4)."""
 
 from decimal import Decimal
+from uuid import UUID
 
 from rest_framework import serializers
 
@@ -467,3 +468,44 @@ class GroupPriceOut(serializers.Serializer):
 
 class GroupPricesOut(serializers.Serializer):
     prices = GroupPriceOut(many=True)
+
+
+# Labels (B2-06) ---------------------------------------------------------------------------------
+
+MAX_LABEL_VARIANTS = 200
+MAX_LABELS = 1000
+
+
+class LabelsQuery(serializers.Serializer):
+    variant_ids = serializers.CharField(help_text="Comma-separated variant ids, at most 200")
+    copies = serializers.IntegerField(required=False, default=1, min_value=1, max_value=100)
+
+    def validate_variant_ids(self, value: str) -> list[UUID]:
+        ids: list[UUID] = []
+        for part in value.split(","):
+            try:
+                variant_id = UUID(part.strip())
+            except ValueError:
+                raise serializers.ValidationError(f"Not a valid id: {part.strip()}") from None
+            if variant_id not in ids:
+                ids.append(variant_id)
+        if len(ids) > MAX_LABEL_VARIANTS:
+            raise serializers.ValidationError(f"At most {MAX_LABEL_VARIANTS} variants.")
+        return ids
+
+    def validate(self, data: dict) -> dict:
+        if len(data["variant_ids"]) * data["copies"] > MAX_LABELS:
+            raise serializers.ValidationError({"copies": [f"At most {MAX_LABELS} labels at once."]})
+        return data
+
+
+class LabelOut(serializers.Serializer):
+    variant_id = serializers.UUIDField()
+    name = serializers.CharField()
+    name_bn = serializers.CharField()
+    sku = serializers.CharField()
+    barcode = serializers.CharField(allow_null=True, help_text="Null when the item has none")
+    barcode_format = serializers.ChoiceField(
+        choices=["ean13", "code128"], allow_null=True, help_text="How to draw the barcode"
+    )
+    price = serializers.DecimalField(**MONEY, help_text="The session branch's price")
