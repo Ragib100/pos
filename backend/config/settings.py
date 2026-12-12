@@ -158,10 +158,16 @@ CSRF_HEADER_NAME = "HTTP_X_CSRFTOKEN"
 # Shared secret the Next.js proxy sends as X-Proxy-Secret (D-056). /api/ requests must carry it
 # or a Bearer token (native clients). Required outside development.
 PROXY_SECRET = env("PROXY_SECRET", "" if DEBUG else None)
-# /api/ paths that need neither: the public health checks (uptime monitor) and password login,
-# which a native client calls before it has a token (D-080). A secret that is sent is still
-# checked, so web logins through the proxy keep the browser's IP.
-PROXY_SECRET_EXEMPT_PATHS = ["/api/v1/health/", "/api/v1/auth/login"]
+# /api/ paths that need neither: the public health checks (uptime monitor) and the login and
+# terminal endpoints a native client calls before it has a token (D-080). A secret that is
+# sent is still checked, so web logins through the proxy keep the browser's IP.
+PROXY_SECRET_EXEMPT_PATHS = [
+    "/api/v1/health/",
+    "/api/v1/auth/login",
+    "/api/v1/auth/device/",
+    "/api/v1/auth/terminal/",
+    "/api/v1/auth/pin-login",
+]
 if DEBUG:  # open the API docs straight from Django in development
     PROXY_SECRET_EXEMPT_PATHS += ["/api/schema/", "/api/docs/"]
 
@@ -172,7 +178,10 @@ REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": ["apps.accounts.permissions.HasShopContext"],
     "UNAUTHENTICATED_USER": None,
     "EXCEPTION_HANDLER": "apps.core.errors.exception_handler",
-    "DEFAULT_THROTTLE_RATES": {"login": env("LOGIN_THROTTLE_RATE", "20/minute")},
+    "DEFAULT_THROTTLE_RATES": {
+        "login": env("LOGIN_THROTTLE_RATE", "20/minute"),
+        "pin": env("PIN_THROTTLE_RATE", "30/minute"),
+    },
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     "DEFAULT_FILTER_BACKENDS": ["django_filters.rest_framework.DjangoFilterBackend"],
     "COERCE_DECIMAL_TO_STRING": True,  # money and quantity are strings in the API
@@ -193,6 +202,9 @@ AUTH_SESSION_LIMITS: dict[str, dict[str, int | None]] = {
 LOGIN_MAX_FAILURES = 5
 LOGIN_LOCK_MINUTES = 15
 LOGIN_LOCK_MAX_MINUTES = 24 * 60
+# PIN lockout (D-043): 5 wrong PINs lock the membership's PIN for 5 minutes.
+PIN_MAX_FAILURES = 5
+PIN_LOCK_MINUTES = 5
 
 SPECTACULAR_SETTINGS = {
     "TITLE": "POS API",

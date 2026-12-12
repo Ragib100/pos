@@ -157,3 +157,46 @@ def me(session: AuthSession) -> dict[str, Any]:
         "open_shift_id": None,  # shifts arrive in B1-04
     }
     return data
+
+
+# ---- Terminal lookups (D-031, D-033): before a shop context, from a verified device code ----
+
+
+@dataclass(frozen=True)
+class DeviceRegister:
+    register_id: UUID
+    register_name: str
+    branch_id: UUID
+    branch_name: str
+    shop_id: UUID
+    shop_name: str
+
+
+@dataclass(frozen=True)
+class PinMember:
+    membership_id: UUID
+    shop_id: UUID
+    branch_id: UUID
+
+
+def register_by_device_hash(token_hash: str) -> DeviceRegister | None:
+    """The active register (in an active branch and shop) with this device code hash."""
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT * FROM auth_register_by_device(%s)", [token_hash])
+        row = cursor.fetchone()
+    return DeviceRegister(*row) if row else None
+
+
+def terminal_staff(register_id: UUID) -> list[dict[str, Any]]:
+    """Members who may work at this register's branch and have a PIN (the PIN screen)."""
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT * FROM auth_terminal_staff(%s)", [register_id])
+        return [{"user_id": user_id, "full_name": name} for user_id, name in cursor.fetchall()]
+
+
+def pin_member(register_id: UUID, user_id: UUID) -> PinMember | None:
+    """The user's membership for PIN login at this register, if they may use it."""
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT * FROM auth_pin_membership(%s, %s)", [register_id, user_id])
+        row = cursor.fetchone()
+    return PinMember(*row) if row else None

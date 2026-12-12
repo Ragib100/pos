@@ -11,6 +11,7 @@ pass Django's CSRF check; Bearer requests are exempt.
 from typing import Any
 
 from django.conf import settings
+from django.db import connection
 from drf_spectacular.extensions import OpenApiAuthenticationExtension
 from rest_framework import status
 from rest_framework.authentication import BaseAuthentication, CSRFCheck
@@ -59,11 +60,16 @@ class SessionTokenAuthentication(BaseAuthentication):
         session = session_by_token_hash(hash_token(token))
         if session is None or not session_is_live(session) or not session.user.is_active:
             raise session_ended()
+        request.shop_id = None  # type: ignore[attr-defined]
         if session.membership_id is not None:
             row = usable_membership(session.user_id, session.membership_id)
             if row is None:
                 raise session_ended()
-            set_shop_context([row.shop_id])
+            request.shop_id = row.shop_id  # type: ignore[attr-defined]
+            # Views outside the request transaction (verify-pin) open their own with
+            # `shop_context(request.shop_id)`; until then they see no shop rows at all.
+            if connection.in_atomic_block:
+                set_shop_context([row.shop_id])
         if from_cookie and request.method not in ("GET", "HEAD", "OPTIONS", "TRACE"):
             _enforce_csrf(request)
         touch_session(session)
