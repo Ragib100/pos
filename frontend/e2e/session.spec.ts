@@ -38,6 +38,12 @@ test("an ended session goes to sign-in and remembers the page", async ({ page })
   await expect(page).toHaveURL(/\/login\?next=%2Fadmin%2Fdashboard$/);
 });
 
+test("an ended session on the terminal goes back to PIN sign-in", async ({ page }) => {
+  await stubMe(page, 401, envelope("AUTH_SESSION_ENDED"));
+  await page.goto("/pos");
+  await expect(page).toHaveURL(/\/pos\/pin$/);
+});
+
 test("a temporary password allows only the password change (D-063)", async ({ page }) => {
   await stubMe(page, 403, envelope("AUTH_PASSWORD_CHANGE_REQUIRED"));
   await page.goto("/pos");
@@ -85,7 +91,7 @@ test.describe("in English", () => {
     await expect(dialog).toBeHidden();
   });
 
-  test("log out calls auth.logout through the proxy and goes to sign-in", async ({ page }) => {
+  test("log out on the terminal calls auth.logout and goes to PIN sign-in", async ({ page }) => {
     await page.goto("/pos");
     const logout = page.waitForResponse(
       (response) =>
@@ -93,6 +99,6 @@ test.describe("in English", () => {
     );
     await page.getByRole("button", { name: "Log out" }).click();
     expect((await logout).status()).toBeLessThan(500);
-    await expect(page).toHaveURL(/\/login$/);
+    await expect(page).toHaveURL(/\/pos\/pin$/);
   });
 });

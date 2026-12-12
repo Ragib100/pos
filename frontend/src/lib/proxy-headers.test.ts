@@ -34,4 +34,23 @@ describe("backendRequestHeaders", () => {
     expect(headers.get("x-forwarded-for")).toBe("198.51.100.2");
     expect(headers.get("cookie")).toBe("a=b");
   });
+
+  it("adds the stored device code only when the request has none", () => {
+    expect(backendRequestHeaders(new Headers(), "s", "dev-code-1").get("x-device-id")).toBe(
+      "dev-code-1",
+    );
+    expect(
+      backendRequestHeaders(new Headers({ "x-device-id": "" }), "s", "dev-code-1").get(
+        "x-device-id",
+      ),
+    ).toBe("dev-code-1");
+    expect(
+      backendRequestHeaders(new Headers({ "x-device-id": "typed-code" }), "s", "dev-code-1").get(
+        "x-device-id",
+      ),
+    ).toBe("typed-code");
+    expect(backendRequestHeaders(new Headers({ "x-device-id": "" }), "s").has("x-device-id")).toBe(
+      false,
+    );
+  });
 });

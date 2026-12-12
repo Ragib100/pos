@@ -60,7 +60,14 @@ export function ShiftChip() {
 }
 
 /** Name and role, and log out (auth.logout). */
-export function UserControls({ size = "sm" }: { size?: ButtonProps["size"] }) {
+export function UserControls({
+  size = "sm",
+  afterLogout = LOGIN_PATH,
+}: {
+  size?: ButtonProps["size"];
+  /** Where to go after logging out: /login, or PIN sign-in on a terminal. */
+  afterLogout?: string;
+}) {
   const { data: me } = useMe();
   const t = useTranslations("shell");
   const router = useRouter();
@@ -71,7 +78,7 @@ export function UserControls({ size = "sm" }: { size?: ButtonProps["size"] }) {
     meta: { skipGlobalErrors: true },
     onSettled: () => {
       queryClient.clear();
-      router.replace(LOGIN_PATH);
+      router.replace(afterLogout);
     },
   });
   if (!me) return null;
