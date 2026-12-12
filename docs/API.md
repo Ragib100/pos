@@ -160,7 +160,7 @@ Single operations:
 | `registers.rotate_device` | POST `/registers/{id}/rotate-device` | `register.manage` | path: `id` | `{device_code}` shown once; only its hash is stored. The old code stops working. | |
 | `members.set_pin` | PUT `/members/{id}/pin` | `member.manage` | path: `id`. body: `pin*` | 204 | |
 | `members.unlock_pin` | POST `/members/{id}/unlock-pin` | `member.unlock_pin` | path: `id` | 204. Clears the PIN lockout of this membership (D-043). | |
-| `members.reset_password` | POST `/members/{id}/reset-password` | `member.manage` | path: `id` | `{temporary_password}` shown once. The member's sessions are revoked and they must change it at the next login (D-063). | |
+| `members.reset_password` | POST `/members/{id}/reset-password` | `member.manage` | path: `id` | `{temporary_password}` shown once. The member's sessions are revoked and they must change it at the next login (D-063). | `CONFLICT` if the person also uses another shop or is a platform admin: platform support resets it (D-081) |
 
 Standard resource operations (section 2 defines list, create, get, update, delete):
 
@@ -170,7 +170,7 @@ Standard resource operations (section 2 defines list, create, get, update, delet
 | `registers` | `/registers` | list, create, update | `register.manage` | `branch_id*`, `code*`, `name*`, `status` | `branch_id`, `status` | `code` is unique within the branch and used in bill numbers. `create` returns `device_code` once; only its hash is stored. |
 | `roles` | `/roles` | list, create, get, update, delete | `role.manage` | `name*`, `max_discount_percent`, `permissions*` `[ {code*, requires_approval} ]` (replaces the set on update) | none | `delete` fails for system roles and roles with members |
 | `permissions` | `/permissions` | list | `role.manage` | read only: `[ {code, description, area} ]` | none | Global catalog |
-| `members` | `/members` | list, create, get, update, delete | `member.manage` | create: `full_name*`, `phone*`, `email`, `password*`, `role_id*`, `all_branches`, `branch_ids`, `pin`. update: `role_id`, `all_branches`, `branch_ids`, `status` ({active, suspended}) | `role_id`, `branch_id`, `status`, `q` | If the phone already has an account, a membership is created for that account and `password` is ignored. Nothing about their other shops is returned. `delete` removes the membership and fails with `LAST_OWNER` for the last owner. |
+| `members` | `/members` | list, create, get, update, delete | `member.manage` | create: `full_name*`, `phone*`, `email`, `password` (required for a new account only), `role_id*`, `all_branches`, `branch_ids`, `pin`. update: `role_id`, `all_branches`, `branch_ids`, `status` ({active, suspended}) | `role_id`, `branch_id`, `status`, `q` | If the phone already has an account, a membership is created for that account and `password` is ignored. Nothing about their other shops is returned. `delete` removes the membership and fails with `LAST_OWNER` for the last owner. |
 | `audit_logs` | `/audit-logs` | list | `audit.view` | read only | `actor_user_id`, `action`, `entity_type`, `entity_id`, `branch_id`, `date_from`, `date_to` | Output: `{id, actor, action, entity_type, entity_id, old_data, new_data, ip_address, created_at}` |
 
 ### 4.5 Catalog (M2, B2-02 and B1-02; `customer_groups` and their prices are catalog tables but their operations come in M8, section 4.11)

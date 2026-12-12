@@ -27,7 +27,7 @@ Which backend task builds each operation is listed in `API.md`, section 2 ("Who 
 | Money and quantity | Decimal **strings**, for example `"125.50"` and `"1.250"`. Never floats. Percentages are decimal strings too. |
 | Names | Fields that appear on receipts come as `name` and `name_bn`. |
 | Language | `Accept-Language: bn` or `en` selects message language. |
-| Pagination | Cursor pagination by default: `?limit=` and `?cursor=`, response `{ "results": [...], "next": "<cursor or null>" }`. Small master-data lists (categories, brands, units, tax rates, attribute definitions, roles, permissions, payment methods, branches, registers, expense categories, adjustment reasons, customer groups) use `?page=` and `?page_size=` instead (D-045). |
+| Pagination | Cursor pagination by default: `?limit=` and `?cursor=`, response `{ "results": [...], "next": "<cursor or null>" }`. Small master-data lists (categories, brands, units, tax rates, attribute definitions, roles, permissions, payment methods, branches, registers, expense categories, adjustment reasons, customer groups) use `?page=` and `?page_size=` instead (D-045); their response is `{ "results": [...], "count": n, "next": <next page number or null> }` (D-081). |
 | Filtering and order | django-filter query parameters, and `?ordering=field` or `?ordering=-field`. |
 | Idempotency | Creating a stock or money document (sale, return, goods receipt, due collection, supplier payment, shift, opening stock) takes `client_request_id`. Repeating it returns the original instead of creating another (D-032). |
 | Versioning | Breaking changes get a new path version. Additive changes (new optional fields, new endpoints) do not. Frontend and backend deploy independently, so every change must work with the previous version of the other side; for an additive change, deploy the backend first. |
@@ -64,7 +64,7 @@ Draft error codes (final list lives in the schema):
 | `VALIDATION_ERROR` | Field-level problems in `details` |
 | `NOT_FOUND` | Record does not exist for this shop |
 | `CONFLICT` | The record is in the wrong state for this action (already posted, closed, received, not held) or a unique value is taken (SKU, barcode) |
-| `LAST_OWNER` | Cannot remove or demote the last active owner |
+| `LAST_OWNER` | Cannot remove, suspend or demote the last active owner (HTTP 422) |
 | `SHIFT_REQUIRED` | No open shift for this user and register |
 | `SHIFT_ALREADY_OPEN` | The user or the register already has an open shift |
 | `OUT_OF_STOCK` | Not enough stock and the negative-stock policy blocks the sale, adjustment or transfer |

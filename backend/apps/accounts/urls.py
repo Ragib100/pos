@@ -1,7 +1,7 @@
 from django.db import transaction
 from django.urls import path
 
-from . import platform_views, views
+from . import admin_views, platform_views, views
 
 urlpatterns = [
     # Outside the request transaction: a wrong password must stay counted (D-043).
@@ -31,6 +31,32 @@ urlpatterns = [
     ),
     path("auth/pin", views.SetPinView.as_view(), name="auth-set-pin"),
     path("audit-logs", views.AuditLogListView.as_view(), name="audit-logs"),
+    # Shop admin (API.md 4.4)
+    path("branches", admin_views.BranchesView.as_view(), name="branches"),
+    path("branches/<uuid:branch_id>", admin_views.BranchView.as_view(), name="branch"),
+    path("registers", admin_views.RegistersView.as_view(), name="registers"),
+    path("registers/<uuid:register_id>", admin_views.RegisterView.as_view(), name="register"),
+    path(
+        "registers/<uuid:register_id>/rotate-device",
+        admin_views.RegisterRotateView.as_view(),
+        name="register-rotate-device",
+    ),
+    path("roles", admin_views.RolesView.as_view(), name="roles"),
+    path("roles/<uuid:role_id>", admin_views.RoleView.as_view(), name="role"),
+    path("permissions", admin_views.PermissionsView.as_view(), name="permissions"),
+    path("members", admin_views.MembersView.as_view(), name="members"),
+    path("members/<uuid:member_id>", admin_views.MemberView.as_view(), name="member"),
+    path("members/<uuid:member_id>/pin", admin_views.MemberPinView.as_view(), name="member-pin"),
+    path(
+        "members/<uuid:member_id>/unlock-pin",
+        admin_views.MemberUnlockPinView.as_view(),
+        name="member-unlock-pin",
+    ),
+    path(
+        "members/<uuid:member_id>/reset-password",
+        admin_views.MemberResetPasswordView.as_view(),
+        name="member-reset-password",
+    ),
     # Platform admin (API.md 4.3)
     path("platform/shops", platform_views.PlatformShopsView.as_view(), name="platform-shops"),
     path(

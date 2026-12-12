@@ -164,6 +164,7 @@ class OwnerRequest(serializers.Serializer):
     password = serializers.CharField(
         max_length=128,
         required=False,
+        allow_blank=True,
         trim_whitespace=False,
         default="",
         help_text="Only for a new user; an existing user keeps their password.",

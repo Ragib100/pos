@@ -93,6 +93,7 @@ A record of the choices that shape the system, with the reasons, so they are not
 | D-078 | Development: only PostgreSQL in Docker | Accepted |
 | D-079 | Every shop has Bangla and English; Bangla by default | Accepted |
 | D-080 | Native login without the proxy secret; session client types | Accepted |
+| D-081 | Shop admin guards, page-number responses and member passwords | Accepted |
 
 ---
 
@@ -1071,6 +1072,21 @@ A record of the choices that shape the system, with the reasons, so they are not
 - **Errors:** every API error uses the CONTRACTS.md envelope with `request_id`; every response carries `X-Request-ID`. Views that run outside the request transaction (login) commit their own work even when they return an error, so a wrong password is always counted.
 
 **Consequences:** The login throttle counts per client IP in each process's memory for now; with several app instances it should move to a shared cache (Redis, from M12).
+
+---
+
+## D-081: Shop admin guards, page-number responses and member passwords
+**Status:** Accepted (Ragib, B1-01).
+
+**Decision:**
+- **Page-number lists** (branches, registers, roles, permissions and the other small master data, D-045) answer `{"results": [...], "count": n, "next": <next page number or null>}`, like the cursor lists' `{results, next}`.
+- **`LAST_OWNER`** is HTTP 422 (a business rule). The application checks it before saving; the deferred trigger of rule 10 stays as the last line of defence.
+- **No privilege escalation through custom roles.** The default roles give `role.manage` and `member.manage` only to owners (REQUIREMENTS 3.3), but a custom role can hold them. A non-owner therefore cannot: give or take the owner role, change an owner's membership (role, status, PIN, password), edit the role they hold themselves, or grant a permission code they do not hold. Owners can do all of it (`PERMISSION_DENIED` otherwise).
+- **`members.reset_password` only for people who use this shop alone.** A password is global, so a shop owner resetting the password of someone who also belongs to another shop, or is a platform admin, would let one shop take over another's account. That case returns `CONFLICT`, and platform support resets it (`platform.users.reset_password`, D-063).
+- **`members.create`**: `password` is needed only when the phone has no account yet; an existing account keeps its own password (API.md already said it is ignored). A removed member can be added again; an active or suspended one returns `CONFLICT`.
+- **`members.delete`** sets the membership to `removed` (never deleted) and revokes its sessions; removed members are hidden from the list unless `status=removed` is asked for.
+
+**Consequences:** The frontend's member form sends `password` only when it creates a new account, and shows "ask platform support" for the reset conflict.
 
 ---
 
