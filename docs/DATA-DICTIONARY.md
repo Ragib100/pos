@@ -1125,7 +1125,7 @@ Companion to `ER-DIAGRAM.md`. For each of the **73 tables** it explains **why th
 | branch_id | uuid FK | Branch the sequence belongs to |
 | register_id | uuid FK | Register (nullable for branch-wide sequences) |
 | sequence_type | text | `bill`, `return`, `credit_note`, `po`, `receipt`, `transfer`, `adjustment` |
-| prefix | text | Text added before the number |
+| prefix | text | Text added before the number; set when the sequence is first used (`<branch code>-<register code>-` for bills, plus a type code such as `RT` or `PO` for other documents, D-084) and editable afterwards |
 | last_value | bigint | Last number issued |
 
 ## 9.5 `notification_logs`

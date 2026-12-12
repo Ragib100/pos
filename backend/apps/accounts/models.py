@@ -485,3 +485,60 @@ class ZReport(TenantModel):
     class Meta:
         db_table = "z_reports"
         indexes = [shop_index("-generated_at", name="z_reports_shop_generated_idx")]
+
+
+class NumberSequence(TenantModel):
+    """Gap-free document numbers per branch, or per register (DATA-DICTIONARY, D-026, D-049).
+    The number is taken inside the document's own transaction with this row locked, so a failed
+    transaction uses no number. Read and changed only through `services.next_number`."""
+
+    class Type(models.TextChoices):
+        BILL = "bill", _("Bill")
+        RETURN = "return", _("Return")
+        CREDIT_NOTE = "credit_note", _("Credit note")
+        PO = "po", _("Purchase order")
+        RECEIPT = "receipt", _("Goods receipt")
+        TRANSFER = "transfer", _("Transfer")
+        ADJUSTMENT = "adjustment", _("Stock adjustment")
+
+    branch = models.ForeignKey(Branch, on_delete=models.PROTECT, related_name="+")
+    register = models.ForeignKey(
+        Register, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    sequence_type = models.CharField(max_length=20, choices=Type.choices)
+    prefix = models.CharField(max_length=30, blank=True, default="")
+    last_value = models.BigIntegerField(default=0)
+
+    class Meta:
+        db_table = "number_sequences"
+        constraints = [
+            # One sequence per register and type, or per branch and type for branch-wide ones.
+            models.UniqueConstraint(
+                fields=["shop", "register", "sequence_type"],
+                condition=models.Q(register__isnull=False),
+                name="number_sequences_register_unique",
+            ),
+            models.UniqueConstraint(
+                fields=["shop", "branch", "sequence_type"],
+                condition=models.Q(register__isnull=True),
+                name="number_sequences_branch_unique",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(
+                    sequence_type__in=[
+                        "bill",
+                        "return",
+                        "credit_note",
+                        "po",
+                        "receipt",
+                        "transfer",
+                        "adjustment",
+                    ]
+                ),
+                name="number_sequences_type_valid",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(last_value__gte=0), name="number_sequences_value_not_negative"
+            ),
+        ]
+        indexes = [shop_index("branch", "sequence_type", name="number_sequences_shop_idx")]

@@ -74,7 +74,7 @@ Then create the first platform admin once (D-063), from a Render shell: `PLATFOR
 
 Active since 2026-12-12 as the repository ruleset **main** (Settings → Rules → Rulesets), for the default branch:
 - Changes only through a pull request (no direct pushes).
-- Required status check **CI** (the final job of `ci.yml`).
+- Required status check **CI** (the final job of `ci.yml`), on a branch that is up to date with `main` (turned on 2026-12-12 after two PRs that passed alone broke `main` together).
 - No force pushes, no deletion.
 - No bypass list (D-074).
 - **No required approval yet.** Raise "Required approvals" to 1 once all three members are active on the repository (D-077).
