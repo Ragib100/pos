@@ -14,7 +14,7 @@ from django.conf import settings
 from django.contrib.auth import password_validation
 from django.contrib.auth.hashers import check_password, make_password
 from django.core.exceptions import ValidationError as DjangoValidationError
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, connection, transaction
 from django.db.models import Q, Sum
 from django.utils import timezone
 from django.utils.module_loading import import_string
@@ -27,6 +27,7 @@ from apps.accounts.models import (
     CashMovement,
     Membership,
     MembershipBranch,
+    NumberSequence,
     Permission,
     Register,
     Role,
@@ -1420,3 +1421,71 @@ def create_approval(
             ip_address=ip_address,
         )
     return approval
+
+
+# ---- Number sequences (B2-04; D-026, D-049) -------------------------------------------------
+
+# Short codes in the default prefix of each document type (D-084). Bills have none, so a bill
+# number is "<branch code>-<register code>-<number>" (D-026).
+SEQUENCE_CODES: dict[str, str] = {
+    "bill": "",
+    "return": "RT",
+    "credit_note": "CN",
+    "po": "PO",
+    "receipt": "GR",
+    "transfer": "TR",
+    "adjustment": "ADJ",
+}
+
+
+@dataclass(frozen=True)
+class DocumentNumber:
+    value: int
+    text: str  # prefix + value, as printed
+
+
+def default_prefix(branch: Branch, register: Register | None, sequence_type: str) -> str:
+    parts = [branch.code, *([register.code] if register is not None else [])]
+    if SEQUENCE_CODES[sequence_type]:
+        parts.append(SEQUENCE_CODES[sequence_type])
+    return "-".join(parts) + "-"
+
+
+def next_number(
+    branch_id: UUID, sequence_type: str, register_id: UUID | None = None
+) -> DocumentNumber:
+    """The next gap-free number of a branch's (or register's) sequence (D-049).
+
+    Call it inside the transaction that creates the document, with the shop in the context: the
+    sequence row stays locked until that transaction ends, and if it fails the number is not
+    used. The first call creates the sequence (prefix per D-026/D-084, editable afterwards).
+    """
+    if not connection.in_atomic_block:
+        raise RuntimeError("next_number must run inside the document's transaction.")
+    if sequence_type not in SEQUENCE_CODES:
+        raise ValueError(f"Unknown sequence type: {sequence_type}")
+    sequences = NumberSequence.objects.filter(branch_id=branch_id, sequence_type=sequence_type)
+    sequences = (
+        sequences.filter(register_id=register_id)
+        if register_id is not None
+        else sequences.filter(register__isnull=True)
+    )
+    sequence = sequences.select_for_update().first()
+    if sequence is None:
+        branch = Branch.objects.get(id=branch_id)
+        register = Register.objects.get(id=register_id) if register_id is not None else None
+        try:
+            with transaction.atomic():  # two first calls at once: the unique index picks one
+                NumberSequence.objects.create(
+                    shop_id=branch.shop_id,
+                    branch=branch,
+                    register=register,
+                    sequence_type=sequence_type,
+                    prefix=default_prefix(branch, register, sequence_type),
+                )
+        except IntegrityError:
+            pass
+        sequence = sequences.select_for_update().get()
+    sequence.last_value += 1
+    sequence.save(update_fields=["last_value", "updated_at"])
+    return DocumentNumber(sequence.last_value, f"{sequence.prefix}{sequence.last_value}")

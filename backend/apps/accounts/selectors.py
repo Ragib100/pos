@@ -1,6 +1,7 @@
 """Read queries of the accounts app, for other apps and views."""
 
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any
 from uuid import UUID
 
@@ -15,6 +16,7 @@ from apps.accounts.models import (
     MembershipBranch,
     Register,
     RolePermission,
+    Shift,
     Shop,
 )
 from apps.accounts.presets import APPROVAL_CODES
@@ -291,3 +293,31 @@ def approvers(
     if exclude_user_id is not None:
         members = members.exclude(user_id=exclude_user_id)
     return members
+
+
+# ---- Shift reports (B2-04: the query base for the reports app) -------------------------------
+
+
+def closed_shifts(
+    *,
+    closed_from: datetime | None = None,
+    closed_to: datetime | None = None,
+    branch_id: UUID | None = None,
+    user_id: UUID | None = None,
+) -> QuerySet[Shift]:
+    """Closed shifts with their frozen Z-report, newest first: the base the reports app reads
+    shift and cash figures from (D-038). Needs the shop in the context."""
+    rows = (
+        Shift.objects.filter(status=Shift.Status.CLOSED)
+        .select_related("z_report", "branch", "register", "user")
+        .order_by("-closed_at", "-id")
+    )
+    if closed_from is not None:
+        rows = rows.filter(closed_at__gte=closed_from)
+    if closed_to is not None:
+        rows = rows.filter(closed_at__lte=closed_to)
+    if branch_id is not None:
+        rows = rows.filter(branch_id=branch_id)
+    if user_id is not None:
+        rows = rows.filter(user_id=user_id)
+    return rows

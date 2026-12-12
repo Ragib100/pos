@@ -96,6 +96,7 @@ A record of the choices that shape the system, with the reasons, so they are not
 | D-081 | Shop admin guards, page-number responses and member passwords | Accepted |
 | D-082 | Presets as data, default roles, shop-created steps, settings and terms version | Accepted |
 | D-083 | Shift totals from other apps, blind count, cash-out and approval rules | Accepted |
+| D-084 | Document number prefixes and how sequences are created | Accepted |
 
 ---
 
@@ -1043,7 +1044,7 @@ A record of the choices that shape the system, with the reasons, so they are not
 
 **Decision:** The repository ruleset **main** is active from 2026-12-12 on the default branch: pull request required, status check `CI` required, no force pushes, no deletion, no bypass list. It requires **no approving review** for now, because GitHub does not let authors approve their own pull requests and not every member is active on the repository yet. Once all three are, required approvals go to 1.
 
-**Consequences:** Nobody can push to `main` or merge with failing CI. Reviews stay expected by agreement (D-057) until the approval rule is turned on.
+**Consequences:** Nobody can push to `main` or merge with failing CI. Reviews stay expected by agreement (D-057) until the approval rule is turned on. Since 2026-12-12 a PR must also be up to date with `main` before it merges, so CI runs on the combination that will land; after another PR merges, update the branch and let CI run again.
 
 ---
 
@@ -1117,6 +1118,18 @@ A record of the choices that shape the system, with the reasons, so they are not
 - **Approvals** (`approvals.create`): usable for `settings.approval_minutes` minutes, a per-shop setting stored in the database (starting value 5 for new shops). The approving manager must be a different person from the requester, an active member allowed in the requester's branch, with a PIN, whose role can approve the action (owner, or the action's code granted without `requires_approval`): `discount_over_limit` → `sale.discount`, `void_sale` and `payment_failed` → `sale.void`, `return` and `return_window` → `return.create`, `credit_limit` → `customer.credit`, `stock_adjustment` and `stock_count` → `stock.adjust.approve`, `cash_out` → `cash.move.approve`. A wrong manager PIN counts toward that manager's PIN lockout (D-043).
 - **Errors:** `SHIFT_ALREADY_OPEN`, `SHIFT_REQUIRED` and `PAYMENT_PENDING` are 409; `APPROVAL_REQUIRED` is 403. `shifts.current` answers `{"shift": <shift or null>}`. One open shift per user holds across shops (rule 9), so opening a second one in another shop returns `SHIFT_ALREADY_OPEN` too.
 - **Frozen records:** the app role may insert and read `cash_movements` and `z_reports`, never change or delete them.
+
+---
+
+## D-084: Document number prefixes and how sequences are created
+**Status:** Accepted (Ragib, B2-04). Completes D-026 and D-049.
+
+**Decision:**
+- `accounts.services.next_number(branch_id, sequence_type, register_id=None)` is the only way to take a number. It runs inside the document's own transaction, locks the sequence row, and returns the value and the printed text (prefix + number, no padding). A failed transaction uses no number (D-049).
+- A sequence is created on first use. The caller decides whether it is per register (bills; returns and credit notes taken at a counter) or branch-wide (purchase orders, goods receipts, transfers, adjustments), by passing a register or not. Two first calls at the same moment are settled by the unique indexes: one sequence per register and type, or per branch and type.
+- Default prefix: `<branch code>-<register code>-` for bills (D-026, e.g. `A1-R1-42`), and the same with a type code for other documents: `RT` return, `CN` credit note, `PO` purchase order, `GR` goods receipt, `TR` transfer, `ADJ` adjustment (e.g. `A1-PO-7`). The prefix is stored on the sequence, so a shop can change it later without a code change. Numbers never reset.
+
+**Consequences:** Sales (B1-05), returns (B1-09) and purchasing (B2-10, BE2) call `next_number` from their own services inside their document transaction.
 
 ---
 
