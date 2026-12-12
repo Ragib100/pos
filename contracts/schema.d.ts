@@ -2,6 +2,86 @@
 // Do not edit by hand: run `pnpm gen:api` in frontend/ after the schema changes.
 
 export interface paths {
+    "/api/v1/adjustment-reasons": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["adjustment_reasons_list"];
+        put?: never;
+        post: operations["adjustment_reasons_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/adjustment-reasons/{reason_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["adjustment_reasons_update"];
+        trace?: never;
+    };
+    "/api/v1/adjustments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["adjustments_list"];
+        put?: never;
+        post: operations["adjustments_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/adjustments/{adjustment_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["adjustments_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/adjustments/{adjustment_id}/post": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["adjustments_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/approvals": {
         parameters: {
             query?: never;
@@ -477,6 +557,70 @@ export interface paths {
         head?: never;
         /** @description GET needs catalog.view, any change catalog.manage. */
         patch: operations["conversions_update"];
+        trace?: never;
+    };
+    "/api/v1/counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["counts_list"];
+        put?: never;
+        post: operations["counts_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/counts/{count_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["counts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/counts/{count_id}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["counts_complete"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/counts/{count_id}/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["counts_items_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/customer-groups": {
@@ -1329,6 +1473,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/stock/batches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["stock_batches"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stock/levels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["stock_levels"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stock/lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["stock_lookup"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stock/movements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["stock_movements"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stock/opening": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["stock_opening"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tax-rates": {
         parameters: {
             query?: never;
@@ -1553,6 +1777,67 @@ export interface components {
          * @enum {string}
          */
         ActiveSuspendedStatusEnum: "active" | "suspended";
+        AdjustmentIn: {
+            /**
+             * Format: uuid
+             * @description Default: the session's branch
+             */
+            branch_id?: string;
+            /** Format: uuid */
+            reason_id: string;
+            note?: string;
+            items: components["schemas"]["AdjustmentItemIn"][];
+        };
+        AdjustmentItemIn: {
+            /** Format: uuid */
+            variant_id: string;
+            /** Format: uuid */
+            batch_id?: string | null;
+            /** Format: decimal */
+            quantity_delta: string;
+        };
+        AdjustmentItemOut: {
+            /** Format: uuid */
+            id: string;
+            variant: components["schemas"]["VariantRef"];
+            batch: components["schemas"]["BatchRef"] | null;
+            /** Format: decimal */
+            quantity_delta: string;
+        };
+        AdjustmentOut: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            branch_id: string;
+            adjustment_no: string;
+            adjustment_type: components["schemas"]["AdjustmentTypeEnum"];
+            status: components["schemas"]["AdjustmentOutStatusEnum"];
+            reason: components["schemas"]["ReasonOut"] | null;
+            note: string;
+            created_by: components["schemas"]["UserRef"];
+            approved_by: components["schemas"]["UserRef"] | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            posted_at: string | null;
+            items: components["schemas"]["AdjustmentItemOut"][];
+        };
+        /**
+         * @description * `draft` - draft
+         *     * `posted` - posted
+         * @enum {string}
+         */
+        AdjustmentOutStatusEnum: "draft" | "posted";
+        /**
+         * @description * `adjustment` - adjustment
+         *     * `opening` - opening
+         * @enum {string}
+         */
+        AdjustmentTypeEnum: "adjustment" | "opening";
+        ApprovalIn: {
+            /** Format: uuid */
+            approval_id?: string | null;
+        };
         ApprovalOut: {
             /** Format: uuid */
             approval_id: string;
@@ -1618,6 +1903,24 @@ export interface components {
             barcode: string;
             /** Format: uuid */
             unit_id: string | null;
+        };
+        BatchOut: {
+            /** Format: uuid */
+            batch_id: string;
+            variant: components["schemas"]["VariantRef"];
+            batch_no: string;
+            /** Format: date */
+            expiry_date: string | null;
+            /** Format: decimal */
+            quantity: string;
+            days_to_expiry: number | null;
+        };
+        BatchRef: {
+            /** Format: uuid */
+            id: string;
+            batch_no: string;
+            /** Format: date */
+            expiry_date: string | null;
         };
         BranchIn: {
             code: string;
@@ -1760,6 +2063,56 @@ export interface components {
             /** Format: decimal */
             sale_price: string | null;
         };
+        CountIn: {
+            /**
+             * Format: uuid
+             * @description Default: the session's branch
+             */
+            branch_id?: string;
+            /**
+             * Format: uuid
+             * @description Count only this category
+             */
+            category_id?: string;
+        };
+        CountItemOut: {
+            /** Format: uuid */
+            id: string;
+            variant: components["schemas"]["VariantRef"];
+            batch: components["schemas"]["BatchRef"] | null;
+            /** Format: decimal */
+            system_qty: string;
+            /** Format: decimal */
+            counted_qty: string | null;
+        };
+        CountOut: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            branch_id: string;
+            status: components["schemas"]["CountOutStatusEnum"];
+            started_by: components["schemas"]["UserRef"];
+            /** Format: date-time */
+            started_at: string;
+            /** Format: date-time */
+            completed_at: string | null;
+            items: components["schemas"]["CountItemOut"][];
+        };
+        /**
+         * @description * `in_progress` - in_progress
+         *     * `completed` - completed
+         * @enum {string}
+         */
+        CountOutStatusEnum: "in_progress" | "completed";
+        CountedIn: {
+            /** Format: uuid */
+            item_id: string;
+            /** Format: decimal */
+            counted_qty: string;
+        };
+        CountedItemsIn: {
+            items: components["schemas"]["CountedIn"][];
+        };
         CurrentShiftOut: {
             shift: components["schemas"]["ShiftOut"] | null;
         };
@@ -1881,6 +2234,24 @@ export interface components {
          * @enum {string}
          */
         LanguageEnum: "bn" | "en";
+        LevelOut: {
+            variant: components["schemas"]["VariantRef"];
+            batch: components["schemas"]["BatchRef"] | null;
+            /** Format: decimal */
+            quantity_on_hand: string;
+            /** Format: decimal */
+            min_stock: string | null;
+            /**
+             * Format: decimal
+             * @description product.cost.view
+             */
+            avg_cost: string | null;
+            /**
+             * Format: decimal
+             * @description product.cost.view
+             */
+            stock_value: string | null;
+        };
         LoginRequest: {
             /** @description Phone or email */
             identifier: string;
@@ -1892,6 +2263,15 @@ export interface components {
             needs_context: boolean;
             /** @description Native clients only */
             token?: string;
+        };
+        LookupBatchOut: {
+            /** Format: uuid */
+            batch_id: string;
+            batch_no: string;
+            /** Format: date */
+            expiry_date: string | null;
+            /** Format: decimal */
+            quantity: string;
         };
         LookupOut: {
             /** Format: uuid */
@@ -2035,6 +2415,61 @@ export interface components {
             credit_sales?: boolean;
             loyalty?: boolean;
         };
+        MovementOut: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            branch_id: string;
+            variant: components["schemas"]["VariantRef"];
+            batch: components["schemas"]["BatchRef"] | null;
+            movement_type: string;
+            /** Format: decimal */
+            quantity_delta: string;
+            /**
+             * Format: decimal
+             * @description product.cost.view
+             */
+            unit_cost: string | null;
+            reference_type: string;
+            /** Format: uuid */
+            reference_id: string | null;
+            created_by: components["schemas"]["UserRef"];
+            /** Format: date-time */
+            created_at: string;
+        };
+        OpeningIn: {
+            client_request_id: string;
+            /**
+             * Format: uuid
+             * @description Default: the session's branch
+             */
+            branch_id?: string;
+            items: components["schemas"]["OpeningItemIn"][];
+        };
+        OpeningItemIn: {
+            /** Format: uuid */
+            variant_id: string;
+            /** Format: decimal */
+            quantity: string;
+            /** Format: decimal */
+            unit_cost: string;
+            /**
+             * Format: uuid
+             * @description A pack unit; quantity and cost are per pack
+             */
+            unit_id?: string | null;
+            batch_no?: string;
+            /** Format: date */
+            expiry_date?: string | null;
+            /** Format: date */
+            manufactured_date?: string | null;
+        };
+        OpeningOut: {
+            /** Format: uuid */
+            adjustment_id: string;
+            adjustment_no: string;
+            movements_created: number;
+        };
         OwnerMembershipOut: {
             /** Format: uuid */
             membership_id: string;
@@ -2131,6 +2566,10 @@ export interface components {
             base_unit_id?: string;
             name?: string;
             product_type?: components["schemas"]["ProductTypeEnum"];
+        };
+        PatchedReasonIn: {
+            name?: string;
+            name_bn?: string;
         };
         PatchedRegisterIn: {
             /** Format: uuid */
@@ -2299,6 +2738,16 @@ export interface components {
          * @enum {string}
          */
         ProductTypeEnum: "simple" | "variable" | "combo" | "service";
+        ReasonIn: {
+            name: string;
+            name_bn?: string;
+        };
+        ReasonOut: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            name_bn: string;
+        };
         ReasonRequest: {
             reason: string;
         };
@@ -2542,6 +2991,14 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        StockLookupOut: {
+            /** Format: uuid */
+            variant_id: string;
+            /** Format: decimal */
+            quantity_on_hand: string;
+            /** @description First-expiring first */
+            batches: components["schemas"]["LookupBatchOut"][];
+        };
         /**
          * @description * `block` - block
          *     * `warn_allow` - warn_allow
@@ -2613,6 +3070,11 @@ export interface components {
             is_platform_admin: boolean;
             must_change_password: boolean;
         };
+        UserRef: {
+            /** Format: uuid */
+            id: string;
+            full_name: string;
+        };
         /**
          * @description * `weight` - weight
          *     * `price` - price
@@ -2655,6 +3117,17 @@ export interface components {
             barcodes: components["schemas"]["BarcodeOut"][];
             conversions: components["schemas"]["ConversionOut"][];
             combo_items: components["schemas"]["ComboItemOut"][];
+        };
+        VariantRef: {
+            /** Format: uuid */
+            id: string;
+            sku: string;
+            name: string;
+            /** Format: uuid */
+            product_id: string;
+            product_name: string;
+            product_name_bn: string;
+            unit_code: string;
         };
         /**
          * @description * `standard` - standard
@@ -2795,6 +3268,179 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    adjustment_reasons_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReasonOut"][];
+                };
+            };
+        };
+    };
+    adjustment_reasons_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReasonIn"];
+                "application/x-www-form-urlencoded": components["schemas"]["ReasonIn"];
+                "multipart/form-data": components["schemas"]["ReasonIn"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReasonOut"];
+                };
+            };
+        };
+    };
+    adjustment_reasons_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reason_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedReasonIn"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedReasonIn"];
+                "multipart/form-data": components["schemas"]["PatchedReasonIn"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReasonOut"];
+                };
+            };
+        };
+    };
+    adjustments_list: {
+        parameters: {
+            query?: {
+                branch_id?: string;
+                date_from?: string;
+                /** @description Inclusive */
+                date_to?: string;
+                /**
+                 * @description * `draft` - draft
+                 *     * `posted` - posted
+                 */
+                status?: "draft" | "posted";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdjustmentOut"][];
+                };
+            };
+        };
+    };
+    adjustments_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdjustmentIn"];
+                "application/x-www-form-urlencoded": components["schemas"]["AdjustmentIn"];
+                "multipart/form-data": components["schemas"]["AdjustmentIn"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdjustmentOut"];
+                };
+            };
+        };
+    };
+    adjustments_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                adjustment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdjustmentOut"];
+                };
+            };
+        };
+    };
+    adjustments_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                adjustment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ApprovalIn"];
+                "application/x-www-form-urlencoded": components["schemas"]["ApprovalIn"];
+                "multipart/form-data": components["schemas"]["ApprovalIn"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdjustmentOut"];
+                };
+            };
+        };
+    };
     approvals_create: {
         parameters: {
             query?: never;
@@ -3627,6 +4273,132 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ConversionOut"];
+                };
+            };
+        };
+    };
+    counts_list: {
+        parameters: {
+            query?: {
+                branch_id?: string;
+                /**
+                 * @description * `in_progress` - in_progress
+                 *     * `completed` - completed
+                 */
+                status?: "in_progress" | "completed";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CountOut"][];
+                };
+            };
+        };
+    };
+    counts_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CountIn"];
+                "application/x-www-form-urlencoded": components["schemas"]["CountIn"];
+                "multipart/form-data": components["schemas"]["CountIn"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CountOut"];
+                };
+            };
+        };
+    };
+    counts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                count_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CountOut"];
+                };
+            };
+        };
+    };
+    counts_complete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                count_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ApprovalIn"];
+                "application/x-www-form-urlencoded": components["schemas"]["ApprovalIn"];
+                "multipart/form-data": components["schemas"]["ApprovalIn"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CountOut"];
+                };
+            };
+        };
+    };
+    counts_items_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                count_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CountedItemsIn"];
+                "application/x-www-form-urlencoded": components["schemas"]["CountedItemsIn"];
+                "multipart/form-data": components["schemas"]["CountedItemsIn"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CountOut"];
                 };
             };
         };
@@ -5158,6 +5930,140 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    stock_batches: {
+        parameters: {
+            query?: {
+                /** @description Default: the session's branch */
+                branch_id?: string;
+                expired?: boolean | null;
+                expiring_within_days?: number;
+                variant_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchOut"][];
+                };
+            };
+        };
+    };
+    stock_levels: {
+        parameters: {
+            query?: {
+                /** @description Default: the session's branch */
+                branch_id?: string;
+                category_id?: string;
+                expiring_within_days?: number;
+                include_zero?: boolean;
+                low_stock?: boolean;
+                product_id?: string;
+                q?: string;
+                variant_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LevelOut"][];
+                };
+            };
+        };
+    };
+    stock_lookup: {
+        parameters: {
+            query: {
+                variant_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockLookupOut"];
+                };
+            };
+        };
+    };
+    stock_movements: {
+        parameters: {
+            query?: {
+                branch_id?: string;
+                date_from?: string;
+                /** @description Inclusive */
+                date_to?: string;
+                movement_type?: string;
+                variant_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MovementOut"][];
+                };
+            };
+        };
+    };
+    stock_opening: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpeningIn"];
+                "application/x-www-form-urlencoded": components["schemas"]["OpeningIn"];
+                "multipart/form-data": components["schemas"]["OpeningIn"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpeningOut"];
+                };
+            };
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpeningOut"];
+                };
             };
         };
     };

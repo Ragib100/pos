@@ -17,6 +17,7 @@ from apps.catalog.models import (
     GroupPrice,
     Product,
     ProductVariant,
+    UnitConversion,
     VariantBarcode,
 )
 
@@ -211,3 +212,125 @@ def variant_by_scale_plu(item_code: str) -> ProductVariant | None:
         .select_related("product")
         .first()
     )
+
+
+# ---- What inventory needs to know about variants (B2-03) ---------------------------------------
+
+
+@dataclass(frozen=True)
+class StockVariant:
+    id: UUID
+    product_id: UUID
+    track_stock: bool
+    track_batches: bool
+    has_expiry: bool
+    allow_negative_stock: bool
+    cost_price: Decimal
+    is_active: bool
+
+    @property
+    def needs_batch(self) -> bool:
+        """Expiry lives on the batch, so an item with an expiry needs one too (D-088)."""
+        return self.track_batches or self.has_expiry
+
+
+def stock_variants(variant_ids: Iterable[UUID]) -> dict[UUID, StockVariant]:
+    rows = ProductVariant.objects.filter(id__in=list(variant_ids)).values(
+        "id",
+        "product_id",
+        "product__track_stock",
+        "product__track_batches",
+        "product__has_expiry",
+        "product__allow_negative_stock",
+        "cost_price",
+        "status",
+        "product__status",
+    )
+    return {
+        r["id"]: StockVariant(
+            id=r["id"],
+            product_id=r["product_id"],
+            track_stock=r["product__track_stock"],
+            track_batches=r["product__track_batches"],
+            has_expiry=r["product__has_expiry"],
+            allow_negative_stock=r["product__allow_negative_stock"],
+            cost_price=r["cost_price"],
+            is_active=r["status"] == "active" and r["product__status"] == "active",
+        )
+        for r in rows
+    }
+
+
+def unit_factor(variant_id: UUID, unit_id: UUID | None) -> Decimal | None:
+    """Base units in one `unit_id` of the variant: 1 for its base unit, the conversion's factor
+    for a pack unit, None for a unit the variant is not sold in."""
+    if unit_id is None:
+        return Decimal("1")
+    variant = ProductVariant.objects.filter(id=variant_id).select_related("product").first()
+    if variant is None:
+        return None
+    if variant.product.base_unit_id == unit_id:
+        return Decimal("1")
+    return (
+        UnitConversion.objects.filter(variant_id=variant_id, unit_id=unit_id)
+        .values_list("factor_to_base", flat=True)
+        .first()
+    )
+
+
+def stocked_variant_ids(category_id: UUID | None = None) -> QuerySet[ProductVariant, UUID]:
+    """Active variants of active, stock-tracked products (optionally of one category)."""
+    rows = ProductVariant.objects.filter(
+        status="active", product__status="active", product__track_stock=True
+    )
+    if category_id is not None:
+        rows = rows.filter(product__category_id=category_id)
+    return rows.values_list("id", flat=True)
+
+
+def variant_ids_matching(
+    product_id: UUID | None = None, category_id: UUID | None = None, q: str = ""
+) -> QuerySet[ProductVariant, UUID]:
+    """Variant ids for the stock filters (product, category, search text)."""
+    rows = ProductVariant.objects.all()
+    if product_id is not None:
+        rows = rows.filter(product_id=product_id)
+    if category_id is not None:
+        rows = rows.filter(product__category_id=category_id)
+    if q:
+        rows = search_variants(rows, q)
+    return rows.values_list("id", flat=True)
+
+
+def variant_summaries(variant_ids: Iterable[UUID]) -> dict[UUID, dict[str, Any]]:
+    """`{id, sku, name, product_id, product_name, product_name_bn, unit_code}` per variant."""
+    rows = ProductVariant.objects.filter(id__in=list(variant_ids)).values(
+        "id",
+        "sku",
+        "name",
+        "product_id",
+        "product__name",
+        "product__name_bn",
+        "product__base_unit__code",
+    )
+    return {
+        r["id"]: {
+            "id": r["id"],
+            "sku": r["sku"],
+            "name": r["name"],
+            "product_id": r["product_id"],
+            "product_name": r["product__name"],
+            "product_name_bn": r["product__name_bn"],
+            "unit_code": r["product__base_unit__code"],
+        }
+        for r in rows
+    }
+
+
+def min_stocks(branch_id: UUID, variant_ids: Iterable[UUID] | None = None) -> dict[UUID, Decimal]:
+    """Each variant's low-stock threshold at a branch (`branch_variants.min_stock`, FR-I-02);
+    variants without a threshold are left out."""
+    rows = BranchVariant.objects.filter(branch_id=branch_id, min_stock__gt=0)
+    if variant_ids is not None:
+        rows = rows.filter(variant_id__in=list(variant_ids))
+    return dict(rows.values_list("variant_id", "min_stock"))
