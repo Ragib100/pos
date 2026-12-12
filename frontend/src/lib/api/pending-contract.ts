@@ -9,8 +9,6 @@ import { conventionsMiddleware } from "./client";
  *
  * Remove an entry as soon as `pnpm gen:api` brings it in (and import from `@contracts/schema`).
  * - `variants.lookup` (API.md 4.5): B1-02, handoff sent to Ragib for F1-02.
- * - `products.import` (API.md 4.5, D-035): B2-02 part 3. `products.import_template` and
- *   `products.export` are plain file downloads (links), so they need no types.
  */
 export type PendingVariantLookupItem = {
   variant_id: string;
@@ -45,33 +43,7 @@ export type PendingVariantLookupItem = {
   scale_quantity?: string | null;
 };
 
-export type PendingImportError = { row: number; field: string; message: string };
-
-/** `products.import` answer: `dry_run` checks the file; `apply` imports it in the request (D-035). */
-export type PendingImportResult = {
-  rows_total: number;
-  rows_ok?: number;
-  rows_created?: number;
-  rows_updated?: number;
-  errors: PendingImportError[];
-};
-
 export type PendingPaths = {
-  "/api/v1/products/import": {
-    parameters: { query?: never; header?: never; path?: never; cookie?: never };
-    post: {
-      parameters: { query?: never; header?: never; path?: never; cookie?: never };
-      requestBody: {
-        content: { "multipart/form-data": { file: string; mode: "dry_run" | "apply" } };
-      };
-      responses: {
-        200: {
-          headers: { [name: string]: unknown };
-          content: { "application/json": PendingImportResult };
-        };
-      };
-    };
-  };
   "/api/v1/variants/lookup": {
     parameters: { query?: never; header?: never; path?: never; cookie?: never };
     get: {
