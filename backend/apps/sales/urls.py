@@ -1,0 +1,14 @@
+from django.urls import path
+
+from . import views as v
+
+urlpatterns = [
+    path("payment-methods", v.PaymentMethodsView.as_view(), name="payment-methods"),
+    path("payment-methods/<uuid:method_id>", v.PaymentMethodView.as_view(), name="payment-method"),
+    path("sales", v.SalesView.as_view(), name="sales"),
+    path("sales/preview", v.SalePreviewView.as_view(), name="sales-preview"),
+    path("sales/<uuid:sale_id>", v.SaleView.as_view(), name="sale"),
+    path("sales/<uuid:sale_id>/complete", v.SaleCompleteView.as_view(), name="sale-complete"),
+    path("sales/<uuid:sale_id>/void", v.SaleVoidView.as_view(), name="sale-void"),
+    path("payments/<uuid:payment_id>", v.PaymentView.as_view(), name="payment"),
+]

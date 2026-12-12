@@ -1,1 +1,666 @@
-"""Write operations of the sales app. Other apps call these, never its models directly."""
+"""Write operations of the sales app (API.md 4.8; FR-S, FR-P; D-026, D-032, D-042, D-049, D-052,
+D-060, D-090). Every function runs in the request transaction with the shop in the context.
+
+A completed sale is written in one transaction: the bill number, the lines with their snapshots,
+the payments and the stock movements (rule 6, rule 7, D-049). A held sale touches no stock and has
+no number until it is completed."""
+
+from dataclasses import dataclass, field
+from decimal import Decimal
+from typing import Any
+from uuid import UUID
+
+from django.db import IntegrityError, transaction
+from django.utils import timezone
+
+from apps.accounts.selectors import OpenShift, open_shift, shift_is_open, shop_setting
+from apps.accounts.services import consume_approval, next_number
+from apps.audit.services import record
+from apps.catalog.selectors import SaleVariant, sale_variants, unit_price
+from apps.inventory import services as stock
+from apps.inventory.selectors import on_hand_by_variant
+from apps.sales import bill
+from apps.sales.models import Payment, PaymentMethod, Sale, SaleItem
+
+QTY_STEP = Decimal("0.001")
+VAT_REGIMES = ("standard", "reduced_no_credit")  # shops that charge VAT on bills (D-060)
+LATER_METHODS = ("credit", "gift_card", "loyalty", "store_credit")  # B1-08
+
+
+class InvalidInput(Exception):
+    """A business validation problem (`VALIDATION_ERROR`); `field` names the input."""
+
+    def __init__(self, field_name: str, message: str) -> None:
+        super().__init__(message)
+        self.field = field_name
+
+
+class Conflict(Exception):
+    """The sale or payment is not in a state that allows this (`CONFLICT`)."""
+
+
+class ShiftRequired(Exception):
+    """No open shift on this register (`SHIFT_REQUIRED`)."""
+
+
+class PaymentNotComplete(Exception):
+    """The payments do not cover the bill (`PAYMENT_NOT_COMPLETE`)."""
+
+    def __init__(self, grand_total: Decimal, paid: Decimal) -> None:
+        super().__init__("The payments do not cover the bill.")
+        self.grand_total = grand_total
+        self.paid = paid
+
+
+class CouponInvalid(Exception):
+    """Coupons come with the promotion engine (B1-11); until then every code is refused."""
+
+
+class NotVoidable(Exception):
+    """`SALE_NOT_VOIDABLE`: not completed, or its shift is closed (rule 6)."""
+
+
+@dataclass(frozen=True)
+class Seller:
+    """Who sells, where, and what their role allows (from the session, never the client)."""
+
+    user_id: UUID
+    shop_id: UUID
+    membership_id: UUID
+    branch_id: UUID
+    register_id: UUID | None
+    can_override_price: bool = False
+    discount_limit: Decimal | None = Decimal("0")  # None: no limit (owner)
+    void_needs_approval: bool = True
+    ip_address: str = ""
+
+    @property
+    def who(self) -> stock.Who:
+        return stock.Who(
+            self.user_id, self.shop_id, self.membership_id, self.branch_id, self.ip_address
+        )
+
+
+@dataclass(frozen=True)
+class LineRequest:
+    variant_id: UUID
+    unit_id: UUID
+    quantity: Decimal
+    batch_id: UUID | None = None
+    discount: bill.Discount | None = None
+    unit_price: Decimal | None = None  # an override, only with sale.price_override
+
+
+@dataclass(frozen=True)
+class PaymentRequest:
+    payment_method_id: UUID
+    amount: Decimal
+    tendered: Decimal | None = None
+    transaction_ref: str = ""
+    confirmed: bool = False
+
+
+@dataclass(frozen=True)
+class Buyer:
+    name: str = ""
+    address: str = ""
+    bin: str = ""
+
+
+@dataclass
+class PricedLine:
+    request: LineRequest
+    variant: SaleVariant
+    unit_factor: Decimal
+    unit_price: Decimal
+    overridden: bool
+    result: bill.LineOut
+
+
+@dataclass
+class Priced:
+    lines: list[PricedLine]
+    totals: bill.BillOut
+    warnings: list[dict[str, str]] = field(default_factory=list)
+
+    def over_limit(self, limit: Decimal | None) -> bool:
+        return limit is not None and self.totals.manual_discount_percent > limit
+
+
+# ---- Pricing (sales.preview and every write) ------------------------------------------------
+
+
+def _check_customer_and_coupon(customer_id: UUID | None, coupon_code: str) -> None:
+    if customer_id is not None:
+        raise InvalidInput("customer_id", "Customers on sales come with the customers module.")
+    if coupon_code:
+        raise CouponInvalid("This coupon is not valid.")
+
+
+def _service_vat_percent(shop_id: UUID) -> Decimal:
+    """The shop's default VAT rate, charged on a service charge (D-047)."""
+    try:
+        tax = shop_setting(shop_id, "tax") or {}
+    except KeyError:
+        tax = {}
+    return Decimal(str(tax.get("default_vat_percent", "15.00")))
+
+
+def _quantity(index: int, quantity: Decimal, allows_decimal: bool) -> None:
+    where = f"lines[{index}].quantity"
+    if quantity <= 0:
+        raise InvalidInput(where, "The quantity must be more than zero.")
+    if quantity != quantity.quantize(QTY_STEP):
+        raise InvalidInput(where, "Use at most three decimals.")
+    if not allows_decimal and quantity != quantity.to_integral_value():
+        raise InvalidInput(where, "This unit is sold in whole numbers.")
+
+
+def price(
+    seller: Seller,
+    lines: list[LineRequest],
+    *,
+    bill_discount: bill.Discount | None = None,
+    customer_id: UUID | None = None,
+    coupon_code: str = "",
+) -> Priced:
+    """Price a bill at the seller's branch (D-008, D-052, D-047, D-060). No side effects."""
+    _check_customer_and_coupon(customer_id, coupon_code)
+    if not lines:
+        raise InvalidInput("lines", "Add at least one item.")
+    variants = sale_variants([line.variant_id for line in lines], seller.branch_id)
+    priced_inputs: list[tuple[LineRequest, SaleVariant, Decimal, Decimal, bool]] = []
+    for i, line in enumerate(lines):
+        variant = variants.get(line.variant_id)
+        if variant is None or not variant.sellable:
+            raise InvalidInput(f"lines[{i}].variant_id", "This item is not for sale here.")
+        unit = variant.units.get(line.unit_id)
+        if unit is None:
+            raise InvalidInput(f"lines[{i}].unit_id", "This item is not sold in this unit.")
+        _quantity(i, line.quantity, unit.allows_decimal)
+        if line.unit_price is not None:
+            if not seller.can_override_price:
+                raise InvalidInput(f"lines[{i}].unit_price", "Your role may not change prices.")
+            if line.unit_price < 0:
+                raise InvalidInput(f"lines[{i}].unit_price", "A price cannot be negative.")
+            amount, overridden = line.unit_price, True
+        else:
+            amount = unit_price(variant.price, unit.factor_to_base, unit.pack_price)
+            overridden = False
+        priced_inputs.append((line, variant, unit.factor_to_base, amount, overridden))
+
+    regime = shop_setting(seller.shop_id, "vat_regime")
+    try:
+        totals = bill.compute(
+            [
+                bill.LineIn(
+                    unit_price=amount,
+                    quantity=line.quantity,
+                    tax=bill.Tax(
+                        variant.tax.tax_type,
+                        variant.tax.rate_percent,
+                        variant.tax.sd_percent,
+                        variant.tax.is_inclusive,
+                    ),
+                    discount=line.discount,
+                )
+                for line, variant, _, amount, _ in priced_inputs
+            ],
+            bill_discount=bill_discount,
+            charge_vat=regime in VAT_REGIMES,
+            service_charge_percent=Decimal(
+                str(shop_setting(seller.shop_id, "service_charge_percent"))
+            ),
+            service_vat_percent=_service_vat_percent(seller.shop_id),
+        )
+    except bill.BillError as exc:
+        raise InvalidInput(exc.field, str(exc)) from None
+
+    priced = Priced(
+        lines=[
+            PricedLine(line, variant, factor, amount, overridden, result)
+            for (line, variant, factor, amount, overridden), result in zip(
+                priced_inputs, totals.lines, strict=True
+            )
+        ],
+        totals=totals,
+    )
+    priced.warnings = _warnings(seller, priced)
+    return priced
+
+
+def _warnings(seller: Seller, priced: Priced) -> list[dict[str, str]]:
+    out = []
+    needed: dict[UUID, Decimal] = {}
+    for line in priced.lines:
+        needed[line.variant.id] = (
+            needed.get(line.variant.id, Decimal("0")) + line.request.quantity * line.unit_factor
+        )
+    on_hand = on_hand_by_variant(seller.branch_id, list(needed))
+    seen: set[UUID] = set()
+    for line in priced.lines:
+        vid, have = line.variant.id, on_hand.get(line.variant.id)
+        if have is not None and have < needed[vid] and vid not in seen:
+            seen.add(vid)
+            out.append(
+                {
+                    "code": "LOW_STOCK",
+                    "message": f"{line.variant.name}: {have.normalize():f} in stock.",
+                }
+            )
+    if priced.over_limit(seller.discount_limit):
+        out.append(
+            {
+                "code": "DISCOUNT_OVER_LIMIT",
+                "message": "The discount is over your limit; a manager must approve it.",
+            }
+        )
+    return out
+
+
+# ---- Writing a sale ---------------------------------------------------------------------------
+
+
+def _shift_here(seller: Seller) -> OpenShift:
+    """The seller's open shift, which must be on this session's register (rule 9)."""
+    shift = open_shift(seller.user_id)
+    if (
+        shift is None
+        or seller.register_id is None
+        or shift.register_id != seller.register_id
+        or shift.branch_id != seller.branch_id
+    ):
+        raise ShiftRequired("Open a shift on this register first.")
+    return shift
+
+
+def _approve_discount(seller: Seller, priced: Priced, approval_id: UUID | None) -> None:
+    if priced.over_limit(seller.discount_limit):
+        consume_approval(
+            approval_id,
+            "discount_over_limit",
+            requested_by=seller.user_id,
+            branch_id=seller.branch_id,
+        )
+
+
+def _write_lines(sale: Sale, priced: Priced) -> list[SaleItem]:
+    items = []
+    for n, line in enumerate(priced.lines, start=1):
+        r = line.result
+        items.append(
+            SaleItem(
+                shop_id=sale.shop_id,
+                sale=sale,
+                variant_id=line.variant.id,
+                batch_id=line.request.batch_id,
+                line_no=n,
+                name_snapshot=line.variant.name,
+                name_bn_snapshot=line.variant.name_bn,
+                sku_snapshot=line.variant.sku,
+                unit_id=line.request.unit_id,
+                quantity=line.request.quantity,
+                unit_factor=line.unit_factor,
+                base_quantity=(line.request.quantity * line.unit_factor).quantize(QTY_STEP),
+                unit_price=bill.money(line.unit_price),
+                discount_amount=r.discount_amount,
+                tax_type=line.variant.tax.tax_type,
+                sd_percent=line.variant.tax.sd_percent,
+                sd_amount=r.sd_amount,
+                tax_rate_percent=line.variant.tax.rate_percent,
+                tax_amount=r.tax_amount,
+                line_total=r.line_total,
+                price_overridden=line.overridden,
+            )
+        )
+    return SaleItem.objects.bulk_create(items)
+
+
+def _set_totals(sale: Sale, priced: Priced) -> None:
+    t = priced.totals
+    sale.subtotal = t.subtotal
+    sale.discount_total = t.discount_total
+    sale.sd_total = t.sd_total
+    sale.tax_total = t.tax_total
+    sale.service_charge = t.service_charge
+    sale.grand_total = t.grand_total
+
+
+def _take_payments(
+    seller: Seller, sale: Sale, shift_id: UUID, payments: list[PaymentRequest]
+) -> None:
+    """Check and write the payments (FR-P-02, D-042). They must add up to the bill exactly;
+    cash change comes from `tendered`."""
+    methods = {
+        m.id: m
+        for m in PaymentMethod.objects.filter(
+            id__in=[p.payment_method_id for p in payments], is_active=True
+        )
+    }
+    rows, paid, change = [], Decimal("0.00"), Decimal("0.00")
+    now = timezone.now()
+    for i, p in enumerate(payments):
+        where = f"payments[{i}]"
+        method = methods.get(p.payment_method_id)
+        if method is None:
+            raise InvalidInput(f"{where}.payment_method_id", "This payment method is not active.")
+        if method.code in LATER_METHODS:
+            raise InvalidInput(
+                f"{where}.payment_method_id", "This payment method is not available yet."
+            )
+        if p.amount <= 0:
+            raise InvalidInput(f"{where}.amount", "The amount must be more than zero.")
+        verification = Payment.Verification.NONE
+        if method.requires_reference:
+            if not p.transaction_ref.strip():
+                raise InvalidInput(f"{where}.transaction_ref", "Enter the transaction ID.")
+            if not p.confirmed:
+                raise InvalidInput(f"{where}.confirmed", "Confirm the slip or the MFS message.")
+            verification = Payment.Verification.VERIFIED
+        if p.tendered is not None:
+            if method.code != "cash":
+                raise InvalidInput(f"{where}.tendered", "Only cash is tendered.")
+            if p.tendered < p.amount:
+                raise InvalidInput(f"{where}.tendered", "Less than the amount.")
+            change += p.tendered - p.amount
+        paid += p.amount
+        rows.append(
+            Payment(
+                shop_id=sale.shop_id,
+                branch_id=sale.branch_id,
+                shift_id=shift_id,
+                sale=sale,
+                payment_method=method,
+                direction=Payment.Direction.IN,
+                amount=p.amount,
+                tendered=p.tendered,
+                transaction_ref=p.transaction_ref.strip(),
+                verification_status=verification,
+                paid_at=now,
+            )
+        )
+    if paid < sale.grand_total:
+        raise PaymentNotComplete(sale.grand_total, paid)
+    if paid > sale.grand_total:
+        raise InvalidInput(
+            "payments",
+            "The payments are more than the bill. Enter the cash handed over as tendered.",
+        )
+    Payment.objects.bulk_create(rows)
+    sale.paid_total = paid
+    sale.change_given = change
+    sale.due_amount = Decimal("0.00")
+
+
+def _complete(seller: Seller, sale: Sale, shift: OpenShift, payments: list[PaymentRequest]) -> None:
+    """Number the bill, take the payments and the stock, and snapshot costs (D-049, B1-03)."""
+    sale.shift_id = shift.id
+    sale.register_id = shift.register_id
+    sale.cashier_id = seller.user_id
+    _take_payments(seller, sale, shift.id, payments)
+    items = list(sale.items.order_by("line_no"))
+    costs = stock.post_sale(
+        seller.who,
+        sale.branch_id,
+        sale.id,
+        [stock.SaleLine(i.id, i.variant_id, i.base_quantity, i.batch_id) for i in items],
+    )
+    for item in items:
+        cost = costs[item.id]
+        item.cost_snapshot = bill.money(cost.unit_cost * item.unit_factor)
+        own = {a.batch_id for a in cost.allocations if a.variant_id == item.variant_id}
+        if item.batch_id is None and len(own) == 1:
+            item.batch_id = own.pop()  # taken from one batch: show it on the line
+    SaleItem.objects.bulk_update(items, ["cost_snapshot", "batch_id"])
+    sale.bill_no = next_number(sale.branch_id, "bill", shift.register_id).text
+    sale.status = Sale.Status.COMPLETED
+    sale.sold_at = timezone.now()
+    sale.save()
+
+
+def create_sale(
+    seller: Seller,
+    *,
+    client_request_id: str,
+    status: str,
+    lines: list[LineRequest],
+    payments: list[PaymentRequest] | None = None,
+    bill_discount: bill.Discount | None = None,
+    customer_id: UUID | None = None,
+    coupon_code: str = "",
+    buyer: Buyer | None = None,
+    note: str = "",
+    approval_id: UUID | None = None,
+) -> tuple[Sale, bool]:
+    """`sales.create`. Repeating `client_request_id` returns the first sale (D-032).
+    Returns (sale, created)."""
+    existing = Sale.objects.filter(client_request_id=client_request_id).first()
+    if existing is not None:
+        return existing, False
+    shift = _shift_here(seller)
+    priced = price(
+        seller, lines, bill_discount=bill_discount, customer_id=customer_id, coupon_code=coupon_code
+    )
+    _approve_discount(seller, priced, approval_id)
+    buyer = buyer or Buyer()
+    try:
+        with transaction.atomic():  # the unique key decides a race between two retries
+            sale = Sale(
+                shop_id=seller.shop_id,
+                branch_id=seller.branch_id,
+                register_id=shift.register_id,
+                shift_id=shift.id,
+                cashier_id=seller.user_id,
+                customer_id=customer_id,
+                client_request_id=client_request_id,
+                status=Sale.Status.HELD,
+                buyer_name=buyer.name,
+                buyer_address=buyer.address,
+                buyer_bin=buyer.bin,
+                note=note,
+            )
+            _set_totals(sale, priced)
+            sale.save()
+    except IntegrityError:
+        again = Sale.objects.filter(client_request_id=client_request_id).first()
+        if again is None:
+            raise
+        return again, False
+    _write_lines(sale, priced)
+    if status == Sale.Status.COMPLETED:
+        _complete(seller, sale, shift, payments or [])
+    return sale, True
+
+
+def _locked(sale_id: UUID) -> Sale:
+    sale = Sale.objects.select_for_update().filter(id=sale_id).first()
+    if sale is None:
+        raise Conflict("This sale does not exist.")
+    return sale
+
+
+def update_held(
+    seller: Seller,
+    sale_id: UUID,
+    *,
+    lines: list[LineRequest],
+    bill_discount: bill.Discount | None = None,
+    customer_id: UUID | None = None,
+    coupon_code: str = "",
+    note: str = "",
+    approval_id: UUID | None = None,
+) -> Sale:
+    """`sales.update_held`: replace a held bill's lines (FR-S-05)."""
+    sale = _locked(sale_id)
+    if sale.status != Sale.Status.HELD:
+        raise Conflict("Only a held bill can be changed.")
+    if sale.branch_id != seller.branch_id:
+        raise Conflict("This bill is held at another branch.")
+    priced = price(
+        seller, lines, bill_discount=bill_discount, customer_id=customer_id, coupon_code=coupon_code
+    )
+    _approve_discount(seller, priced, approval_id)
+    SaleItem.objects.filter(sale=sale).delete()  # a held bill is a draft; nothing was posted
+    _write_lines(sale, priced)
+    _set_totals(sale, priced)
+    sale.customer_id = customer_id
+    sale.note = note
+    sale.save()
+    return sale
+
+
+def complete_held(seller: Seller, sale_id: UUID, payments: list[PaymentRequest]) -> Sale:
+    """`sales.complete`: safe to retry. A completed bill comes back unchanged (D-032)."""
+    sale = _locked(sale_id)
+    if sale.status == Sale.Status.COMPLETED:
+        return sale
+    if sale.status != Sale.Status.HELD:
+        raise Conflict("This bill is not held.")
+    if sale.branch_id != seller.branch_id:
+        raise Conflict("This bill is held at another branch.")
+    _complete(seller, sale, _shift_here(seller), payments)
+    return sale
+
+
+def discard_held(sale_id: UUID) -> None:
+    """`sales.discard_held`: only a held bill; completed sales are never deleted (rule 6)."""
+    sale = _locked(sale_id)
+    if sale.status != Sale.Status.HELD:
+        raise Conflict("Only a held bill can be discarded.")
+    SaleItem.objects.filter(sale=sale).delete()
+    sale.delete()
+
+
+# ---- Void and failed payments (rule 6, D-042) -----------------------------------------------
+
+
+def void_sale(seller: Seller, sale_id: UUID, reason: str, approval_id: UUID | None) -> Sale:
+    """`sales.void`: only a completed sale whose shift is still open, with a reason and a
+    manager's approval (rule 6). Puts the stock back and pays the money out on the sale's shift.
+    Nothing is deleted."""
+    sale = _locked(sale_id)
+    if sale.status != Sale.Status.COMPLETED:
+        raise NotVoidable("Only a completed sale can be voided.")
+    if not shift_is_open(sale.shift_id):
+        raise NotVoidable("This sale's shift is closed. Use a return.")
+    if seller.void_needs_approval:
+        consume_approval(
+            approval_id,
+            "void_sale",
+            requested_by=seller.user_id,
+            branch_id=sale.branch_id,
+            entity_id=sale.id,
+        )
+    stock.reverse_sale(seller.who, sale.branch_id, sale.id)
+    now = timezone.now()
+    paid_back = [
+        Payment(
+            shop_id=sale.shop_id,
+            branch_id=sale.branch_id,
+            shift_id=sale.shift_id,
+            sale=sale,
+            payment_method_id=p.payment_method_id,
+            direction=Payment.Direction.OUT,
+            amount=p.amount,
+            verification_status=Payment.Verification.NONE,
+            paid_at=now,
+        )
+        for p in sale.payments.filter(direction=Payment.Direction.IN).exclude(
+            verification_status=Payment.Verification.FAILED
+        )
+    ]
+    Payment.objects.bulk_create(paid_back)
+    sale.status = Sale.Status.VOIDED
+    sale.voided_by_id = seller.user_id
+    sale.voided_at = now
+    sale.void_reason = reason
+    sale.save()
+    _audit(seller, "sale.void", "sale", sale.id, {"bill_no": sale.bill_no, "reason": reason})
+    return sale
+
+
+def fail_payment(
+    seller: Seller, payment_id: UUID, reason: str, approval_id: UUID | None
+) -> Payment:
+    """`payments.update`: a confirmed card or MFS payment found bad later (D-042). The sale is
+    unchanged; the amount is a loss on the payment's shift (customer due comes with B1-08)."""
+    payment = Payment.objects.select_for_update().filter(id=payment_id).first()
+    if payment is None:
+        raise Conflict("This payment does not exist.")
+    if payment.verification_status == Payment.Verification.FAILED:
+        raise Conflict("This payment is already marked failed.")
+    if payment.direction != Payment.Direction.IN or (
+        payment.verification_status != Payment.Verification.VERIFIED
+    ):
+        raise Conflict("Only a confirmed card or MFS payment can be marked failed.")
+    approval = consume_approval(
+        approval_id,
+        "payment_failed",
+        requested_by=seller.user_id,
+        branch_id=payment.branch_id,
+        entity_id=payment.id,
+    )
+    payment.verification_status = Payment.Verification.FAILED
+    payment.failed_by_id = approval.approved_by_id
+    payment.failed_at = timezone.now()
+    payment.failure_reason = reason
+    payment.save()
+    _audit(
+        seller,
+        "payment.failed",
+        "payment",
+        payment.id,
+        {"amount": str(payment.amount), "reason": reason, "sale_id": str(payment.sale_id)},
+    )
+    return payment
+
+
+def _audit(seller: Seller, action: str, entity: str, entity_id: UUID, new: Any) -> None:
+    record(
+        action,
+        entity,
+        entity_id,
+        actor_user_id=seller.user_id,
+        shop_id=seller.shop_id,
+        branch_id=seller.branch_id,
+        new_data=new,
+        ip_address=seller.ip_address,
+    )
+
+
+# ---- Payment methods (FR-P-01) --------------------------------------------------------------
+
+DEFAULT_METHODS = [
+    ("cash", "Cash", "নগদ টাকা", False),
+    ("card", "Card", "কার্ড", True),
+    ("bkash", "bKash", "বিকাশ", True),
+    ("nagad", "Nagad", "নগদ", True),
+    ("rocket", "Rocket", "রকেট", True),
+]
+
+
+def add_default_payment_methods(shop_id: UUID, shop_type_code: str, preset: dict[str, Any]) -> None:
+    """The sales app's shop-created step (settings.SHOP_CREATED_STEPS): cash, card and the MFS
+    methods. Credit and the other methods come with B1-08. Safe to run twice."""
+    for code, name, name_bn, needs_ref in DEFAULT_METHODS:
+        PaymentMethod.objects.get_or_create(
+            shop_id=shop_id,
+            code=code,
+            defaults={"name": name, "name_bn": name_bn, "requires_reference": needs_ref},
+        )
+
+
+def save_payment_method(
+    seller_shop_id: UUID, method: PaymentMethod | None, fields: dict[str, Any]
+) -> PaymentMethod:
+    """`payment_methods.create` / `update`. One row per code."""
+    if method is None:
+        if PaymentMethod.objects.filter(code=fields["code"]).exists():
+            raise InvalidInput("code", "This method already exists.")
+        return PaymentMethod.objects.create(shop_id=seller_shop_id, **fields)
+    if "code" in fields and fields["code"] != method.code:
+        raise InvalidInput("code", "The code of a method cannot change.")
+    for key, value in fields.items():
+        setattr(method, key, value)
+    method.save()
+    return method

@@ -260,6 +260,40 @@ def role_allows(membership_id: UUID, code: str) -> bool:
     )
 
 
+def discount_limit(membership_id: UUID) -> Any:
+    """The most manual discount, in percent of the bill, the member may give without a manager
+    (D-052): None for owners (no limit), the role's `max_discount_percent` with `sale.discount`,
+    otherwise 0. Needs the membership's shop in the context."""
+    role = Membership.objects.select_related("role").get(id=membership_id).role
+    if role.is_owner:
+        return None
+    grants = RolePermission.objects.filter(role_id=role.id, permission__code="sale.discount")
+    if not grants.exists():
+        return 0
+    return role.max_discount_percent
+
+
+@dataclass(frozen=True)
+class OpenShift:
+    id: UUID
+    branch_id: UUID
+    register_id: UUID
+
+
+def open_shift(user_id: UUID) -> OpenShift | None:
+    """The user's open shift in the context's shop (rule 9: at most one)."""
+    row = (
+        Shift.objects.filter(user_id=user_id, status=Shift.Status.OPEN)
+        .values("id", "branch_id", "register_id")
+        .first()
+    )
+    return OpenShift(**row) if row else None
+
+
+def shift_is_open(shift_id: UUID) -> bool:
+    return Shift.objects.filter(id=shift_id, status=Shift.Status.OPEN).exists()
+
+
 # ---- Platform admin reads (API.md 4.3) ------------------------------------------------------
 
 

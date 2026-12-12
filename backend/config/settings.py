@@ -154,6 +154,7 @@ SEED_STEPS: list[str] = []
 SHOP_CREATED_STEPS: list[str] = [
     "apps.catalog.services.apply_shop_preset",
     "apps.inventory.services.add_default_reasons",
+    "apps.sales.services.add_default_payment_methods",
 ]
 
 # Data `variants.lookup` needs from apps above the catalog (D-087): dotted paths, empty until the
@@ -168,7 +169,7 @@ VARIANT_LOOKUP_STOCK = "apps.inventory.selectors.on_hand_by_variant"
 # `step(shift_id) -> dict` returning some of the keys in `apps.accounts.shifts.TOTAL_KEYS`
 # (amounts as Decimal). Their sums make the summary, the expected cash and the Z-report. Sales
 # (B1-05), customers (B2-08), expenses (B1-12) and supplier payments (B1-10) add theirs.
-SHIFT_TOTALS_STEPS: list[str] = []
+SHIFT_TOTALS_STEPS: list[str] = ["apps.sales.selectors.shift_totals"]
 
 # The terms and privacy version owners must accept (D-067). It must equal the version of the terms
 # text bundled with the frontend; changing it makes every owner accept again.
