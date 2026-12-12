@@ -1,13 +1,6 @@
-import { useTranslations } from "next-intl";
+import { PosSaleScreen } from "@/components/terminal/pos-sale-screen";
 
-import { Card, CardContent } from "@/components/ui/card";
-
-/** Placeholder for PG-40, so the terminal landing page exists. Replaced by F1-05. */
+/** PG-40 sales screen. F1-02 adds the search and scan box; F1-05 completes the screen. */
 export default function PosPage() {
-  const t = useTranslations("placeholder");
-  return (
-    <Card>
-      <CardContent className="py-10 text-center text-muted-foreground">{t("pos")}</CardContent>
-    </Card>
-  );
+  return <PosSaleScreen />;
 }
