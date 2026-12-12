@@ -1,10 +1,24 @@
 """Read queries of the catalog app, for other apps and views."""
 
 import unicodedata
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass
+from decimal import ROUND_HALF_UP, Decimal
+from typing import Any
+from uuid import UUID
 
+from django.conf import settings
 from django.db.models import Q, QuerySet
+from django.utils.module_loading import import_string
 
-from apps.catalog.models import AttributeDefinition, Product, ProductVariant, VariantBarcode
+from apps.catalog.models import (
+    AttributeDefinition,
+    BranchVariant,
+    GroupPrice,
+    Product,
+    ProductVariant,
+    VariantBarcode,
+)
 
 SEARCH_MAX_LENGTH = 100
 
@@ -53,3 +67,147 @@ def search_variants(rows: QuerySet[ProductVariant], q: str) -> QuerySet[ProductV
         return rows
     products = Product.objects.filter(_product_match(q)).values("id")
     return rows.filter(Q(id__in=_variant_ids_matching(q).values("id")) | Q(product_id__in=products))
+
+
+# ---- Price resolution (B1-02, D-008, D-034, D-087) ----------------------------------------------
+
+
+@dataclass(frozen=True)
+class Price:
+    """A variant's price for one base unit, and where it came from."""
+
+    amount: Decimal
+    source: str  # "group", "branch" or "default"
+
+
+def pick_price(group: Decimal | None, branch: Decimal | None, default: Decimal) -> Price:
+    """The resolution order (D-008): the customer group's price, then the branch override, then
+    the variant's own price. Promotions come after this, in `promotions`."""
+    if group is not None:
+        return Price(group, "group")
+    if branch is not None:
+        return Price(branch, "branch")
+    return Price(default, "default")
+
+
+def unit_price(base: Price, factor_to_base: Decimal, pack_price: Decimal | None) -> Decimal:
+    """Price of one pack unit (1 carton = 24 pieces): the pack's own price, unless a customer
+    group price applies (that price is the customer's, and wins); otherwise the base price times
+    the factor, exactly (D-087). Not rounded: the only rounding is the bill's VAT (D-037)."""
+    if pack_price is not None and base.source != "group":
+        return pack_price
+    return base.amount * factor_to_base
+
+
+def resolve_prices(
+    variant_ids: Iterable[UUID], branch_id: UUID | None, customer_group_id: UUID | None = None
+) -> dict[UUID, Price]:
+    """Base-unit price of each variant at a branch for a customer group (both optional). The
+    caller passes the group: `sales` reads the customer's group through `customers` (D-034).
+    Unknown variants are left out."""
+    ids = list(variant_ids)
+    defaults = dict(ProductVariant.objects.filter(id__in=ids).values_list("id", "sale_price"))
+    branch: dict[UUID, Decimal] = {}
+    if branch_id is not None:
+        rows = BranchVariant.objects.filter(
+            branch_id=branch_id, variant_id__in=ids, sale_price__isnull=False
+        ).values_list("variant_id", "sale_price")
+        branch = {vid: price for vid, price in rows if price is not None}
+    group: dict[UUID, Decimal] = {}
+    if customer_group_id is not None:
+        group = dict(
+            GroupPrice.objects.filter(
+                customer_group_id=customer_group_id, variant_id__in=ids
+            ).values_list("variant_id", "price")
+        )
+    return {
+        vid: pick_price(group.get(vid), branch.get(vid), default)
+        for vid, default in defaults.items()
+    }
+
+
+def resolve_price(
+    variant_id: UUID, branch_id: UUID | None, customer_group_id: UUID | None = None
+) -> Price | None:
+    return resolve_prices([variant_id], branch_id, customer_group_id).get(variant_id)
+
+
+# ---- Hooks filled by apps above the catalog (D-087) --------------------------------------------
+
+
+def _hook(name: str) -> Callable[..., Any] | None:
+    path = getattr(settings, name, "")
+    return import_string(path) if path else None
+
+
+def customer_group_of(customer_id: UUID) -> UUID | None:
+    """The customer's group, through `settings.VARIANT_LOOKUP_CUSTOMER_GROUP` (set by
+    `customers`). None while no app provides it, or for a customer without a group."""
+    hook = _hook("VARIANT_LOOKUP_CUSTOMER_GROUP")
+    return hook(customer_id) if hook else None
+
+
+def stock_on_hand(branch_id: UUID, variant_ids: list[UUID]) -> dict[UUID, Decimal] | None:
+    """Base-unit stock per variant at a branch, through `settings.VARIANT_LOOKUP_STOCK` (set by
+    `inventory`). None while no app provides it."""
+    hook = _hook("VARIANT_LOOKUP_STOCK")
+    return hook(branch_id, variant_ids) if hook else None
+
+
+# ---- Weighing-scale barcodes (D-046) -----------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class ScaleCode:
+    item_code: str
+    value: int  # grams or poisha, as the shop's format says
+    value_type: str  # "weight" or "price"
+
+
+def ean13_valid(code: str) -> bool:
+    if len(code) != 13 or not code.isdigit():
+        return False
+    total = sum(int(d) * (3 if i % 2 else 1) for i, d in enumerate(code[:12]))
+    return str((10 - total % 10) % 10) == code[12]
+
+
+def decode_scale_barcode(code: str, fmt: dict[str, Any] | None) -> ScaleCode | None:
+    """Split an EAN-13 scale label into item code and value: prefix, item digits, value digits,
+    check digit. None when the shop has no format or the code is not one of its labels."""
+    if not fmt or not ean13_valid(code) or not code.startswith(fmt["prefix"]):
+        return None
+    start = len(fmt["prefix"])
+    item_end = start + int(fmt["item_digits"])
+    value_end = item_end + int(fmt["value_digits"])
+    if value_end != 12:
+        return None
+    return ScaleCode(code[start:item_end], int(code[item_end:value_end]), fmt["value_type"])
+
+
+QTY_STEP = Decimal("0.001")
+
+
+def scale_quantity(scale: ScaleCode, base_unit_code: str, price: Decimal) -> Decimal | None:
+    """The quantity a scale label stands for, in the item's base unit (rule 4: 3 decimals).
+    Weight labels carry grams (kg items: grams / 1000). Price labels carry poisha: the quantity
+    that costs that much at the resolved price, half up to 0.001 (D-087)."""
+    if scale.value_type == "weight":
+        grams = Decimal(scale.value)
+        quantity = grams if base_unit_code == "g" else grams / 1000
+    else:
+        if price <= 0:
+            return None
+        quantity = Decimal(scale.value) / 100 / price
+    return quantity.quantize(QTY_STEP, rounding=ROUND_HALF_UP)
+
+
+def variant_by_scale_plu(item_code: str) -> ProductVariant | None:
+    """The weighted variant whose `scale_plu` is this item code (leading zeros ignored)."""
+    plain = item_code.lstrip("0") or "0"
+    return (
+        ProductVariant.objects.filter(
+            Q(scale_plu=item_code) | Q(scale_plu=plain), product__is_weighted=True
+        )
+        .select_related("product")
+        .first()
+    )

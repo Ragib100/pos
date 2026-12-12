@@ -329,3 +329,141 @@ class ImportOut(serializers.Serializer):
     rows_created = serializers.IntegerField(required=False, help_text="apply only")
     rows_updated = serializers.IntegerField(required=False, help_text="apply only")
     errors = ImportErrorOut(many=True)
+
+
+# Variant lookup, branch overrides, customer groups (B1-02) --------------------------------------
+
+
+class LookupQuery(serializers.Serializer):
+    q = serializers.CharField(required=False, allow_blank=False, max_length=100)
+    barcode = serializers.CharField(required=False, allow_blank=False, max_length=64)
+    variant_id = serializers.UUIDField(required=False)
+    customer_id = serializers.UUIDField(
+        required=False, help_text="Prices use this customer's group (customer group price first)"
+    )
+    limit = serializers.IntegerField(required=False, default=20, min_value=1, max_value=50)
+
+    def validate(self, data: dict) -> dict:
+        given = [k for k in ("q", "barcode", "variant_id") if data.get(k)]
+        if len(given) != 1:
+            raise serializers.ValidationError(
+                {"q": ["Send exactly one of q, barcode or variant_id."]}
+            )
+        return data
+
+
+class LookupUnitOut(serializers.Serializer):
+    id = serializers.UUIDField()
+    code = serializers.CharField()
+    allows_decimal = serializers.BooleanField()
+
+
+class LookupPackOut(serializers.Serializer):
+    unit_id = serializers.UUIDField()
+    code = serializers.CharField()
+    allows_decimal = serializers.BooleanField()
+    factor_to_base = serializers.DecimalField(**QTY)
+    price = serializers.CharField(
+        help_text="Decimal string: the pack's own price, or the base price times the factor"
+    )
+
+
+class LookupTaxOut(serializers.Serializer):
+    rate_percent = serializers.DecimalField(**PERCENT)
+    is_inclusive = serializers.BooleanField()
+
+
+class LookupOut(serializers.Serializer):
+    variant_id = serializers.UUIDField()
+    product_id = serializers.UUIDField()
+    name = serializers.CharField()
+    name_bn = serializers.CharField()
+    sku = serializers.CharField()
+    option_values = serializers.DictField(child=serializers.CharField())
+    unit = LookupUnitOut()
+    units = LookupPackOut(many=True)
+    price = serializers.DecimalField(
+        **MONEY, help_text="Resolved base-unit price: customer group, then branch, then default"
+    )
+    price_source = serializers.ChoiceField(choices=["group", "branch", "default"])
+    tax = LookupTaxOut()
+    is_weighted = serializers.BooleanField()
+    track_batches = serializers.BooleanField()
+    has_expiry = serializers.BooleanField()
+    stock_on_hand = serializers.DecimalField(
+        **QTY, allow_null=True, help_text="This branch, base units; null when not tracked"
+    )
+    image_url = serializers.CharField(allow_null=True)
+    barcode_unit_id = serializers.UUIDField(
+        required=False, allow_null=True, help_text="Barcode match: the unit it stands for"
+    )
+    scale_quantity = serializers.DecimalField(
+        **QTY, required=False, allow_null=True, help_text="Scale barcode: decoded quantity"
+    )
+
+
+class BranchVariantQuery(serializers.Serializer):
+    branch_id = serializers.UUIDField()
+    variant_id = serializers.UUIDField(required=False)
+    product_id = serializers.UUIDField(required=False)
+
+
+class BranchVariantIn(serializers.Serializer):
+    branch_id = serializers.UUIDField()
+    variant_id = serializers.UUIDField()
+    sale_price = serializers.DecimalField(
+        **MONEY,
+        required=False,
+        allow_null=True,
+        min_value=Decimal("0"),
+        help_text="Null = use the default price",
+    )
+    min_stock = serializers.DecimalField(**QTY, required=False, min_value=Decimal("0"))
+    is_active = serializers.BooleanField(required=False)
+
+
+class BranchVariantOut(serializers.Serializer):
+    variant_id = serializers.UUIDField()
+    branch_id = serializers.UUIDField()
+    sale_price = serializers.DecimalField(**MONEY, allow_null=True)
+    min_stock = serializers.DecimalField(**QTY)
+    is_active = serializers.BooleanField()
+
+
+class CustomerGroupIn(serializers.Serializer):
+    name = serializers.CharField(max_length=100)
+    discount_percent = serializers.DecimalField(
+        **PERCENT, required=False, min_value=Decimal("0"), max_value=Decimal("100")
+    )
+
+
+class CustomerGroupOut(serializers.Serializer):
+    id = serializers.UUIDField()
+    name = serializers.CharField()
+    discount_percent = serializers.DecimalField(**PERCENT)
+
+
+class GroupPriceIn(serializers.Serializer):
+    variant_id = serializers.UUIDField()
+    price = serializers.DecimalField(**MONEY, min_value=Decimal("0"))
+
+
+class GroupPricesIn(serializers.Serializer):
+    prices = GroupPriceIn(many=True, allow_empty=True)
+
+
+class GroupPriceVariantOut(serializers.Serializer):
+    id = serializers.UUIDField()
+    sku = serializers.CharField()
+    name = serializers.CharField()
+    product_id = serializers.UUIDField()
+    product_name = serializers.CharField()
+
+
+class GroupPriceOut(serializers.Serializer):
+    variant = GroupPriceVariantOut()
+    price = serializers.DecimalField(**MONEY)
+
+
+class GroupPricesOut(serializers.Serializer):
+    prices = GroupPriceOut(many=True)

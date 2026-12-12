@@ -3,6 +3,7 @@ every query to the session's shop, so another shop's rows are simply "not found"
 
 from collections.abc import Iterator
 from contextlib import contextmanager
+from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
@@ -18,15 +19,18 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.accounts.permissions import RequirePermission
-from apps.accounts.selectors import role_allows
+from apps.accounts.permissions import RequireAnyPermission, RequirePermission
+from apps.accounts.selectors import may_use_branch, role_allows, shop_setting
 from apps.catalog import importing, selectors, services
 from apps.catalog import serializers as s
 from apps.catalog.models import (
     AttributeDefinition,
+    BranchVariant,
     Brand,
     Category,
     ComboItem,
+    CustomerGroup,
+    GroupPrice,
     Product,
     ProductVariant,
     TaxRate,
@@ -644,3 +648,314 @@ class ExportView(_CatalogView):
         products = _filtered_products(Product.objects.all(), query)
         rows = importing.export_rows(products, definitions, _sees_cost(request))
         return _download("products", query["format"], importing.columns(definitions), rows)
+
+
+# ---- Variant lookup (B1-02; API.md 4.5; D-046, D-087) -------------------------------------------
+
+
+def _money_text(value: Decimal) -> str:
+    """A money amount as a decimal string with at least 2 places and nothing cut off."""
+    exact = value.normalize()
+    if -exact.as_tuple().exponent <= 2:  # type: ignore[operator]
+        return str(value.quantize(Decimal("0.01")))
+    return f"{exact:f}"
+
+
+def _sellable() -> QuerySet[ProductVariant]:
+    return (
+        ProductVariant.objects.filter(status="active", product__status="active")
+        .select_related("product__base_unit", "product__tax_rate")
+        .prefetch_related(
+            Prefetch("conversions", queryset=UnitConversion.objects.select_related("unit"))
+        )
+    )
+
+
+def _lookup_items(
+    variants: list[ProductVariant], branch_id: UUID | None, group_id: UUID | None
+) -> list[dict[str, Any]]:
+    ids = [v.id for v in variants]
+    hidden: set[UUID] = set()
+    if branch_id is not None:
+        hidden = set(
+            BranchVariant.objects.filter(
+                branch_id=branch_id, variant_id__in=ids, is_active=False
+            ).values_list("variant_id", flat=True)
+        )
+    variants = [v for v in variants if v.id not in hidden]
+    prices = selectors.resolve_prices([v.id for v in variants], branch_id, group_id)
+    stock = (
+        selectors.stock_on_hand(branch_id, [v.id for v in variants])
+        if branch_id is not None
+        else None
+    )
+    items = []
+    for v in variants:
+        product, price = v.product, prices[v.id]
+        tax = product.tax_rate
+        on_hand = None
+        if stock is not None and product.track_stock:
+            on_hand = stock.get(v.id, Decimal("0"))
+        items.append(
+            {
+                "variant_id": v.id,
+                "product_id": product.id,
+                "name": f"{product.name} - {v.name}" if v.name else product.name,
+                "name_bn": product.name_bn,
+                "sku": v.sku,
+                "option_values": v.option_values,
+                "unit": product.base_unit,
+                "units": [
+                    {
+                        "unit_id": c.unit_id,
+                        "code": c.unit.code,
+                        "allows_decimal": c.unit.allows_decimal,
+                        "factor_to_base": c.factor_to_base,
+                        "price": _money_text(
+                            selectors.unit_price(price, c.factor_to_base, c.sale_price)
+                        ),
+                    }
+                    for c in v.conversions.all()
+                ],
+                "price": price.amount,
+                "price_source": price.source,
+                "tax": {
+                    "rate_percent": tax.rate_percent if tax else Decimal("0"),
+                    "is_inclusive": tax.is_inclusive if tax else False,
+                },
+                "is_weighted": product.is_weighted,
+                "track_batches": product.track_batches,
+                "has_expiry": product.has_expiry,
+                "stock_on_hand": on_hand,
+                "image_url": files.signed_url(product.image_path),
+            }
+        )
+    return items
+
+
+def _by_barcode(
+    request: Request, code: str, branch_id: UUID | None, group_id: UUID | None
+) -> list[dict[str, Any]]:
+    """An exact barcode first (with the unit it stands for), then the shop's scale label."""
+    match = VariantBarcode.objects.filter(barcode=code).first()
+    if match is not None:
+        items = _lookup_items(list(_sellable().filter(id=match.variant_id)), branch_id, group_id)
+        for item in items:
+            item["barcode_unit_id"] = match.unit_id
+        return items
+    scale = selectors.decode_scale_barcode(code, shop_setting(request.shop_id, "scale_barcode"))
+    if scale is None:
+        return []
+    variant = selectors.variant_by_scale_plu(scale.item_code)
+    if variant is None:
+        return []
+    items = _lookup_items(list(_sellable().filter(id=variant.id)), branch_id, group_id)
+    for item in items:
+        item["barcode_unit_id"] = None
+        item["scale_quantity"] = selectors.scale_quantity(scale, item["unit"].code, item["price"])
+    return [i for i in items if i["scale_quantity"] is not None]
+
+
+@extend_schema(tags=["catalog"])
+class VariantLookupView(APIView):
+    """The till's search and scan box (FR-S-01): a few sellable variants with everything the
+    cart needs, priced for this branch and customer."""
+
+    def get_permissions(self) -> list[BasePermission]:
+        return [RequireAnyPermission.of("sale.create", VIEW)()]
+
+    @extend_schema(
+        operation_id="variants_lookup",
+        parameters=[s.LookupQuery],
+        responses={200: s.LookupOut(many=True)},
+    )
+    def get(self, request: Request) -> Response:
+        query = _valid(s.LookupQuery, request.query_params)
+        branch_id = request.auth.branch_id
+        group_id = (
+            selectors.customer_group_of(query["customer_id"]) if query.get("customer_id") else None
+        )
+        if query.get("barcode"):
+            items = _by_barcode(request, query["barcode"].strip(), branch_id, group_id)
+        else:
+            rows = _sellable()
+            if query.get("variant_id"):
+                rows = rows.filter(id=query["variant_id"])
+            else:
+                rows = selectors.search_variants(rows, query["q"]).order_by("product__name", "sku")
+            items = _lookup_items(list(rows[: query["limit"]]), branch_id, group_id)
+        return Response(s.LookupOut(items, many=True).data)
+
+
+# ---- Branch overrides (B1-02; API.md 4.5) -------------------------------------------------------
+
+
+def _check_branch(request: Request, branch_id: UUID) -> None:
+    """Only a branch the member may work in (API.md 2: branch scope)."""
+    if not may_use_branch(request.auth.membership_id, branch_id):
+        raise ApiError("NOT_FOUND", "Branch not found.", status.HTTP_404_NOT_FOUND)
+
+
+@extend_schema(tags=["catalog"])
+class BranchVariantsView(APIView):
+    def get_permissions(self) -> list[BasePermission]:
+        if self.request.method == "PUT":
+            return [RequireAnyPermission.of("product.price.update", MANAGE)()]
+        return [RequirePermission.of(VIEW)()]
+
+    @extend_schema(
+        operation_id="branch_variants_list",
+        parameters=[s.BranchVariantQuery],
+        responses={200: s.BranchVariantOut(many=True)},
+    )
+    def get(self, request: Request) -> Response:
+        query = _valid(s.BranchVariantQuery, request.query_params)
+        _check_branch(request, query["branch_id"])
+        rows = BranchVariant.objects.filter(branch_id=query["branch_id"])
+        if query.get("variant_id"):
+            rows = rows.filter(variant_id=query["variant_id"])
+        if query.get("product_id"):
+            rows = rows.filter(variant__product_id=query["product_id"])
+        paginator = NewestFirstCursorPagination()
+        page = paginator.paginate_queryset(rows, request, view=self) or []
+        return paginator.get_paginated_response(s.BranchVariantOut(page, many=True).data)
+
+    @extend_schema(
+        operation_id="branch_variants_put",
+        request=s.BranchVariantIn,
+        responses={200: s.BranchVariantOut},
+    )
+    def put(self, request: Request) -> Response:
+        data = _valid(s.BranchVariantIn, request.data)
+        branch_id, variant_id = data.pop("branch_id"), data.pop("variant_id")
+        if not data:
+            raise serializers.ValidationError(
+                {"sale_price": ["Send sale_price, min_stock or is_active."]}
+            )
+        member = request.auth.membership_id
+        if "sale_price" in data and not role_allows(member, "product.price.update"):
+            raise ApiError(
+                "PERMISSION_DENIED", "Your role may not change prices.", status.HTTP_403_FORBIDDEN
+            )
+        if data.keys() - {"sale_price"} and not role_allows(member, MANAGE):
+            raise ApiError(
+                "PERMISSION_DENIED",
+                "Your role may not change the catalog.",
+                status.HTTP_403_FORBIDDEN,
+            )
+        _check_branch(request, branch_id)
+        variant = _get(ProductVariant.objects.all(), variant_id)
+        row = services.put_branch_variant(_who(request), branch_id, variant, data)
+        return Response(s.BranchVariantOut(row).data)
+
+
+# ---- Customer groups and their prices (B1-02; API.md 4.11; D-087) ------------------------------
+
+
+class _GroupView(APIView):
+    """Reads need customer.view, changes customer.manage."""
+
+    def get_permissions(self) -> list[BasePermission]:
+        code = (
+            "customer.view"
+            if self.request.method in ("GET", "HEAD", "OPTIONS")
+            else "customer.manage"
+        )
+        return [RequirePermission.of(code)()]
+
+
+@extend_schema(tags=["customers"])
+class CustomerGroupsView(_GroupView):
+    @extend_schema(
+        operation_id="customer_groups_list",
+        parameters=[s.SearchQuery],
+        responses={200: s.CustomerGroupOut(many=True)},
+    )
+    def get(self, request: Request) -> Response:
+        query = _valid(s.SearchQuery, request.query_params)
+        rows = CustomerGroup.objects.order_by("name", "id")
+        if query.get("q"):
+            rows = rows.filter(name__icontains=query["q"])
+        paginator = SmallListPagination()
+        page = paginator.paginate_queryset(rows, request, view=self) or []
+        return paginator.get_paginated_response(s.CustomerGroupOut(page, many=True).data)
+
+    @extend_schema(
+        operation_id="customer_groups_create",
+        request=s.CustomerGroupIn,
+        responses={201: s.CustomerGroupOut},
+    )
+    def post(self, request: Request) -> Response:
+        data = _valid(s.CustomerGroupIn, request.data)
+        with _errors():
+            group = services.save_customer_group(_who(request), data)
+        return Response(s.CustomerGroupOut(group).data, status=status.HTTP_201_CREATED)
+
+
+@extend_schema(tags=["customers"])
+class CustomerGroupView(_GroupView):
+    @extend_schema(operation_id="customer_groups_get", responses={200: s.CustomerGroupOut})
+    def get(self, request: Request, group_id: UUID) -> Response:
+        return Response(s.CustomerGroupOut(_get(CustomerGroup.objects.all(), group_id)).data)
+
+    @extend_schema(
+        operation_id="customer_groups_update",
+        request=s.CustomerGroupIn,
+        responses={200: s.CustomerGroupOut},
+    )
+    def patch(self, request: Request, group_id: UUID) -> Response:
+        group = _get(CustomerGroup.objects.all(), group_id)
+        data = _valid(s.CustomerGroupIn, request.data, partial=True)
+        with _errors():
+            services.save_customer_group(_who(request), data, group)
+        return Response(s.CustomerGroupOut(group).data)
+
+    @extend_schema(operation_id="customer_groups_delete", responses={204: None})
+    def delete(self, request: Request, group_id: UUID) -> Response:
+        group = _get(CustomerGroup.objects.all(), group_id)
+        with _errors():
+            services.delete_customer_group(_who(request), group)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+def _group_prices(group: CustomerGroup) -> list[dict[str, Any]]:
+    rows = (
+        GroupPrice.objects.filter(customer_group=group)
+        .select_related("variant__product")
+        .order_by("variant__product__name", "variant__sku")
+    )
+    return [
+        {
+            "variant": {
+                "id": r.variant.id,
+                "sku": r.variant.sku,
+                "name": r.variant.name,
+                "product_id": r.variant.product_id,
+                "product_name": r.variant.product.name,
+            },
+            "price": r.price,
+        }
+        for r in rows
+    ]
+
+
+@extend_schema(tags=["customers"])
+class CustomerGroupPricesView(_GroupView):
+    @extend_schema(
+        operation_id="customer_groups_prices_get", responses={200: s.GroupPriceOut(many=True)}
+    )
+    def get(self, request: Request, group_id: UUID) -> Response:
+        group = _get(CustomerGroup.objects.all(), group_id)
+        return Response(s.GroupPriceOut(_group_prices(group), many=True).data)
+
+    @extend_schema(
+        operation_id="customer_groups_prices_put",
+        request=s.GroupPricesIn,
+        responses={200: s.GroupPricesOut},
+    )
+    def put(self, request: Request, group_id: UUID) -> Response:
+        group = _get(CustomerGroup.objects.all(), group_id)
+        prices = [dict(p) for p in _valid(s.GroupPricesIn, request.data)["prices"]]
+        with _errors():
+            services.set_group_prices(_who(request), group, prices)
+        return Response(s.GroupPricesOut({"prices": _group_prices(group)}).data)

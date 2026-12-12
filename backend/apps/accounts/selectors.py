@@ -20,7 +20,7 @@ from apps.accounts.models import (
     Shop,
     ShopType,
 )
-from apps.accounts.presets import APPROVAL_CODES
+from apps.accounts.presets import APPROVAL_CODES, BASE_SETTINGS
 from apps.core.tenancy import set_shop_context
 
 
@@ -73,6 +73,19 @@ def allowed_branches(membership: Membership) -> list[Branch]:
         allowed = MembershipBranch.objects.filter(membership=membership).values("branch_id")
         branches = branches.filter(id__in=allowed)
     return list(branches.order_by("code"))
+
+
+def may_use_branch(membership_id: UUID, branch_id: UUID) -> bool:
+    """Whether the member may work with this branch's data (an active branch they are allowed
+    in). Needs the membership's shop in the context."""
+    membership = Membership.objects.get(id=membership_id)
+    return any(b.id == branch_id for b in allowed_branches(membership))
+
+
+def shop_setting(shop_id: UUID, key: str) -> Any:
+    """One shop setting (API.md settings.get): the shop's own value, or the starting value."""
+    own = Shop.objects.filter(id=shop_id).values_list("settings", flat=True).first() or {}
+    return own.get(key, BASE_SETTINGS[key])
 
 
 def membership_choices(user_id: UUID) -> list[dict[str, Any]]:

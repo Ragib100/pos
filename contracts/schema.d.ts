@@ -329,6 +329,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/branch-variants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["branch_variants_list"];
+        put: operations["branch_variants_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/branches": {
         parameters: {
             query?: never;
@@ -461,6 +477,61 @@ export interface paths {
         head?: never;
         /** @description GET needs catalog.view, any change catalog.manage. */
         patch: operations["conversions_update"];
+        trace?: never;
+    };
+    "/api/v1/customer-groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Reads need customer.view, changes customer.manage. */
+        get: operations["customer_groups_list"];
+        put?: never;
+        /** @description Reads need customer.view, changes customer.manage. */
+        post: operations["customer_groups_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/customer-groups/{group_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Reads need customer.view, changes customer.manage. */
+        get: operations["customer_groups_get"];
+        put?: never;
+        post?: never;
+        /** @description Reads need customer.view, changes customer.manage. */
+        delete: operations["customer_groups_delete"];
+        options?: never;
+        head?: never;
+        /** @description Reads need customer.view, changes customer.manage. */
+        patch: operations["customer_groups_update"];
+        trace?: never;
+    };
+    "/api/v1/customer-groups/{group_id}/prices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Reads need customer.view, changes customer.manage. */
+        get: operations["customer_groups_prices_get"];
+        /** @description Reads need customer.view, changes customer.manage. */
+        put: operations["customer_groups_prices_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/health/live": {
@@ -1433,6 +1504,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/variants/lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description The till's search and scan box (FR-S-01): a few sellable variants with everything the
+         *     cart needs, priced for this branch and customer.
+         */
+        get: operations["variants_lookup"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1546,6 +1637,31 @@ export interface components {
             bin_number: string;
             status: string;
         };
+        BranchVariantIn: {
+            /** Format: uuid */
+            branch_id: string;
+            /** Format: uuid */
+            variant_id: string;
+            /**
+             * Format: decimal
+             * @description Null = use the default price
+             */
+            sale_price?: string | null;
+            /** Format: decimal */
+            min_stock?: string;
+            is_active?: boolean;
+        };
+        BranchVariantOut: {
+            /** Format: uuid */
+            variant_id: string;
+            /** Format: uuid */
+            branch_id: string;
+            /** Format: decimal */
+            sale_price: string | null;
+            /** Format: decimal */
+            min_stock: string;
+            is_active: boolean;
+        };
         BrandIn: {
             name: string;
         };
@@ -1647,6 +1763,18 @@ export interface components {
         CurrentShiftOut: {
             shift: components["schemas"]["ShiftOut"] | null;
         };
+        CustomerGroupIn: {
+            name: string;
+            /** Format: decimal */
+            discount_percent?: string;
+        };
+        CustomerGroupOut: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** Format: decimal */
+            discount_percent: string;
+        };
         /**
          * @description * `text` - Text
          *     * `number` - Number
@@ -1678,6 +1806,32 @@ export interface components {
             code: string;
             /** @default false */
             requires_approval: boolean;
+        };
+        GroupPriceIn: {
+            /** Format: uuid */
+            variant_id: string;
+            /** Format: decimal */
+            price: string;
+        };
+        GroupPriceOut: {
+            variant: components["schemas"]["GroupPriceVariantOut"];
+            /** Format: decimal */
+            price: string;
+        };
+        GroupPriceVariantOut: {
+            /** Format: uuid */
+            id: string;
+            sku: string;
+            name: string;
+            /** Format: uuid */
+            product_id: string;
+            product_name: string;
+        };
+        GroupPricesIn: {
+            prices: components["schemas"]["GroupPriceIn"][];
+        };
+        GroupPricesOut: {
+            prices: components["schemas"]["GroupPriceOut"][];
         };
         HealthLive: {
             status: string;
@@ -1738,6 +1892,67 @@ export interface components {
             needs_context: boolean;
             /** @description Native clients only */
             token?: string;
+        };
+        LookupOut: {
+            /** Format: uuid */
+            variant_id: string;
+            /** Format: uuid */
+            product_id: string;
+            name: string;
+            name_bn: string;
+            sku: string;
+            option_values: {
+                [key: string]: string;
+            };
+            unit: components["schemas"]["LookupUnitOut"];
+            units: components["schemas"]["LookupPackOut"][];
+            /**
+             * Format: decimal
+             * @description Resolved base-unit price: customer group, then branch, then default
+             */
+            price: string;
+            price_source: components["schemas"]["PriceSourceEnum"];
+            tax: components["schemas"]["LookupTaxOut"];
+            is_weighted: boolean;
+            track_batches: boolean;
+            has_expiry: boolean;
+            /**
+             * Format: decimal
+             * @description This branch, base units; null when not tracked
+             */
+            stock_on_hand: string | null;
+            image_url: string | null;
+            /**
+             * Format: uuid
+             * @description Barcode match: the unit it stands for
+             */
+            barcode_unit_id?: string | null;
+            /**
+             * Format: decimal
+             * @description Scale barcode: decoded quantity
+             */
+            scale_quantity?: string | null;
+        };
+        LookupPackOut: {
+            /** Format: uuid */
+            unit_id: string;
+            code: string;
+            allows_decimal: boolean;
+            /** Format: decimal */
+            factor_to_base: string;
+            /** @description Decimal string: the pack's own price, or the base price times the factor */
+            price: string;
+        };
+        LookupTaxOut: {
+            /** Format: decimal */
+            rate_percent: string;
+            is_inclusive: boolean;
+        };
+        LookupUnitOut: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            allows_decimal: boolean;
         };
         LoyaltyRule: {
             /**
@@ -1879,6 +2094,11 @@ export interface components {
             /** Format: decimal */
             sale_price?: string | null;
         };
+        PatchedCustomerGroupIn: {
+            name?: string;
+            /** Format: decimal */
+            discount_percent?: string;
+        };
         PatchedMemberUpdate: {
             /** Format: uuid */
             role_id?: string;
@@ -2012,6 +2232,13 @@ export interface components {
         PinRequest: {
             pin: string;
         };
+        /**
+         * @description * `group` - group
+         *     * `branch` - branch
+         *     * `default` - default
+         * @enum {string}
+         */
+        PriceSourceEnum: "group" | "branch" | "default";
         ProductCreate: {
             /** Format: uuid */
             category_id?: string | null;
@@ -3042,6 +3269,54 @@ export interface operations {
             };
         };
     };
+    branch_variants_list: {
+        parameters: {
+            query: {
+                branch_id: string;
+                product_id?: string;
+                variant_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BranchVariantOut"][];
+                };
+            };
+        };
+    };
+    branch_variants_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BranchVariantIn"];
+                "application/x-www-form-urlencoded": components["schemas"]["BranchVariantIn"];
+                "multipart/form-data": components["schemas"]["BranchVariantIn"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BranchVariantOut"];
+                };
+            };
+        };
+    };
     branches_list: {
         parameters: {
             query?: {
@@ -3352,6 +3627,168 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ConversionOut"];
+                };
+            };
+        };
+    };
+    customer_groups_list: {
+        parameters: {
+            query?: {
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerGroupOut"][];
+                };
+            };
+        };
+    };
+    customer_groups_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomerGroupIn"];
+                "application/x-www-form-urlencoded": components["schemas"]["CustomerGroupIn"];
+                "multipart/form-data": components["schemas"]["CustomerGroupIn"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerGroupOut"];
+                };
+            };
+        };
+    };
+    customer_groups_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                group_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerGroupOut"];
+                };
+            };
+        };
+    };
+    customer_groups_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                group_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    customer_groups_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                group_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedCustomerGroupIn"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedCustomerGroupIn"];
+                "multipart/form-data": components["schemas"]["PatchedCustomerGroupIn"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerGroupOut"];
+                };
+            };
+        };
+    };
+    customer_groups_prices_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                group_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupPriceOut"][];
+                };
+            };
+        };
+    };
+    customer_groups_prices_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                group_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GroupPricesIn"];
+                "application/x-www-form-urlencoded": components["schemas"]["GroupPricesIn"];
+                "multipart/form-data": components["schemas"]["GroupPricesIn"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupPricesOut"];
                 };
             };
         };
@@ -5095,6 +5532,32 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ConversionOut"];
+                };
+            };
+        };
+    };
+    variants_lookup: {
+        parameters: {
+            query?: {
+                barcode?: string;
+                /** @description Prices use this customer's group (customer group price first) */
+                customer_id?: string;
+                limit?: number;
+                q?: string;
+                variant_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LookupOut"][];
                 };
             };
         };
