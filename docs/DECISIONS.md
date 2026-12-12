@@ -1214,6 +1214,35 @@ A record of the choices that shape the system, with the reasons, so they are not
 
 ---
 
+## D-090: The sale transaction, bill arithmetic and what B1-05 leaves for later
+**Status:** Accepted (Ragib, B1-05). Builds on D-026, D-032, D-037, D-042, D-047, D-049, D-052, D-060 and D-089. The VAT parts still wait for the accountant (gate G8).
+
+**Decision:**
+- **One transaction per completed sale:** the sale row, its lines with their snapshots (name, SKU, unit, `unit_factor`, `base_quantity`, price, tax type and rates, cost), the payments, the stock movements (`inventory.post_sale`, D-089) and the bill number (`next_number(branch, "bill", register)`, D-049). Shift totals are not cached: `sales.selectors.shift_totals` (registered in `SHIFT_TOTALS_STEPS`) sums the shift's sales and payments, so they always agree with them.
+- **Bill arithmetic** lives in one pure module, `apps/sales/bill.py`, with the one VAT rounding function `round_bill_vat` that returns and voids must never call again:
+  - line amount = unit price x quantity, half up to the paisa (a pack price may be the base price times the factor, not rounded before this);
+  - less the line's manual discount, then its share of the bill discount (spread in proportion to the line amounts; the last line takes what rounding leaves);
+  - VAT-exclusive: SD = amount x SD rate, VAT = (amount + SD) x VAT rate; VAT-inclusive: VAT extracted first, then SD. Each line keeps two decimals; no VAT for `turnover_tax` and `exempt` shops;
+  - the service charge is charged on the lines' amounts without VAT and SD, and its VAT (at the shop's `tax.default_vat_percent`) joins the lines' VAT;
+  - the bill's VAT total is rounded once, half up to a whole taka.
+  - **Where the rounding difference lands:** when any VAT is added on top of a price (exclusive lines or a service charge), the customer pays the rounded VAT: grand total = inclusive lines + exclusive lines with their SD + service charge + (rounded VAT − the inclusive lines' VAT). When every price includes VAT (MRP goods), the customer pays the shelf price and the difference stays in the shop's revenue (the recorded VAT is the rounded one).
+  - `subtotal` is the sum of price x quantity before any discount; `discount_total` is every discount; so subtotal − discount_total is what the lines charge before added taxes.
+- **Worked examples** (15% VAT; unit tests in `sales/tests/unit/test_bill.py`):
+  1. VAT-exclusive: 3 x 33.33 and 1 x 10.10. Line VAT 15.00 (14.9985) and 1.52 (1.515); sum 16.52, rounded 17.00. Grand total 99.99 + 10.10 + 17.00 = 127.09. The customer pays the 0.48.
+  2. VAT-inclusive (MRP 100.00): VAT inside = 100 x 15 / 115 = 13.04, rounded 13.00. The customer pays 100.00; the shop's revenue without VAT is 87.00, not 86.96.
+  3. Mixed: MRP 100.00 and 10.10 exclusive. VAT 13.04 + 1.52 = 14.56, rounded 15.00. Grand total 100.00 + 10.10 + (15.00 − 13.04) = 112.06.
+  4. Per bill, not per line: two items of 3.00 exclusive. Each line's VAT is 0.45; the bill's is 0.90, rounded 1.00 (per line it would have been 0).
+- **Payments** must add up to the grand total exactly; `PAYMENT_NOT_COMPLETE` when short. Change comes only from cash `tendered` (`change_given` = tendered − amount). Card and MFS need `transaction_ref` and `confirmed: true` and are saved `verified` (D-042).
+- **Idempotency:** a repeated `client_request_id` returns the first sale (200); two retries racing are decided by the unique index. `sales.complete` locks the sale and returns it unchanged if it is already completed.
+- **Held bills** have no number, no sold time and no stock. They keep the prices, discounts and approval of the moment they were held; completing one on another register moves it to that register's shift and cashier. A held bill can be changed or discarded only in its own branch.
+- **Manual discounts:** the limit is the role's `max_discount_percent` with `sale.discount` (0 without it, none for owners), checked on all manual discounts together against the bill before them (D-052). Over it needs a `discount_over_limit` approval. A price override needs `sale.price_override`.
+- **Void:** a completed sale whose shift is still open, with a reason. It needs a `void_sale` approval for that sale unless the role holds `sale.void` without `requires_approval` (managers, owners), so `approval_id` is optional in the API. It writes `reverse_sale` and one `out` payment per `in` payment (not the failed ones) on the sale's shift; nothing is deleted.
+- **Failed payment** (`payments.update`): only a `verified` card or MFS payment, with a `payment_failed` approval. It becomes a loss on the payment's shift (`failed_payments`, left out of `by_payment_method`) until customers exist; then B1-08 moves it to the customer's due when one is attached.
+- **Shift totals:** sales count every completed bill of the shift, voided ones too, and voids are counted again in `voids_count` and `voids_total`; VAT counts bills not voided; each method's total is money in less money out.
+- **Left for later tasks:** `customer_id` (refused until B2-08; then it prices with the customer's group and gets its foreign key), coupons (`COUPON_INVALID` until B1-11), promotions and `sale_promotions` (B1-11), credit, gift card, loyalty and store-credit payments (B1-08), `payments.sale_return_id` (B1-09). Shops get cash, card, bKash, Nagad and Rocket as their payment methods (`SHOP_CREATED_STEPS`).
+
+---
+
 ## Open items (not yet decided)
 
 Tracked in `REQUIREMENTS.md`, section 11, and in `PLAN.md`, section 3. Still open: the accountant's confirmation of the VAT model (gate G8, before M2: D-026, D-047, D-054, D-060), and the result of the real-printer test in final testing (M14, D-059).

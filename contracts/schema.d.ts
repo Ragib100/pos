@@ -824,6 +824,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/payment-methods": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["payment_methods_list"];
+        put?: never;
+        post: operations["payment_methods_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/payment-methods/{method_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["payment_methods_update"];
+        trace?: never;
+    };
+    "/api/v1/payments/{payment_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["payments_update"];
+        trace?: never;
+    };
     "/api/v1/permissions": {
         parameters: {
             query?: never;
@@ -1235,6 +1283,86 @@ export interface paths {
          *     a method without a code needs only a shop context.
          */
         patch: operations["roles_update"];
+        trace?: never;
+    };
+    "/api/v1/sales": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["sales_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales/{sale_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["sales_update_held"];
+        post?: never;
+        delete: operations["sales_discard_held"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales/{sale_id}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["sales_complete"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales/{sale_id}/void": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["sales_void"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["sales_preview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/settings": {
@@ -1973,6 +2101,16 @@ export interface components {
             id: string;
             name: string;
         };
+        BuyerIn: {
+            name?: string;
+            address?: string;
+            bin?: string;
+        };
+        BuyerOut: {
+            name: string;
+            address: string;
+            bin: string;
+        };
         CashMoveOut: {
             /** Format: uuid */
             id: string;
@@ -2011,6 +2149,19 @@ export interface components {
             current_password: string;
             new_password: string;
         };
+        /**
+         * @description * `cash` - cash
+         *     * `card` - card
+         *     * `bkash` - bkash
+         *     * `nagad` - nagad
+         *     * `rocket` - rocket
+         *     * `credit` - credit
+         *     * `gift_card` - gift_card
+         *     * `loyalty` - loyalty
+         *     * `store_credit` - store_credit
+         * @enum {string}
+         */
+        CodeEnum: "cash" | "card" | "bkash" | "nagad" | "rocket" | "credit" | "gift_card" | "loyalty" | "store_credit";
         ComboItemIn: {
             /** Format: uuid */
             component_variant_id: string;
@@ -2152,6 +2303,31 @@ export interface components {
          * @enum {string}
          */
         DirectionEnum: "in" | "out";
+        DiscountIn: {
+            type: components["schemas"]["TypeEnum"];
+            /** Format: decimal */
+            value: string;
+        };
+        FailedPaymentOut: {
+            /** Format: uuid */
+            id: string;
+            /** @description The method's code */
+            method: string;
+            direction: string;
+            /** Format: decimal */
+            amount: string;
+            /** Format: decimal */
+            tendered: string | null;
+            transaction_ref: string;
+            verification_status: string;
+            /** Format: date-time */
+            paid_at: string;
+            /** Format: uuid */
+            sale_id: string | null;
+            /** Format: date-time */
+            failed_at: string | null;
+            failure_reason: string;
+        };
         GeneratedBarcodeOut: {
             barcode: string;
         };
@@ -2544,6 +2720,19 @@ export interface components {
         PatchedModulesRequest: {
             enabled_modules?: components["schemas"]["Modules"];
         };
+        PatchedPaymentFailIn: {
+            verification_status?: components["schemas"]["VerificationStatusEnum"];
+            reason?: string;
+            /** Format: uuid */
+            approval_id?: string;
+        };
+        PatchedPaymentMethodPatch: {
+            code?: components["schemas"]["CodeEnum"];
+            name?: string;
+            name_bn?: string;
+            requires_reference?: boolean;
+            is_active?: boolean;
+        };
         PatchedProductUpdate: {
             /** Format: uuid */
             category_id?: string | null;
@@ -2655,6 +2844,61 @@ export interface components {
             scale_plu?: string | null;
             status?: components["schemas"]["ActiveInactiveStatusEnum"];
         };
+        PaymentIn: {
+            /** Format: uuid */
+            payment_method_id: string;
+            /** Format: decimal */
+            amount: string;
+            /**
+             * Format: decimal
+             * @description Cash handed over (cash only)
+             */
+            tendered?: string | null;
+            transaction_ref?: string;
+            /**
+             * @description Card or MFS: the cashier checked the slip
+             * @default false
+             */
+            confirmed: boolean;
+            /** @description Gift cards come with B1-08 */
+            gift_card_code?: string;
+            /**
+             * Format: decimal
+             * @description Loyalty comes with B1-08
+             */
+            points?: string | null;
+        };
+        PaymentMethodIn: {
+            code: components["schemas"]["CodeEnum"];
+            name: string;
+            name_bn?: string;
+            requires_reference?: boolean;
+            is_active?: boolean;
+        };
+        PaymentMethodOut: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            name: string;
+            name_bn: string;
+            requires_reference: boolean;
+            is_active: boolean;
+        };
+        PaymentOut: {
+            /** Format: uuid */
+            id: string;
+            /** @description The method's code */
+            method: string;
+            direction: string;
+            /** Format: decimal */
+            amount: string;
+            /** Format: decimal */
+            tendered: string | null;
+            transaction_ref: string;
+            verification_status: string;
+            /** Format: date-time */
+            paid_at: string;
+        };
         PermissionOut: {
             code: string;
             description: string;
@@ -2670,6 +2914,58 @@ export interface components {
         };
         PinRequest: {
             pin: string;
+        };
+        PreviewIn: {
+            lines: components["schemas"]["SaleLineIn"][];
+            /** Format: uuid */
+            customer_id?: string | null;
+            coupon_code?: string;
+            bill_discount?: components["schemas"]["DiscountIn"] | null;
+        };
+        PreviewLineOut: {
+            /** Format: uuid */
+            variant_id: string;
+            name: string;
+            name_bn: string;
+            sku: string;
+            unit: components["schemas"]["UnitRef"];
+            /** Format: decimal */
+            quantity: string;
+            /** Format: decimal */
+            unit_price: string;
+            /** Format: decimal */
+            discount_amount: string;
+            tax_type: string;
+            /** Format: decimal */
+            sd_percent: string;
+            /** Format: decimal */
+            sd_amount: string;
+            /** Format: decimal */
+            tax_rate_percent: string;
+            /** Format: decimal */
+            tax_amount: string;
+            /** Format: decimal */
+            line_total: string;
+            /** @description B1-11 */
+            promotions: {
+                [key: string]: unknown;
+            }[];
+        };
+        PreviewOut: {
+            /** Format: decimal */
+            subtotal: string;
+            /** Format: decimal */
+            discount_total: string;
+            /** Format: decimal */
+            sd_total: string;
+            /** Format: decimal */
+            tax_total: string;
+            /** Format: decimal */
+            service_charge: string;
+            /** Format: decimal */
+            grand_total: string;
+            lines: components["schemas"]["PreviewLineOut"][];
+            warnings: components["schemas"]["Warning"][];
         };
         /**
          * @description * `group` - group
@@ -2751,6 +3047,11 @@ export interface components {
         ReasonRequest: {
             reason: string;
         };
+        Ref: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
         RegisterCreated: {
             /** Format: uuid */
             id: string;
@@ -2797,6 +3098,138 @@ export interface components {
             /** Format: decimal */
             max_discount_percent: string;
             permissions: components["schemas"]["Grant"][];
+        };
+        SaleCompleteIn: {
+            payments: components["schemas"]["PaymentIn"][];
+            /** Format: uuid */
+            approval_id?: string | null;
+        };
+        SaleCreateIn: {
+            lines: components["schemas"]["SaleLineIn"][];
+            /** Format: uuid */
+            customer_id?: string | null;
+            coupon_code?: string;
+            bill_discount?: components["schemas"]["DiscountIn"] | null;
+            client_request_id: string;
+            status: components["schemas"]["SaleCreateInStatusEnum"];
+            buyer?: components["schemas"]["BuyerIn"] | null;
+            payments?: components["schemas"]["PaymentIn"][];
+            note?: string;
+            /**
+             * Format: uuid
+             * @description When a discount is over the role's limit
+             */
+            approval_id?: string | null;
+        };
+        /**
+         * @description * `completed` - completed
+         *     * `held` - held
+         * @enum {string}
+         */
+        SaleCreateInStatusEnum: "completed" | "held";
+        SaleLineIn: {
+            /** Format: uuid */
+            variant_id: string;
+            /** Format: uuid */
+            unit_id: string;
+            /** Format: decimal */
+            quantity: string;
+            /** Format: uuid */
+            batch_id?: string | null;
+            discount?: components["schemas"]["DiscountIn"] | null;
+            /**
+             * Format: decimal
+             * @description Only with sale.price_override
+             */
+            unit_price?: string | null;
+        };
+        SaleLineOut: {
+            /** Format: uuid */
+            variant_id: string;
+            name: string;
+            name_bn: string;
+            sku: string;
+            unit: components["schemas"]["UnitRef"];
+            /** Format: decimal */
+            quantity: string;
+            /** Format: decimal */
+            unit_price: string;
+            /** Format: decimal */
+            discount_amount: string;
+            tax_type: string;
+            /** Format: decimal */
+            sd_percent: string;
+            /** Format: decimal */
+            sd_amount: string;
+            /** Format: decimal */
+            tax_rate_percent: string;
+            /** Format: decimal */
+            tax_amount: string;
+            /** Format: decimal */
+            line_total: string;
+            /** @description B1-11 */
+            promotions: {
+                [key: string]: unknown;
+            }[];
+            /** Format: uuid */
+            id: string;
+            batch: components["schemas"]["BatchRef"] | null;
+        };
+        SaleOut: {
+            /** Format: decimal */
+            subtotal: string;
+            /** Format: decimal */
+            discount_total: string;
+            /** Format: decimal */
+            sd_total: string;
+            /** Format: decimal */
+            tax_total: string;
+            /** Format: decimal */
+            service_charge: string;
+            /** Format: decimal */
+            grand_total: string;
+            /** Format: uuid */
+            id: string;
+            bill_no: string | null;
+            status: string;
+            branch: components["schemas"]["Ref"];
+            register: components["schemas"]["Ref"];
+            /** Format: uuid */
+            shift_id: string;
+            cashier: components["schemas"]["Ref"];
+            customer: components["schemas"]["Ref"] | null;
+            lines: components["schemas"]["SaleLineOut"][];
+            /** Format: decimal */
+            paid_total: string;
+            /** Format: decimal */
+            change_given: string;
+            /** Format: decimal */
+            due_amount: string;
+            payments: components["schemas"]["PaymentOut"][];
+            coupon_code: string | null;
+            /** @description B1-11 */
+            promotions: {
+                [key: string]: unknown;
+            }[];
+            buyer: components["schemas"]["BuyerOut"] | null;
+            print_count: number;
+            note: string;
+            /** Format: date-time */
+            sold_at: string | null;
+            voided_by: components["schemas"]["Ref"] | null;
+            /** Format: date-time */
+            voided_at: string | null;
+            void_reason: string;
+        };
+        SaleUpdateIn: {
+            lines: components["schemas"]["SaleLineIn"][];
+            /** Format: uuid */
+            customer_id?: string | null;
+            coupon_code?: string;
+            bill_discount?: components["schemas"]["DiscountIn"] | null;
+            note?: string;
+            /** Format: uuid */
+            approval_id?: string | null;
         };
         /** @description D-046: one weighing-scale EAN-13 format per shop. */
         ScaleBarcode: {
@@ -3048,6 +3481,12 @@ export interface components {
         TermsRequest: {
             terms_version: string;
         };
+        /**
+         * @description * `percent` - percent
+         *     * `amount` - amount
+         * @enum {string}
+         */
+        TypeEnum: "percent" | "amount";
         UnitIn: {
             code: string;
             name: string;
@@ -3061,6 +3500,11 @@ export interface components {
             name: string;
             name_bn: string;
             allows_decimal: boolean;
+        };
+        UnitRef: {
+            /** Format: uuid */
+            id: string;
+            code: string;
         };
         UserOut: {
             /** Format: uuid */
@@ -3137,6 +3581,23 @@ export interface components {
          * @enum {string}
          */
         VatRegimeEnum: "standard" | "reduced_no_credit" | "turnover_tax" | "exempt";
+        /**
+         * @description * `failed` - failed
+         * @enum {string}
+         */
+        VerificationStatusEnum: "failed";
+        VoidIn: {
+            reason: string;
+            /**
+             * Format: uuid
+             * @description Needed unless the role holds sale.void without approval
+             */
+            approval_id?: string | null;
+        };
+        Warning: {
+            code: string;
+            message: string;
+        };
         /** @description The frozen snapshot plus what a printout needs (shop, branch, register, cashier, times). */
         ZReportOut: {
             /** Format: uuid */
@@ -4800,6 +5261,106 @@ export interface operations {
             };
         };
     };
+    payment_methods_list: {
+        parameters: {
+            query?: {
+                is_active?: boolean | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentMethodOut"][];
+                };
+            };
+        };
+    };
+    payment_methods_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaymentMethodIn"];
+                "application/x-www-form-urlencoded": components["schemas"]["PaymentMethodIn"];
+                "multipart/form-data": components["schemas"]["PaymentMethodIn"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentMethodOut"];
+                };
+            };
+        };
+    };
+    payment_methods_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                method_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedPaymentMethodPatch"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedPaymentMethodPatch"];
+                "multipart/form-data": components["schemas"]["PatchedPaymentMethodPatch"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentMethodOut"];
+                };
+            };
+        };
+    };
+    payments_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                payment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedPaymentFailIn"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedPaymentFailIn"];
+                "multipart/form-data": components["schemas"]["PatchedPaymentFailIn"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FailedPaymentOut"];
+                };
+            };
+        };
+    };
     permissions_list: {
         parameters: {
             query?: never;
@@ -5570,6 +6131,166 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RoleOut"];
+                };
+            };
+        };
+    };
+    sales_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaleCreateIn"];
+                "application/x-www-form-urlencoded": components["schemas"]["SaleCreateIn"];
+                "multipart/form-data": components["schemas"]["SaleCreateIn"];
+            };
+        };
+        responses: {
+            /** @description Repeated client_request_id */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SaleOut"];
+                };
+            };
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SaleOut"];
+                };
+            };
+        };
+    };
+    sales_update_held: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sale_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaleUpdateIn"];
+                "application/x-www-form-urlencoded": components["schemas"]["SaleUpdateIn"];
+                "multipart/form-data": components["schemas"]["SaleUpdateIn"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SaleOut"];
+                };
+            };
+        };
+    };
+    sales_discard_held: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sale_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    sales_complete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sale_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaleCompleteIn"];
+                "application/x-www-form-urlencoded": components["schemas"]["SaleCompleteIn"];
+                "multipart/form-data": components["schemas"]["SaleCompleteIn"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SaleOut"];
+                };
+            };
+        };
+    };
+    sales_void: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sale_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VoidIn"];
+                "application/x-www-form-urlencoded": components["schemas"]["VoidIn"];
+                "multipart/form-data": components["schemas"]["VoidIn"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SaleOut"];
+                };
+            };
+        };
+    };
+    sales_preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreviewIn"];
+                "application/x-www-form-urlencoded": components["schemas"]["PreviewIn"];
+                "multipart/form-data": components["schemas"]["PreviewIn"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreviewOut"];
                 };
             };
         };

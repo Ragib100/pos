@@ -11,16 +11,21 @@ from apps.catalog.models import (
     GroupPrice,
     Product,
     ProductVariant,
+    TaxRate,
     Unit,
+    UnitConversion,
 )
 from apps.catalog.selectors import (
+    NO_TAX,
     Price,
+    SaleTax,
     ScaleCode,
     decode_scale_barcode,
     ean13_valid,
     pick_price,
     resolve_price,
     resolve_prices,
+    sale_variants,
     scale_quantity,
     unit_price,
 )
@@ -150,3 +155,68 @@ class ResolvePricesTests(TenantTestCase):
     def test_another_shops_variant_is_unknown(self) -> None:
         self.use_shops(self.shop_b)
         self.assertIsNone(resolve_price(self.tea.id, None))
+
+
+@tag("unit")
+class SaleVariantTests(TenantTestCase):
+    """`sale_variants` (B1-05): what a sale line snapshots (rule 7, D-039, D-060)."""
+
+    def setUp(self) -> None:
+        self.use_shops(self.shop_a)
+        self.branch = Branch.objects.create(shop_id=self.shop_a.id, code="A1", name="Main")
+        self.pcs = Unit.objects.create(shop_id=self.shop_a.id, code="pcs", name="Piece")
+        box = Unit.objects.create(shop_id=self.shop_a.id, code="box", name="Box")
+        self.tax = TaxRate.objects.create(
+            shop_id=self.shop_a.id,
+            name="VAT",
+            tax_type="standard",
+            rate_percent=D("15"),
+            sd_percent=D("5"),
+            is_inclusive=True,
+        )
+        product = Product.objects.create(
+            shop_id=self.shop_a.id,
+            base_unit=self.pcs,
+            tax_rate=self.tax,
+            name="Soap",
+            name_bn="সাবান",
+            product_type="simple",
+        )
+        self.soap = ProductVariant.objects.create(
+            shop_id=self.shop_a.id, product=product, sku="SOAP", name="Rose", sale_price=D("40")
+        )
+        UnitConversion.objects.create(
+            shop_id=self.shop_a.id,
+            variant=self.soap,
+            unit=box,
+            factor_to_base=D("12"),
+            sale_price=D("450"),
+        )
+        self.box = box
+
+    def test_snapshot_facts(self) -> None:
+        v = sale_variants([self.soap.id], self.branch.id)[self.soap.id]
+        self.assertEqual(
+            (v.name, v.name_bn, v.sku, v.sellable), ("Soap - Rose", "সাবান", "SOAP", True)
+        )
+        self.assertEqual(v.tax, SaleTax("standard", D("15"), D("5"), True))
+        self.assertEqual(v.units[self.pcs.id].factor_to_base, D("1"))
+        self.assertEqual(
+            (v.units[self.box.id].factor_to_base, v.units[self.box.id].pack_price),
+            (D("12"), D("450")),
+        )
+        self.assertEqual(v.price, Price(D("40"), "default"))
+
+    def test_switched_off_at_the_branch_is_not_sellable(self) -> None:
+        BranchVariant.objects.create(
+            shop_id=self.shop_a.id, branch=self.branch, variant=self.soap, is_active=False
+        )
+        self.assertFalse(sale_variants([self.soap.id], self.branch.id)[self.soap.id].sellable)
+
+    def test_no_tax_rate_is_zero_rated(self) -> None:
+        Product.objects.filter(id=self.soap.product_id).update(tax_rate=None)
+        self.assertEqual(sale_variants([self.soap.id], self.branch.id)[self.soap.id].tax, NO_TAX)
+
+    def test_another_shop_sees_nothing(self) -> None:
+        self.use_shops(self.shop_b)
+        self.assertEqual(sale_variants([self.soap.id], self.branch.id), {})
