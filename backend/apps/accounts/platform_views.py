@@ -11,8 +11,9 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts import selectors, services
+from apps.accounts.admin_serializers import ShopTypeOut, ShopTypeUpdate
 from apps.accounts.middleware import client_ip
-from apps.accounts.models import Shop
+from apps.accounts.models import Shop, ShopType
 from apps.accounts.permissions import IsPlatformAdmin
 from apps.accounts.serializers import (
     OwnerMembershipOut,
@@ -274,3 +275,41 @@ class PlatformUnlockUserView(_PlatformView):
         except services.NotFound:
             raise _not_found("No user with this phone.") from None
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+# ---- Shop types (presets, B2-01) ------------------------------------------------------------
+
+
+@extend_schema(tags=TAGS)
+class PlatformShopTypesView(_PlatformView):
+    @extend_schema(
+        operation_id="platform_shop_types_list",
+        summary="Shop-type presets",
+        responses={200: ShopTypeOut(many=True)},
+    )
+    def get(self, request: Request) -> Response:
+        return Response(ShopTypeOut(ShopType.objects.order_by("code"), many=True).data)
+
+
+@extend_schema(tags=TAGS)
+class PlatformShopTypeView(_PlatformView):
+    @extend_schema(
+        operation_id="platform_shop_types_update",
+        summary="Change a preset; it applies to shops created afterwards",
+        request=ShopTypeUpdate,
+        responses={200: ShopTypeOut},
+    )
+    def patch(self, request: Request, shop_type_id: UUID) -> Response:
+        shop_type = ShopType.objects.filter(id=shop_type_id).first()
+        if shop_type is None:
+            raise _not_found("No such shop type.")
+        body = ShopTypeUpdate(data=request.data, partial=True)
+        body.is_valid(raise_exception=True)
+        changes = dict(body.validated_data)
+        if "default_modules" in changes:
+            changes["default_modules"] = {
+                **shop_type.default_modules,
+                **dict(changes["default_modules"]),
+            }
+        services.update_shop_type(request.user, shop_type, changes)
+        return Response(ShopTypeOut(shop_type).data)

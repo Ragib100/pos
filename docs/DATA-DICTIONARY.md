@@ -69,7 +69,7 @@ Companion to `ER-DIAGRAM.md`. For each of the **73 tables** it explains **why th
 | name | text | Display name |
 | default_modules | jsonb | Feature flags turned on by default (batch/expiry, variants, weighted items) |
 | default_attributes | jsonb | Starter custom product fields for this type |
-| default_settings | jsonb | Starter tax, unit and receipt settings |
+| default_settings | jsonb | Starting shop settings copied to new shops (`return_days`, `stock_policy` and the rest, D-082), plus catalog defaults (`units`, `tax`) for the catalog's shop-created step |
 
 ## 1.3 `shops`
 **Why:** The **tenant**. Everything the business owns (products, customers, suppliers, sales) belongs to one shop. Holds the shop's identity, legal info and feature configuration.

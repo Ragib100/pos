@@ -41,7 +41,7 @@ class AuthApiTestCase(TenantTestCase):
         self.owner_a = Role.objects.create(shop_id=self.shop_a.id, name="Owner", is_owner=True)
         self.cashier_a = Role.objects.create(shop_id=self.shop_a.id, name="Cashier")
         self.owner_b = Role.objects.create(shop_id=self.shop_b.id, name="Owner", is_owner=True)
-        sell = Permission.objects.create(code="sale.create", description="Sell")
+        sell = Permission.objects.get(code="sale.create")
         RolePermission.objects.create(shop_id=self.shop_a.id, role=self.owner_a, permission=sell)
         self.a1 = Branch.objects.create(shop_id=self.shop_a.id, code="A1", name="Main")
         self.a2 = Branch.objects.create(shop_id=self.shop_a.id, code="A2", name="Second")

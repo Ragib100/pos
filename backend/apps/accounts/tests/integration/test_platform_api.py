@@ -71,11 +71,18 @@ class PlatformShopTests(PlatformTestCase):
         self.assertEqual(response.data["owners_count"], 1)
         shop_id = response.data["id"]
         set_shop_context([shop_id])
-        role = Role.objects.get(shop_id=shop_id)
-        self.assertTrue(role.is_owner and role.is_system)
+        roles = {r.name: r for r in Role.objects.filter(shop_id=shop_id)}
+        self.assertEqual(set(roles), {"Owner", "Manager", "Cashier", "Stock keeper"})
+        self.assertTrue(all(r.is_system for r in roles.values()))
+        self.assertTrue(roles["Owner"].is_owner)
+        self.assertEqual(roles["Cashier"].max_discount_percent, 0)
+        self.assertEqual(roles["Manager"].max_discount_percent, 100)
         member = Membership.objects.get(shop_id=shop_id)
         self.assertTrue(member.all_branches)
-        self.assertEqual(Shop.objects.get(id=shop_id).settings, {"return_days": 7})
+        self.assertEqual(member.role_id, roles["Owner"].id)
+        settings = Shop.objects.get(id=shop_id).settings
+        self.assertEqual(settings["return_days"], 7)  # from the type's default_settings
+        self.assertNotIn("units", settings)  # catalog defaults stay with the type
         self.assertEqual(self.audit_actions(shop_id), ["shop.create"])
         login = self.login(self.client, "01900000001")  # the new owner can sign in
         (choice,) = login.data["memberships"]  # the shop is listed; it has no branch yet

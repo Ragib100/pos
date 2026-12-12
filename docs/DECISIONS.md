@@ -94,6 +94,7 @@ A record of the choices that shape the system, with the reasons, so they are not
 | D-079 | Every shop has Bangla and English; Bangla by default | Accepted |
 | D-080 | Native login without the proxy secret; session client types | Accepted |
 | D-081 | Shop admin guards, page-number responses and member passwords | Accepted |
+| D-082 | Presets as data, default roles, shop-created steps, settings and terms version | Accepted |
 
 ---
 
@@ -1087,6 +1088,21 @@ A record of the choices that shape the system, with the reasons, so they are not
 - **`members.delete`** sets the membership to `removed` (never deleted) and revokes its sessions; removed members are hidden from the list unless `status=removed` is asked for.
 
 **Consequences:** The frontend's member form sends `password` only when it creates a new account, and shows "ask platform support" for the reset conflict.
+
+---
+
+## D-082: Presets as data, default roles, shop-created steps, settings and terms version
+**Status:** Accepted (Ragib, B2-01). Default role discount limits and the return-days rule confirmed by Ragib.
+
+**Decision:**
+- **Presets and the permission catalog are data** (rule 11, FR-CFG-01). Migration `accounts.0007` adds the 44 permission codes of API.md section 3 and the four shop types (generic, grocery, pharmacy, clothing) where they are missing, in every environment. After that the database is the source: platform admins change a type with `platform.shop_types.update`, which affects shops created afterwards. The starting contents (`apps/accounts/presets.py`) are a first version that B2-13 finalizes.
+- **A shop's settings live on the shop** (`shops.settings`, changed with `settings.update`); a new shop copies them from its type's `default_settings`. So each shop has its own return window, stock policy and so on, and the default for new shops is data too. Starting values: `return_days` 7, `stock_policy` `warn_allow` (pharmacy `block`, D-025), `idle_lock_minutes` 5 (D-043), `service_charge_percent` 0 (D-047), `loyalty_rule` one point per 100 taka paid and one point worth 1 taka (D-050), `digits` `bn`, `expiry_warning_days` 30, `scale_barcode` none (D-046), `vat_regime` `standard` and `turnover_tax_percent` 4 (D-060). Decimal settings are stored as strings (rule 4). Every change is written to `app_settings_history` and `audit_logs` (D-068).
+- **Default roles** for every new shop, all system roles (not deletable): Owner (every code), Manager (everything except `shop.settings.update`, `role.manage`, `member.manage`, `data.export` and `stock.transfer`, which is post-launch, D-025; discount limit 100%), Cashier (sell, discount within 0%, shift, customers, view catalog and stock, own sales report; `sale.void`, `return.create`, `cash.move` and `customer.credit` need a manager's approval; limit 0%), Stock keeper (catalog, stock, suppliers, purchasing, stock report). The full mapping is `DEFAULT_ROLES` in `presets.py`, from REQUIREMENTS 3.3; report scope (own branch, own shift) is applied by the reports.
+- **Shop-created steps.** The catalog part of a preset (units, tax rates, custom fields) belongs to `catalog`, which sits above `accounts` (D-034), so shop creation cannot call it. Instead `settings.SHOP_CREATED_STEPS` lists dotted paths to `step(shop_id, shop_type_code, preset_settings)`; shop creation runs them in the new shop's context, in its transaction. The catalog adds its step (handoff to BE2). The type's `default_settings` also carries those catalog defaults (`units`, `tax`), which are not shop settings.
+- **Terms version.** `settings.CURRENT_TERMS_VERSION` (environment variable `TERMS_VERSION`) is the version owners must accept (D-067). It must equal the version of the terms text bundled with the frontend. Until a shop's `terms_version` equals it, every shop-scoped call except `shop.get` and `shop.accept_terms` returns `TERMS_NOT_ACCEPTED`; `auth.me` reports `terms_accepted` the same way. Changing it makes every owner accept again.
+- **Shop logo** is not a shop column: the receipt logo comes with `receipt_templates` (B1-06).
+
+**Consequences:** A deploy that changes `TERMS_VERSION` must ship the new terms text in the frontend at the same time. Adding a permission code later needs a migration that adds it (the catalog is data).
 
 ---
 

@@ -124,7 +124,7 @@ class AuditLogApiTests(AuthApiTestCase):
         self.assertEqual(
             (refused.status_code, self.error_code(refused)), (403, "PERMISSION_DENIED")
         )
-        view = Permission.objects.create(code="audit.view", description="See the audit log")
+        view = Permission.objects.get(code="audit.view")
         RolePermission.objects.create(shop_id=self.shop_a.id, role=self.cashier_a, permission=view)
         self.assertEqual(client.get("/api/v1/audit-logs").status_code, 200)
 

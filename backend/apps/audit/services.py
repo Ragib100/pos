@@ -3,7 +3,7 @@
 from typing import Any
 from uuid import UUID
 
-from apps.audit.models import AuditLog
+from apps.audit.models import AppSettingsHistory, AuditLog
 
 
 def record(
@@ -37,4 +37,17 @@ def record(
         new_data=new_data,
         ip_address=ip_address[:45],
         device=device[:300],
+    )
+
+
+def record_setting_changes(
+    shop_id: UUID, changed_by: UUID, changes: dict[str, tuple[Any, Any]]
+) -> None:
+    """One `app_settings_history` row per changed setting: `{key: (old, new)}` (D-068).
+    Runs in the caller's transaction, with the shop in the context."""
+    AppSettingsHistory.objects.bulk_create(
+        AppSettingsHistory(
+            shop_id=shop_id, setting_key=key, old_value=old, new_value=new, changed_by_id=changed_by
+        )
+        for key, (old, new) in changes.items()
     )

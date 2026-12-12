@@ -3,6 +3,7 @@
 import hashlib
 import re
 import secrets
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from decimal import Decimal
@@ -16,6 +17,7 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
+from django.utils.module_loading import import_string
 
 from apps.accounts.models import (
     Approval,
@@ -31,6 +33,7 @@ from apps.accounts.models import (
     ShopType,
     User,
 )
+from apps.accounts.presets import BASE_SETTINGS, DEFAULT_ROLES, MODULES
 from apps.accounts.selectors import (
     DeviceRegister,
     allowed_branches,
@@ -39,7 +42,7 @@ from apps.accounts.selectors import (
     usable_membership,
     user_memberships,
 )
-from apps.audit.services import record
+from apps.audit.services import record, record_setting_changes
 from apps.core.tenancy import set_shop_context, shop_context
 
 # A password hash checked when the login name is unknown, so both cases take the same time.
@@ -504,14 +507,16 @@ def platform_create_shop(
     shop = Shop.objects.create(
         shop_type=shop_type,
         enabled_modules=dict(shop_type.default_modules),
-        settings=dict(shop_type.default_settings),
+        settings=shop_settings_from_preset(shop_type),
         **shop_fields,
     )
     _platform_context(shop.id)
+    create_default_roles(shop)
     user = _find_or_create_user(
         owner["phone"], owner.get("full_name", ""), owner.get("email"), owner.get("password")
     )
     membership = _make_owner(shop, user)
+    run_shop_created_steps(shop)
     record(
         "shop.create",
         "shop",
@@ -1071,3 +1076,135 @@ def reset_member_password(actor: Actor, membership: Membership) -> str:
     revoke_user_sessions(user)
     _audit(actor, "member.reset_password", "membership", membership.id)
     return password
+
+
+# ---- Presets, default roles, settings and terms (B2-01; D-025, D-060, D-067, D-082) ----------
+
+
+def create_default_roles(shop: Shop) -> None:
+    """The system roles every new shop gets (REQUIREMENTS 3.3, D-082); Owner comes from
+    `_owner_role`. Codes missing from the catalog are skipped."""
+    _owner_role(shop)
+    known = {p.code: p for p in Permission.objects.all()}
+    for name, max_discount, grants in DEFAULT_ROLES:
+        role, created = Role.objects.get_or_create(
+            shop=shop,
+            name=name,
+            defaults={"is_system": True, "max_discount_percent": max_discount},
+        )
+        if created:
+            RolePermission.objects.bulk_create(
+                RolePermission(
+                    shop=shop, role=role, permission=known[code], requires_approval=approval
+                )
+                for code, approval in grants
+                if code in known
+            )
+
+
+def run_shop_created_steps(shop: Shop) -> None:
+    """Run `settings.SHOP_CREATED_STEPS` for a new shop (D-082). Apps above `accounts` (the
+    catalog) register a step there instead of `accounts` importing them."""
+    preset = dict(shop.shop_type.default_settings)
+    for path in settings.SHOP_CREATED_STEPS:
+        step: Callable[[UUID, str, dict[str, Any]], None] = import_string(path)
+        step(shop.id, shop.shop_type.code, preset)
+
+
+def shop_settings_from_preset(shop_type: ShopType) -> dict[str, Any]:
+    """The shop's own settings at creation: the preset's values for the shop-setting keys only
+    (catalog defaults such as units stay with the type for the catalog's step)."""
+    preset = shop_type.default_settings
+    return {key: preset.get(key, default) for key, default in BASE_SETTINGS.items()}
+
+
+def shop_settings(shop: Shop) -> dict[str, Any]:
+    """Every setting of the shop: its own values, and the starting values for keys it lacks."""
+    return {key: shop.settings.get(key, default) for key, default in BASE_SETTINGS.items()}
+
+
+def update_settings(actor: Actor, changes: dict[str, Any]) -> dict[str, Any]:
+    """`settings.update`: change some settings; each change goes to `app_settings_history` and
+    one row to `audit_logs` (D-068). Values arrive validated (decimals as strings)."""
+    shop = Shop.objects.select_for_update().get(id=actor.shop_id)
+    current = shop_settings(shop)
+    changed = {k: (current.get(k), v) for k, v in changes.items() if current.get(k) != v}
+    if changed:
+        shop.settings = {**current, **{k: new for k, (_, new) in changed.items()}}
+        shop.save(update_fields=["settings", "updated_at"])
+        record_setting_changes(shop.id, actor.user.id, changed)
+        _audit(
+            actor,
+            "settings.update",
+            "shop",
+            shop.id,
+            {k: old for k, (old, _) in changed.items()},
+            {k: new for k, (_, new) in changed.items()},
+        )
+    return shop_settings(shop)
+
+
+def update_modules(actor: Actor, modules: dict[str, bool]) -> dict[str, bool]:
+    """`settings.modules_update`: switch features on or off (FR-CFG-02)."""
+    shop = Shop.objects.select_for_update().get(id=actor.shop_id)
+    current = {m: bool(shop.enabled_modules.get(m, False)) for m in MODULES}
+    new = {**current, **{m: v for m, v in modules.items() if m in MODULES}}
+    if new != current:
+        shop.enabled_modules = new
+        shop.save(update_fields=["enabled_modules", "updated_at"])
+        record_setting_changes(shop.id, actor.user.id, {"enabled_modules": (current, new)})
+        _audit(actor, "settings.modules_update", "shop", shop.id, current, new)
+    return new
+
+
+SHOP_SELF_EDITABLE = ("name", "name_bn", "bin_number", "phone", "email")
+
+
+def update_shop_details(actor: Actor, changes: dict[str, Any]) -> Shop:
+    """`shop.update` by the shop itself (FR-ST-01)."""
+    shop = Shop.objects.select_for_update().get(id=actor.shop_id)
+    old, new = _apply(shop, {k: v for k, v in changes.items() if k in SHOP_SELF_EDITABLE})
+    if new:
+        shop.save()
+        _audit(actor, "shop.update", "shop", shop.id, old, new)
+    return shop
+
+
+def terms_accepted(shop: Shop) -> bool:
+    return shop.terms_version == settings.CURRENT_TERMS_VERSION
+
+
+def accept_terms(actor: Actor, version: str) -> Shop:
+    """`shop.accept_terms` (D-067): an owner accepts the current version."""
+    if not actor.is_owner:
+        raise Forbidden("Only an owner can accept the terms.")
+    if version != settings.CURRENT_TERMS_VERSION:
+        raise InvalidInput("terms_version", "This is not the current version of the terms.")
+    shop = Shop.objects.select_for_update().get(id=actor.shop_id)
+    shop.terms_version = version
+    shop.terms_accepted_at = timezone.now()
+    shop.terms_accepted_by = actor.user
+    shop.save(
+        update_fields=["terms_version", "terms_accepted_at", "terms_accepted_by", "updated_at"]
+    )
+    _audit(actor, "shop.accept_terms", "shop", shop.id, new={"terms_version": version})
+    return shop
+
+
+def update_shop_type(actor: User, shop_type: ShopType, changes: dict[str, Any]) -> ShopType:
+    """`platform.shop_types.update`: change a preset; it applies to shops created afterwards.
+    Platform-level audit row. Must run inside a transaction."""
+    old, new = _apply(shop_type, changes)
+    if new:
+        shop_type.save()
+        _platform_context(None)
+        record(
+            "shop_type.update",
+            "shop_type",
+            shop_type.id,
+            actor_user_id=actor.id,
+            shop_id=None,
+            old_data=old,
+            new_data=new,
+        )
+    return shop_type

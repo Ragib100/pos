@@ -6,6 +6,7 @@ from contextlib import contextmanager
 from typing import Any
 from uuid import UUID
 
+from django.conf import settings
 from django.db.models import Prefetch, Q, QuerySet
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers, status
@@ -25,6 +26,8 @@ from apps.accounts.admin_serializers import (
     MemberPin,
     MemberQuery,
     MemberUpdate,
+    Modules,
+    ModulesRequest,
     PermissionOut,
     RegisterCreated,
     RegisterIn,
@@ -32,6 +35,10 @@ from apps.accounts.admin_serializers import (
     RegisterQuery,
     RoleIn,
     RoleOut,
+    ShopOut,
+    ShopSettings,
+    ShopUpdate,
+    TermsRequest,
 )
 from apps.accounts.middleware import client_ip
 from apps.accounts.models import (
@@ -42,6 +49,7 @@ from apps.accounts.models import (
     Register,
     Role,
     RolePermission,
+    Shop,
 )
 from apps.accounts.permissions import HasShopContext, RequirePermission
 from apps.accounts.serializers import TemporaryPasswordOut
@@ -398,3 +406,79 @@ class MemberResetPasswordView(_PerMethod):
         with _business_errors():
             password = services.reset_member_password(_actor(request), member)
         return Response(TemporaryPasswordOut({"temporary_password": password}).data)
+
+
+# ---- Shop, settings and terms (API.md 4.4, B2-01) -------------------------------------------
+
+
+def _shop_out(shop: Shop) -> dict[str, Any]:
+    data = {f: getattr(shop, f) for f in ShopOut().fields if hasattr(shop, f)}
+    data["current_terms_version"] = settings.CURRENT_TERMS_VERSION
+    return ShopOut(data).data
+
+
+@extend_schema(tags=TAGS)
+class ShopView(_PerMethod):
+    codes = {"PATCH": "shop.settings.update"}
+    allow_without_terms = True  # members must see whose shop asks them to wait (D-067)
+
+    def check_permissions(self, request: Request) -> None:
+        # Only reading the shop works before the terms are accepted.
+        self.allow_without_terms = request.method == "GET"
+        super().check_permissions(request)
+
+    @extend_schema(operation_id="shop_get", responses={200: ShopOut})
+    def get(self, request: Request) -> Response:
+        return Response(_shop_out(Shop.objects.get(id=request.shop_id)))
+
+    @extend_schema(operation_id="shop_update", request=ShopUpdate, responses={200: ShopOut})
+    def patch(self, request: Request) -> Response:
+        changes = _valid(ShopUpdate, request.data, partial=True)
+        shop = services.update_shop_details(_actor(request), changes)
+        return Response(_shop_out(shop))
+
+
+@extend_schema(tags=TAGS)
+class TermsAcceptanceView(_PerMethod):
+    allow_without_terms = True
+
+    @extend_schema(operation_id="shop_accept_terms", request=TermsRequest, responses={204: None})
+    def post(self, request: Request) -> Response:
+        version = _valid(TermsRequest, request.data)["terms_version"]
+        with _business_errors():
+            services.accept_terms(_actor(request), version)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+@extend_schema(tags=TAGS)
+class SettingsView(_PerMethod):
+    codes = {"GET": "shop.settings.update", "PATCH": "shop.settings.update"}
+
+    @extend_schema(operation_id="settings_get", responses={200: ShopSettings})
+    def get(self, request: Request) -> Response:
+        shop = Shop.objects.get(id=request.shop_id)
+        return Response(ShopSettings(services.shop_settings(shop)).data)
+
+    @extend_schema(
+        operation_id="settings_update", request=ShopSettings, responses={200: ShopSettings}
+    )
+    def patch(self, request: Request) -> Response:
+        changes = _valid(ShopSettings, request.data, partial=True)
+        if "loyalty_rule" in changes:
+            changes["loyalty_rule"] = dict(changes["loyalty_rule"])
+        if changes.get("scale_barcode") is not None:
+            changes["scale_barcode"] = dict(changes["scale_barcode"])
+        result = services.update_settings(_actor(request), changes)
+        return Response(ShopSettings(result).data)
+
+
+@extend_schema(tags=TAGS)
+class ModulesView(_PerMethod):
+    codes = {"PATCH": "shop.settings.update"}
+
+    @extend_schema(
+        operation_id="settings_modules_update", request=ModulesRequest, responses={200: Modules}
+    )
+    def patch(self, request: Request) -> Response:
+        modules = _valid(ModulesRequest, request.data)["enabled_modules"]
+        return Response(services.update_modules(_actor(request), dict(modules)))
