@@ -113,3 +113,24 @@
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
+
+/* Printing (F1-04 Z-report): only `.print-area` is printed, sized for an 80 mm receipt. */
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .print-area,
+  .print-area * {
+    visibility: visible;
+  }
+  .print-area {
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 80mm;
+    max-width: none;
+    border: none;
+    padding: 0;
+    color: #000;
+    background: #fff;
+  }
+}

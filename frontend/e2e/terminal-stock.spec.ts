@@ -82,7 +82,8 @@ async function stock(
 test.beforeEach(async ({ context, baseURL, page }) => {
   await context.clearCookies();
   await context.addCookies([{ name: "NEXT_LOCALE", value: "en", url: baseURL! }]);
-  await stub(page, "auth/me", 200, makeMe());
+  // Selling needs an open shift (F1-04).
+  await stub(page, "auth/me", 200, makeMe({ context: { open_shift_id: "sh1" } }));
 });
 
 test("a scanned batch item shows stock and sells from the first batch that has not expired", async ({

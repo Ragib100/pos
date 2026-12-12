@@ -47,15 +47,22 @@ export function ContextSummary() {
   );
 }
 
-/** Terminal pages: open-shift state from auth.me (shifts.current replaces it in F1-04). */
+/**
+ * Terminal pages: open-shift state from auth.me, which is refreshed when a shift opens or
+ * closes (F1-04). Tapping it goes to close the shift, or to open one.
+ */
 export function ShiftChip() {
   const { data: me } = useMe();
   const t = useTranslations("shell");
   if (!me?.context) return null;
-  return me.context.open_shift_id ? (
-    <Badge variant="success">{t("shiftOpen")}</Badge>
-  ) : (
-    <Badge variant="warning">{t("noShift")}</Badge>
+  const open = Boolean(me.context.open_shift_id);
+  return (
+    <Link
+      href={open ? "/pos/shift/close" : "/pos/shift/open"}
+      className="rounded-md focus-visible:ring-2"
+    >
+      <Badge variant={open ? "success" : "warning"}>{open ? t("shiftOpen") : t("noShift")}</Badge>
+    </Link>
   );
 }
 
