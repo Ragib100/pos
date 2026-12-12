@@ -396,3 +396,92 @@ class Approval(TenantModel):
             ),
         ]
         indexes = [shop_index("-created_at", name="approvals_shop_created_idx")]
+
+
+class Shift(TenantModel):
+    """One cashier on one register for a period (DATA-DICTIONARY 7.1). Tenant table with RLS.
+    One open shift per user and per register (rule 9, partial unique indexes). `shifts.open` is
+    idempotent through `client_request_id` (D-032)."""
+
+    class Status(models.TextChoices):
+        OPEN = "open", _("Open")
+        CLOSED = "closed", _("Closed")
+
+    branch = models.ForeignKey(Branch, on_delete=models.PROTECT, related_name="+")
+    register = models.ForeignKey(Register, on_delete=models.PROTECT, related_name="+")
+    user = models.ForeignKey(User, on_delete=models.PROTECT, related_name="+")
+    membership = models.ForeignKey(Membership, on_delete=models.PROTECT, related_name="+")
+    client_request_id = models.CharField(max_length=64)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.OPEN)
+    opening_cash = models.DecimalField(max_digits=14, decimal_places=2)
+    expected_cash = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
+    counted_cash = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
+    cash_difference = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
+    close_note = models.TextField(blank=True, default="")
+    opened_at = models.DateTimeField(auto_now_add=True)
+    closed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "shifts"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["shop", "client_request_id"], name="shifts_shop_client_request_unique"
+            ),
+            models.UniqueConstraint(fields=["shop", "id"], name="shifts_shop_id_unique"),
+            models.UniqueConstraint(
+                fields=["user"], condition=models.Q(status="open"), name="shifts_one_open_per_user"
+            ),
+            models.UniqueConstraint(
+                fields=["register"],
+                condition=models.Q(status="open"),
+                name="shifts_one_open_per_register",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(status__in=["open", "closed"]), name="shifts_status_valid"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(opening_cash__gte=0), name="shifts_opening_cash_not_negative"
+            ),
+        ]
+        indexes = [shop_index("-opened_at", name="shifts_shop_opened_idx")]
+
+
+class CashMovement(TenantModel):
+    """Cash put into or taken out of the drawer outside sales, refunds, due collections, drawer
+    expenses and drawer supplier payments (DATA-DICTIONARY 7.2, D-038)."""
+
+    class Direction(models.TextChoices):
+        IN = "in", _("In")
+        OUT = "out", _("Out")
+
+    branch = models.ForeignKey(Branch, on_delete=models.PROTECT, related_name="+")
+    shift = models.ForeignKey(Shift, on_delete=models.PROTECT, related_name="cash_movements")
+    direction = models.CharField(max_length=3, choices=Direction.choices)
+    amount = models.DecimalField(max_digits=14, decimal_places=2)
+    reason = models.CharField(max_length=300)
+    created_by = models.ForeignKey(User, on_delete=models.PROTECT, related_name="+")
+
+    class Meta:
+        db_table = "cash_movements"
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(direction__in=["in", "out"]), name="cash_movements_direction"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(amount__gt=0), name="cash_movements_amount_positive"
+            ),
+        ]
+        indexes = [shop_index("shift", name="cash_movements_shop_shift_idx")]
+
+
+class ZReport(TenantModel):
+    """The frozen end-of-shift summary (DATA-DICTIONARY 7.5, D-038). Never changes after the
+    shift closes: the app role may not update or delete it."""
+
+    shift = models.OneToOneField(Shift, on_delete=models.PROTECT, related_name="z_report")
+    summary = models.JSONField()
+    generated_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "z_reports"
+        indexes = [shop_index("-generated_at", name="z_reports_shop_generated_idx")]

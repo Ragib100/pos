@@ -79,6 +79,14 @@ def _business_errors() -> Iterator[None]:
         raise serializers.ValidationError({exc.field: [str(exc)]}) from None
     except services.PinNotValid as exc:
         raise serializers.ValidationError({"pin": [str(exc)]}) from None
+    except services.ShiftAlreadyOpen as exc:
+        raise ApiError("SHIFT_ALREADY_OPEN", str(exc), status.HTTP_409_CONFLICT) from None
+    except services.ShiftRequired as exc:
+        raise ApiError("SHIFT_REQUIRED", str(exc), status.HTTP_409_CONFLICT) from None
+    except services.PaymentPending as exc:
+        raise ApiError("PAYMENT_PENDING", str(exc), status.HTTP_409_CONFLICT) from None
+    except services.ApprovalRequired as exc:
+        raise ApiError("APPROVAL_REQUIRED", str(exc), status.HTTP_403_FORBIDDEN) from None
 
 
 def _get(queryset: QuerySet[Any], object_id: UUID) -> Any:

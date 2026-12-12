@@ -1411,6 +1411,293 @@ paths:
               schema:
                 $ref: '#/components/schemas/Modules'
           description: ''
+  /api/v1/shifts:
+    get:
+      operationId: shifts_list
+      description: |-
+        A view whose methods need different permission codes: `codes = {"POST": "x.manage"}`;
+        a method without a code needs only a shop context.
+      parameters:
+      - in: query
+        name: branch_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: date_from
+        schema:
+          type: string
+          format: date
+        description: Opened on or after, shop time
+      - in: query
+        name: date_to
+        schema:
+          type: string
+          format: date
+        description: Opened on or before, shop time
+      - in: query
+        name: register_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: status
+        schema:
+          enum:
+          - open
+          - closed
+          type: string
+          minLength: 1
+        description: |-
+          * `open` - Open
+          * `closed` - Closed
+      - in: query
+        name: user_id
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - shifts
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ShiftOut'
+          description: ''
+    post:
+      operationId: shifts_open
+      description: |-
+        A view whose methods need different permission codes: `codes = {"POST": "x.manage"}`;
+        a method without a code needs only a shop context.
+      tags:
+      - shifts
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ShiftOpenRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ShiftOpenRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ShiftOpenRequest'
+        required: true
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShiftOut'
+          description: ''
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShiftOut'
+          description: ''
+  /api/v1/shifts/{shift_id}:
+    get:
+      operationId: shifts_get
+      description: |-
+        A view whose methods need different permission codes: `codes = {"POST": "x.manage"}`;
+        a method without a code needs only a shop context.
+      parameters:
+      - in: path
+        name: shift_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - shifts
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShiftOut'
+          description: ''
+  /api/v1/shifts/{shift_id}/cash-movements:
+    get:
+      operationId: shifts_cash_moves
+      description: |-
+        A view whose methods need different permission codes: `codes = {"POST": "x.manage"}`;
+        a method without a code needs only a shop context.
+      parameters:
+      - in: path
+        name: shift_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - shifts
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CashMoveOut'
+          description: ''
+    post:
+      operationId: shifts_cash_move
+      description: |-
+        A view whose methods need different permission codes: `codes = {"POST": "x.manage"}`;
+        a method without a code needs only a shop context.
+      parameters:
+      - in: path
+        name: shift_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - shifts
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CashMoveRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CashMoveRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CashMoveRequest'
+        required: true
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CashMoveOut'
+          description: ''
+  /api/v1/shifts/{shift_id}/close:
+    post:
+      operationId: shifts_close
+      description: |-
+        A view whose methods need different permission codes: `codes = {"POST": "x.manage"}`;
+        a method without a code needs only a shop context.
+      parameters:
+      - in: path
+        name: shift_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - shifts
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ShiftCloseRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ShiftCloseRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ShiftCloseRequest'
+        required: true
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShiftCloseOut'
+          description: ''
+  /api/v1/shifts/{shift_id}/summary:
+    get:
+      operationId: shifts_summary
+      description: |-
+        A view whose methods need different permission codes: `codes = {"POST": "x.manage"}`;
+        a method without a code needs only a shop context.
+      parameters:
+      - in: path
+        name: shift_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - shifts
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShiftSummaryOut'
+          description: ''
+  /api/v1/shifts/{shift_id}/z-report:
+    get:
+      operationId: shifts_z_report
+      description: |-
+        A view whose methods need different permission codes: `codes = {"POST": "x.manage"}`;
+        a method without a code needs only a shop context.
+      parameters:
+      - in: path
+        name: shift_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - shifts
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ZReportOut'
+          description: ''
+  /api/v1/shifts/current:
+    get:
+      operationId: shifts_current
+      description: |-
+        A view whose methods need different permission codes: `codes = {"POST": "x.manage"}`;
+        a method without a code needs only a shop context.
+      tags:
+      - shifts
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CurrentShiftOut'
+          description: ''
   /api/v1/shop:
     get:
       operationId: shop_get
@@ -1584,6 +1871,49 @@ components:
       - name
       - phone
       - status
+    CashMoveOut:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        direction:
+          type: string
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        reason:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - amount
+      - created_at
+      - direction
+      - id
+      - reason
+    CashMoveRequest:
+      type: object
+      properties:
+        direction:
+          $ref: '#/components/schemas/DirectionEnum'
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        reason:
+          type: string
+          maxLength: 300
+        approval_id:
+          type: string
+          format: uuid
+          nullable: true
+      required:
+      - amount
+      - direction
+      - reason
     ChangePasswordRequest:
       type: object
       properties:
@@ -1642,6 +1972,15 @@ components:
       required:
       - branch_id
       - membership_id
+    CurrentShiftOut:
+      type: object
+      properties:
+        shift:
+          allOf:
+          - $ref: '#/components/schemas/ShiftOut'
+          nullable: true
+      required:
+      - shift
     DeviceCheckResponse:
       type: object
       properties:
@@ -1663,6 +2002,14 @@ components:
           description: Shown once; the old code stops working
       required:
       - device_code
+    DirectionEnum:
+      enum:
+      - in
+      - out
+      type: string
+      description: |-
+        * `in` - In
+        * `out` - Out
     Grant:
       type: object
       properties:
@@ -2310,6 +2657,149 @@ components:
       required:
       - current_password
       - pin
+    ShiftCloseOut:
+      type: object
+      properties:
+        shift:
+          $ref: '#/components/schemas/ShiftOut'
+        z_report:
+          $ref: '#/components/schemas/ZReportOut'
+      required:
+      - shift
+      - z_report
+    ShiftCloseRequest:
+      type: object
+      properties:
+        counted_cash:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        note:
+          type: string
+          default: ''
+          maxLength: 1000
+      required:
+      - counted_cash
+    ShiftOpenRequest:
+      type: object
+      properties:
+        client_request_id:
+          type: string
+          maxLength: 64
+        opening_cash:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+      required:
+      - client_request_id
+      - opening_cash
+    ShiftOut:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        branch:
+          $ref: '#/components/schemas/_Ref'
+        register:
+          $ref: '#/components/schemas/_Ref'
+        user:
+          $ref: '#/components/schemas/_UserRef'
+        status:
+          type: string
+        opening_cash:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        expected_cash:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          nullable: true
+          description: Only for shift.view_all, or after close (the cashier counts
+            blind)
+        counted_cash:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          nullable: true
+        cash_difference:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          nullable: true
+        close_note:
+          type: string
+        opened_at:
+          type: string
+          format: date-time
+        closed_at:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - branch
+      - cash_difference
+      - close_note
+      - closed_at
+      - counted_cash
+      - expected_cash
+      - id
+      - opened_at
+      - opening_cash
+      - register
+      - status
+      - user
+    ShiftSummaryOut:
+      type: object
+      description: The D-038 keys plus failed_payments (D-042); amounts are decimal
+        strings.
+      properties:
+        opening_cash:
+          type: string
+        sales_count:
+          type: integer
+        sales_total:
+          type: string
+        by_payment_method:
+          type: array
+          items:
+            $ref: '#/components/schemas/_MethodAmount'
+        returns_total:
+          type: string
+        voids_count:
+          type: integer
+        voids_total:
+          type: string
+        cash_in:
+          type: string
+        cash_out:
+          type: string
+        drawer_expenses:
+          type: string
+        drawer_supplier_payments:
+          type: string
+        due_collections:
+          type: string
+        failed_payments:
+          type: string
+        tax_total:
+          type: string
+      required:
+      - by_payment_method
+      - cash_in
+      - cash_out
+      - drawer_expenses
+      - drawer_supplier_payments
+      - due_collections
+      - failed_payments
+      - opening_cash
+      - returns_total
+      - sales_count
+      - sales_total
+      - tax_total
+      - voids_count
+      - voids_total
     ShopCreateRequest:
       type: object
       properties:
@@ -2700,6 +3190,102 @@ components:
         * `reduced_no_credit` - reduced_no_credit
         * `turnover_tax` - turnover_tax
         * `exempt` - exempt
+    ZReportOut:
+      type: object
+      description: The frozen snapshot plus what a printout needs (shop, branch, register,
+        cashier, times).
+      properties:
+        shift_id:
+          type: string
+          format: uuid
+        shop:
+          $ref: '#/components/schemas/_Ref'
+        branch:
+          $ref: '#/components/schemas/_Ref'
+        register:
+          $ref: '#/components/schemas/_Ref'
+        cashier:
+          $ref: '#/components/schemas/_UserRef'
+        opened_at:
+          type: string
+          format: date-time
+        closed_at:
+          type: string
+          format: date-time
+        generated_at:
+          type: string
+          format: date-time
+        summary:
+          $ref: '#/components/schemas/ZReportSummaryOut'
+      required:
+      - branch
+      - cashier
+      - closed_at
+      - generated_at
+      - opened_at
+      - register
+      - shift_id
+      - shop
+      - summary
+    ZReportSummaryOut:
+      type: object
+      description: The D-038 keys plus failed_payments (D-042); amounts are decimal
+        strings.
+      properties:
+        opening_cash:
+          type: string
+        sales_count:
+          type: integer
+        sales_total:
+          type: string
+        by_payment_method:
+          type: array
+          items:
+            $ref: '#/components/schemas/_MethodAmount'
+        returns_total:
+          type: string
+        voids_count:
+          type: integer
+        voids_total:
+          type: string
+        cash_in:
+          type: string
+        cash_out:
+          type: string
+        drawer_expenses:
+          type: string
+        drawer_supplier_payments:
+          type: string
+        due_collections:
+          type: string
+        failed_payments:
+          type: string
+        tax_total:
+          type: string
+        expected_cash:
+          type: string
+        counted_cash:
+          type: string
+        cash_difference:
+          type: string
+      required:
+      - by_payment_method
+      - cash_difference
+      - cash_in
+      - cash_out
+      - counted_cash
+      - drawer_expenses
+      - drawer_supplier_payments
+      - due_collections
+      - expected_cash
+      - failed_payments
+      - opening_cash
+      - returns_total
+      - sales_count
+      - sales_total
+      - tax_total
+      - voids_count
+      - voids_total
     _Actor:
       type: object
       properties:
@@ -2796,6 +3382,16 @@ components:
       - full_name
       - id
       - phone
+    _MethodAmount:
+      type: object
+      properties:
+        method:
+          type: string
+        amount:
+          type: string
+      required:
+      - amount
+      - method
     _OwnerOut:
       type: object
       properties:
@@ -2864,6 +3460,17 @@ components:
       - code
       - id
       - name
+    _UserRef:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        full_name:
+          type: string
+      required:
+      - full_name
+      - id
   securitySchemes:
     bearerToken:
       type: http

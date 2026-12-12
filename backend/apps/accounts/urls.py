@@ -1,7 +1,7 @@
 from django.db import transaction
 from django.urls import path
 
-from . import admin_views, platform_views, views
+from . import admin_views, platform_views, shift_views, views
 
 urlpatterns = [
     # Outside the request transaction: a wrong password must stay counted (D-043).
@@ -64,6 +64,24 @@ urlpatterns = [
         "members/<uuid:member_id>/reset-password",
         admin_views.MemberResetPasswordView.as_view(),
         name="member-reset-password",
+    ),
+    # Shifts and cash (API.md 4.7)
+    path("shifts", shift_views.ShiftsView.as_view(), name="shifts"),
+    path("shifts/current", shift_views.CurrentShiftView.as_view(), name="shifts-current"),
+    path("shifts/<uuid:shift_id>", shift_views.ShiftView.as_view(), name="shift"),
+    path(
+        "shifts/<uuid:shift_id>/cash-movements",
+        shift_views.CashMovementsView.as_view(),
+        name="shift-cash-movements",
+    ),
+    path(
+        "shifts/<uuid:shift_id>/summary",
+        shift_views.ShiftSummaryView.as_view(),
+        name="shift-summary",
+    ),
+    path("shifts/<uuid:shift_id>/close", shift_views.ShiftCloseView.as_view(), name="shift-close"),
+    path(
+        "shifts/<uuid:shift_id>/z-report", shift_views.ZReportView.as_view(), name="shift-z-report"
     ),
     # Platform admin (API.md 4.3)
     path(

@@ -761,6 +761,154 @@ export interface paths {
         patch: operations["settings_modules_update"];
         trace?: never;
     };
+    "/api/v1/shifts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description A view whose methods need different permission codes: `codes = {"POST": "x.manage"}`;
+         *     a method without a code needs only a shop context.
+         */
+        get: operations["shifts_list"];
+        put?: never;
+        /**
+         * @description A view whose methods need different permission codes: `codes = {"POST": "x.manage"}`;
+         *     a method without a code needs only a shop context.
+         */
+        post: operations["shifts_open"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/shifts/{shift_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description A view whose methods need different permission codes: `codes = {"POST": "x.manage"}`;
+         *     a method without a code needs only a shop context.
+         */
+        get: operations["shifts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/shifts/{shift_id}/cash-movements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description A view whose methods need different permission codes: `codes = {"POST": "x.manage"}`;
+         *     a method without a code needs only a shop context.
+         */
+        get: operations["shifts_cash_moves"];
+        put?: never;
+        /**
+         * @description A view whose methods need different permission codes: `codes = {"POST": "x.manage"}`;
+         *     a method without a code needs only a shop context.
+         */
+        post: operations["shifts_cash_move"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/shifts/{shift_id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description A view whose methods need different permission codes: `codes = {"POST": "x.manage"}`;
+         *     a method without a code needs only a shop context.
+         */
+        post: operations["shifts_close"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/shifts/{shift_id}/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description A view whose methods need different permission codes: `codes = {"POST": "x.manage"}`;
+         *     a method without a code needs only a shop context.
+         */
+        get: operations["shifts_summary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/shifts/{shift_id}/z-report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description A view whose methods need different permission codes: `codes = {"POST": "x.manage"}`;
+         *     a method without a code needs only a shop context.
+         */
+        get: operations["shifts_z_report"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/shifts/current": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description A view whose methods need different permission codes: `codes = {"POST": "x.manage"}`;
+         *     a method without a code needs only a shop context.
+         */
+        get: operations["shifts_current"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/shop": {
         parameters: {
             query?: never;
@@ -853,6 +1001,24 @@ export interface components {
             bin_number: string;
             status: string;
         };
+        CashMoveOut: {
+            /** Format: uuid */
+            id: string;
+            direction: string;
+            /** Format: decimal */
+            amount: string;
+            reason: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        CashMoveRequest: {
+            direction: components["schemas"]["DirectionEnum"];
+            /** Format: decimal */
+            amount: string;
+            reason: string;
+            /** Format: uuid */
+            approval_id?: string | null;
+        };
         ChangePasswordRequest: {
             current_password: string;
             new_password: string;
@@ -874,6 +1040,9 @@ export interface components {
             /** Format: uuid */
             register_id?: string | null;
         };
+        CurrentShiftOut: {
+            shift: components["schemas"]["ShiftOut"] | null;
+        };
         DeviceCheckResponse: {
             register: components["schemas"]["_IdName"];
             branch: components["schemas"]["_IdName"];
@@ -883,6 +1052,12 @@ export interface components {
             /** @description Shown once; the old code stops working */
             device_code: string;
         };
+        /**
+         * @description * `in` - In
+         *     * `out` - Out
+         * @enum {string}
+         */
+        DirectionEnum: "in" | "out";
         Grant: {
             code: string;
             /** @default false */
@@ -1158,6 +1333,62 @@ export interface components {
             /** @description 4 to 6 digits */
             pin: string;
         };
+        ShiftCloseOut: {
+            shift: components["schemas"]["ShiftOut"];
+            z_report: components["schemas"]["ZReportOut"];
+        };
+        ShiftCloseRequest: {
+            /** Format: decimal */
+            counted_cash: string;
+            /** @default  */
+            note: string;
+        };
+        ShiftOpenRequest: {
+            client_request_id: string;
+            /** Format: decimal */
+            opening_cash: string;
+        };
+        ShiftOut: {
+            /** Format: uuid */
+            id: string;
+            branch: components["schemas"]["_Ref"];
+            register: components["schemas"]["_Ref"];
+            user: components["schemas"]["_UserRef"];
+            status: string;
+            /** Format: decimal */
+            opening_cash: string;
+            /**
+             * Format: decimal
+             * @description Only for shift.view_all, or after close (the cashier counts blind)
+             */
+            expected_cash: string | null;
+            /** Format: decimal */
+            counted_cash: string | null;
+            /** Format: decimal */
+            cash_difference: string | null;
+            close_note: string;
+            /** Format: date-time */
+            opened_at: string;
+            /** Format: date-time */
+            closed_at: string | null;
+        };
+        /** @description The D-038 keys plus failed_payments (D-042); amounts are decimal strings. */
+        ShiftSummaryOut: {
+            opening_cash: string;
+            sales_count: number;
+            sales_total: string;
+            by_payment_method: components["schemas"]["_MethodAmount"][];
+            returns_total: string;
+            voids_count: number;
+            voids_total: string;
+            cash_in: string;
+            cash_out: string;
+            drawer_expenses: string;
+            drawer_supplier_payments: string;
+            due_collections: string;
+            failed_payments: string;
+            tax_total: string;
+        };
         ShopCreateRequest: {
             name_bn?: string;
             bin_number?: string;
@@ -1321,6 +1552,42 @@ export interface components {
          * @enum {string}
          */
         VatRegimeEnum: "standard" | "reduced_no_credit" | "turnover_tax" | "exempt";
+        /** @description The frozen snapshot plus what a printout needs (shop, branch, register, cashier, times). */
+        ZReportOut: {
+            /** Format: uuid */
+            shift_id: string;
+            shop: components["schemas"]["_Ref"];
+            branch: components["schemas"]["_Ref"];
+            register: components["schemas"]["_Ref"];
+            cashier: components["schemas"]["_UserRef"];
+            /** Format: date-time */
+            opened_at: string;
+            /** Format: date-time */
+            closed_at: string;
+            /** Format: date-time */
+            generated_at: string;
+            summary: components["schemas"]["ZReportSummaryOut"];
+        };
+        /** @description The D-038 keys plus failed_payments (D-042); amounts are decimal strings. */
+        ZReportSummaryOut: {
+            opening_cash: string;
+            sales_count: number;
+            sales_total: string;
+            by_payment_method: components["schemas"]["_MethodAmount"][];
+            returns_total: string;
+            voids_count: number;
+            voids_total: string;
+            cash_in: string;
+            cash_out: string;
+            drawer_expenses: string;
+            drawer_supplier_payments: string;
+            due_collections: string;
+            failed_payments: string;
+            tax_total: string;
+            expected_cash: string;
+            counted_cash: string;
+            cash_difference: string;
+        };
         _Actor: {
             /** Format: uuid */
             id: string;
@@ -1362,6 +1629,10 @@ export interface components {
             /** Format: email */
             email: string | null;
         };
+        _MethodAmount: {
+            method: string;
+            amount: string;
+        };
         _OwnerOut: {
             /** Format: uuid */
             user_id: string;
@@ -1391,6 +1662,11 @@ export interface components {
             id: string;
             code: string;
             name: string;
+        };
+        _UserRef: {
+            /** Format: uuid */
+            id: string;
+            full_name: string;
         };
     };
     responses: never;
@@ -2585,6 +2861,228 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Modules"];
+                };
+            };
+        };
+    };
+    shifts_list: {
+        parameters: {
+            query?: {
+                branch_id?: string;
+                /** @description Opened on or after, shop time */
+                date_from?: string;
+                /** @description Opened on or before, shop time */
+                date_to?: string;
+                register_id?: string;
+                /**
+                 * @description * `open` - Open
+                 *     * `closed` - Closed
+                 */
+                status?: "open" | "closed";
+                user_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShiftOut"][];
+                };
+            };
+        };
+    };
+    shifts_open: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShiftOpenRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["ShiftOpenRequest"];
+                "multipart/form-data": components["schemas"]["ShiftOpenRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShiftOut"];
+                };
+            };
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShiftOut"];
+                };
+            };
+        };
+    };
+    shifts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                shift_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShiftOut"];
+                };
+            };
+        };
+    };
+    shifts_cash_moves: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                shift_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashMoveOut"][];
+                };
+            };
+        };
+    };
+    shifts_cash_move: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                shift_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CashMoveRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["CashMoveRequest"];
+                "multipart/form-data": components["schemas"]["CashMoveRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashMoveOut"];
+                };
+            };
+        };
+    };
+    shifts_close: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                shift_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShiftCloseRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["ShiftCloseRequest"];
+                "multipart/form-data": components["schemas"]["ShiftCloseRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShiftCloseOut"];
+                };
+            };
+        };
+    };
+    shifts_summary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                shift_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShiftSummaryOut"];
+                };
+            };
+        };
+    };
+    shifts_z_report: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                shift_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ZReportOut"];
+                };
+            };
+        };
+    };
+    shifts_current: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CurrentShiftOut"];
                 };
             };
         };

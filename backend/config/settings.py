@@ -153,6 +153,12 @@ SEED_STEPS: list[str] = []
 # Apps above `accounts` add theirs (the catalog adds units, tax rates and custom fields).
 SHOP_CREATED_STEPS: list[str] = []
 
+# Parts of a shift's totals that live in apps above `accounts` (D-083): dotted paths to
+# `step(shift_id) -> dict` returning some of the keys in `apps.accounts.shifts.TOTAL_KEYS`
+# (amounts as Decimal). Their sums make the summary, the expected cash and the Z-report. Sales
+# (B1-05), customers (B2-08), expenses (B1-12) and supplier payments (B1-10) add theirs.
+SHIFT_TOTALS_STEPS: list[str] = []
+
 # The terms and privacy version owners must accept (D-067). It must equal the version of the terms
 # text bundled with the frontend; changing it makes every owner accept again.
 CURRENT_TERMS_VERSION = env("TERMS_VERSION", "2026-12-draft")

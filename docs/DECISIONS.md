@@ -95,6 +95,7 @@ A record of the choices that shape the system, with the reasons, so they are not
 | D-080 | Native login without the proxy secret; session client types | Accepted |
 | D-081 | Shop admin guards, page-number responses and member passwords | Accepted |
 | D-082 | Presets as data, default roles, shop-created steps, settings and terms version | Accepted |
+| D-083 | Shift totals from other apps, blind count, cash-out and approval rules | Accepted |
 
 ---
 
@@ -1103,6 +1104,19 @@ A record of the choices that shape the system, with the reasons, so they are not
 - **Shop logo** is not a shop column: the receipt logo comes with `receipt_templates` (B1-06).
 
 **Consequences:** A deploy that changes `TERMS_VERSION` must ship the new terms text in the frontend at the same time. Adding a permission code later needs a migration that adds it (the catalog is data).
+
+---
+
+## D-083: Shift totals from other apps, blind count, cash-out and approval rules
+**Status:** Accepted (Ragib, B1-04). The approval lifetime, cash-out and self-approval rules were chosen by Ragib.
+
+**Decision:**
+- **Shift totals from apps above `accounts`.** Shifts live in `accounts`, but the expected cash (D-038) and the Z-report need sales, refunds, due collections, drawer expenses and drawer supplier payments, which live in higher layers (D-034). `settings.SHIFT_TOTALS_STEPS` lists dotted paths to `step(shift_id) -> dict`; each returns some of the keys in `apps/accounts/shifts.py` (`TOTAL_KEYS`), and an unknown key is an error, so money cannot silently drop out. Sales (B1-05: `sales_count`, `sales_total`, `by_payment_method`, `voids_*`, `tax_total`, `cash_payments_in`, `pending_payments`), returns (B1-09: `returns_total`, `cash_refunds_out`), customers (B2-08/B1-08: `due_collections`, `cash_due_collections`), expenses (B1-12: `drawer_expenses`), supplier payments (B1-10: `drawer_supplier_payments`) and failed payments (`failed_payments`, D-042) register their steps. Until they do, those totals are 0.
+- **Blind count.** A cashier does not see the expected cash of an open shift; `shift.view_all` sees it live, and everyone sees it after close (API.md 4.7).
+- **Cash out needs approval by role, not by amount.** If the actor's role has `cash.move` marked `requires_approval` (the default Cashier role does), cash OUT needs a `cash_out` approval; cash IN never does. Owners never need one. There is no amount limit.
+- **Approvals** (`approvals.create`): usable for `settings.approval_minutes` minutes, a per-shop setting stored in the database (starting value 5 for new shops). The approving manager must be a different person from the requester, an active member allowed in the requester's branch, with a PIN, whose role can approve the action (owner, or the action's code granted without `requires_approval`): `discount_over_limit` → `sale.discount`, `void_sale` and `payment_failed` → `sale.void`, `return` and `return_window` → `return.create`, `credit_limit` → `customer.credit`, `stock_adjustment` and `stock_count` → `stock.adjust.approve`, `cash_out` → `cash.move.approve`. A wrong manager PIN counts toward that manager's PIN lockout (D-043).
+- **Errors:** `SHIFT_ALREADY_OPEN`, `SHIFT_REQUIRED` and `PAYMENT_PENDING` are 409; `APPROVAL_REQUIRED` is 403. `shifts.current` answers `{"shift": <shift or null>}`. One open shift per user holds across shops (rule 9), so opening a second one in another shop returns `SHIFT_ALREADY_OPEN` too.
+- **Frozen records:** the app role may insert and read `cash_movements` and `z_reports`, never change or delete them.
 
 ---
 
