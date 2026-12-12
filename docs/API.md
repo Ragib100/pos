@@ -281,7 +281,7 @@ Built in M5 (B1-05, D-090): payments must add up to the grand total exactly, and
 | `receipt_templates.get` | GET `/receipt-templates` | `shop.settings.update` | query: `branch_id` (empty = shop default) | The effective template and which level it comes from (`branch` or `shop`) | |
 | `receipt_templates.put` | PUT `/receipt-templates` | `shop.settings.update` | body: `branch_id`, `paper_width*` ({58, 80}), `language*` ({en} for now, D-040), `header_text`, `footer_text`, `show_qr`, `layout` | The template | |
 | `receipt_templates.logo` | PUT `/receipt-templates/logo` | `shop.settings.update` | multipart: `file*` (png or jpg), `branch_id` | `{logo_url}` | |
-| `labels.data` | GET `/labels` | `catalog.view` | query: `variant_ids*` (comma list), `copies` | `[ {variant_id, name, name_bn, sku, barcode, price} ]` repeated by `copies` | |
+| `labels.data` | GET `/labels` | `catalog.view` | query: `variant_ids*` (comma list, at most 200), `copies` (1 to 100, default 1; at most 1000 labels in all) | `[ {variant_id, name, name_bn, sku, barcode, barcode_format, price} ]` in the order asked, each repeated by `copies`. `barcode` is the base unit's oldest barcode or null; `barcode_format` is `ean13` or `code128`; `price` is the session branch's price (D-091) | `VALIDATION_ERROR` (unknown variant) |
 
 ### 4.10 Reports, version 1 (M7, B1-07 and B2-07)
 

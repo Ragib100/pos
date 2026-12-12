@@ -712,6 +712,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/labels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description `labels.data` (FR-PR-03, D-065): what barcode labels print, in the order asked, each
+         *     variant repeated `copies` times. The frontend draws the labels as a PDF.
+         */
+        get: operations["labels_data"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/members": {
         parameters: {
             query?: never;
@@ -2020,6 +2040,12 @@ export interface components {
             /** Format: date-time */
             created_at: string;
         };
+        /**
+         * @description * `ean13` - ean13
+         *     * `code128` - code128
+         * @enum {string}
+         */
+        BarcodeFormatEnum: "ean13" | "code128";
         BarcodeIn: {
             barcode: string;
             /** Format: uuid */
@@ -2404,6 +2430,27 @@ export interface components {
             rows_updated?: number;
             errors: components["schemas"]["ImportErrorOut"][];
         };
+        LabelOut: {
+            /** Format: uuid */
+            variant_id: string;
+            name: string;
+            name_bn: string;
+            sku: string;
+            /** @description Null when the item has none */
+            barcode: string | null;
+            /**
+             * @description How to draw the barcode
+             *
+             *     * `ean13` - ean13
+             *     * `code128` - code128
+             */
+            barcode_format: (components["schemas"]["BarcodeFormatEnum"] | components["schemas"]["NullEnum"]) | null;
+            /**
+             * Format: decimal
+             * @description The session branch's price
+             */
+            price: string;
+        };
         /**
          * @description * `bn` - bn
          *     * `en` - en
@@ -2613,6 +2660,8 @@ export interface components {
             /** Format: date-time */
             created_at: string;
         };
+        /** @enum {unknown} */
+        NullEnum: null;
         OpeningIn: {
             client_request_id: string;
             /**
@@ -5068,6 +5117,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HealthReady"];
+                };
+            };
+        };
+    };
+    labels_data: {
+        parameters: {
+            query: {
+                copies?: number;
+                /** @description Comma-separated variant ids, at most 200 */
+                variant_ids: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabelOut"][];
                 };
             };
         };

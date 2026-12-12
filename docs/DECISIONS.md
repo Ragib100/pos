@@ -1243,6 +1243,18 @@ A record of the choices that shape the system, with the reasons, so they are not
 
 ---
 
+## D-091: What a barcode label prints
+**Status:** Accepted (Ragib, B2-06). Builds on D-065 and D-087.
+
+**Decision:** `labels.data` returns the data; the frontend draws the labels as a PDF (D-065).
+- **Barcode:** the variant's oldest barcode for its base unit (a barcode with no unit counts as the base unit). Pack-unit barcodes are left out, because a shelf label is for one base unit. No barcode gives `null`; the frontend shows the SKU or asks the user to generate one.
+- **`barcode_format`:** `ean13` when the code is a valid EAN-13 (including in-store `20` codes, FR-PR-03), otherwise `code128`, so the PDF draws it correctly.
+- **Price:** the session branch's price (branch override, then the variant's price, D-008). Customer-group prices never go on a label.
+- **Limits:** at most 200 variants and 1000 labels per call; unknown variants (other shops' too, under RLS) are a `VALIDATION_ERROR`. Inactive variants still get labels.
+- The task title also names receipt template settings; those operations (`receipt_templates.*`) belong to B1-06 (API.md 2).
+
+---
+
 ## Open items (not yet decided)
 
 Tracked in `REQUIREMENTS.md`, section 11, and in `PLAN.md`, section 3. Still open: the accountant's confirmation of the VAT model (gate G8, before M2: D-026, D-047, D-054, D-060), and the result of the real-printer test in final testing (M14, D-059).
