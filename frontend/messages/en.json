@@ -16,7 +16,13 @@
     "shiftOpen": "Shift open",
     "noShift": "No open shift",
     "openShift": "Open shift",
-    "closeShift": "Close shift"
+    "closeShift": "Close shift",
+    "loggingOut": "Logging out...",
+    "userMenu": "User menu",
+    "shortcuts": "Keyboard shortcuts",
+    "register": "Register",
+    "branch": "Branch",
+    "bin": "BIN"
   },
   "nav": {
     "pos": "Sales counter",
@@ -59,12 +65,8 @@
   "errors": {
     "generic": "Something went wrong.",
     "requestId": "Reference for support: {id}",
-    "throttled": "Too many tries. Try again shortly."
-  },
-  "home": {
-    "title": "POS system",
-    "subtitle": "Frontend foundations are in place. Sign-in arrives in milestone M1.",
-    "designSystem": "Open the design system"
+    "throttled": "Too many tries. Try again shortly.",
+    "network": "Can't reach the server. Check the internet connection."
   },
   "designSystem": {
     "title": "Design system",
@@ -79,5 +81,20 @@
     "pin": "PIN keypad",
     "sampleAmount": "Sample amount",
     "pinEntered": "PIN accepted ({length} digits)"
+  },
+  "session": {
+    "checking": "Checking your session...",
+    "redirecting": "Opening the right page..."
+  },
+  "placeholder": {
+    "pos": "The sales screen arrives with task F1-05 (milestone M5).",
+    "dashboard": "The dashboard arrives with task F2-07 (milestone M7)."
+  },
+  "shortcuts": {
+    "title": "Keyboard shortcuts",
+    "description": "These keys work anywhere on this screen.",
+    "none": "No shortcuts on this screen.",
+    "help": "Show keyboard shortcuts",
+    "close": "Close"
   }
 }

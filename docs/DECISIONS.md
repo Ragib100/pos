@@ -941,7 +941,7 @@ A record of the choices that shape the system, with the reasons, so they are not
 - **Components:** shadcn/ui style components written into `src/components/ui` (Radix primitives through the `radix-ui` package, `class-variance-authority`); native `<select>` for form choices so scanners, tablets and screen readers work without extra code.
 - **Forms:** react-hook-form with zod. Money and quantity inputs accept Bangla or ASCII digits and produce decimal strings; the browser never converts them to floats.
 - **Language:** next-intl without locale routing. The choice is kept in the `NEXT_LOCALE` cookie (default `bn`); Intl formats numbers with Bangladesh grouping (12,34,567.50) and Bangla or ASCII digits.
-- **Mock API:** Prism serves `contracts/schema.yml`; while it has no operations, `frontend/mock/bootstrap-schema.yml` stands in with operations copied from `API.md` (delete it once the real schema has them).
+- **Mock API and types:** Prism serves `contracts/schema.yml` (`pnpm mock:api`). The TypeScript types are generated from it into `contracts/schema.d.ts` (committed, D-045) by `frontend/scripts/gen-api.mjs` (`pnpm gen:api`); `pnpm lint` fails when they are out of date. The F2-00 stand-in schema was removed in F1-00 once the contract had the operations.
 
 **Consequences:** The reference prototype's offline outbox, browser-side VAT calculation, Bangla ESC/POS receipts and in-memory session token are not taken over (D-028, D-026, D-040, D-020).
 

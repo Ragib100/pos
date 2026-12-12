@@ -47,3 +47,4 @@ next-env.d.ts
 
 # local toolchain (scripts/setup-venv.*): Node.js, pnpm store, caches, browsers
 /.venv/
+
