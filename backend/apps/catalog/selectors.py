@@ -352,3 +352,89 @@ def min_stocks(branch_id: UUID, variant_ids: Iterable[UUID] | None = None) -> di
     if variant_ids is not None:
         rows = rows.filter(variant_id__in=list(variant_ids))
     return dict(rows.values_list("variant_id", "min_stock"))
+
+
+# ---- What a sale needs to know about a variant (B1-05; rule 7, D-039, D-060) ---------------
+
+
+@dataclass(frozen=True)
+class SaleUnit:
+    """A unit a variant is sold in: its factor to the base unit and the pack's own price."""
+
+    id: UUID
+    code: str
+    allows_decimal: bool
+    factor_to_base: Decimal
+    pack_price: Decimal | None = None
+
+
+@dataclass(frozen=True)
+class SaleTax:
+    """The variant's tax rate at the time of sale (D-060). No rate means zero-rated."""
+
+    tax_type: str
+    rate_percent: Decimal
+    sd_percent: Decimal
+    is_inclusive: bool
+
+
+NO_TAX = SaleTax("zero", Decimal("0"), Decimal("0"), False)
+
+
+@dataclass(frozen=True)
+class SaleVariant:
+    """The facts a sale line snapshots (rule 7): name, SKU, units, tax and price."""
+
+    id: UUID
+    name: str
+    name_bn: str
+    sku: str
+    sellable: bool  # variant and product active, and not switched off at the branch
+    base_unit_id: UUID
+    units: dict[UUID, SaleUnit]
+    tax: SaleTax
+    price: Price  # per base unit, for the branch and customer group (D-008)
+
+
+def sale_variants(
+    variant_ids: Iterable[UUID], branch_id: UUID, customer_group_id: UUID | None = None
+) -> dict[UUID, SaleVariant]:
+    """Each variant as a sale at `branch_id` sees it. Unknown variants are left out."""
+    ids = list(set(variant_ids))
+    variants = (
+        ProductVariant.objects.filter(id__in=ids)
+        .select_related("product__base_unit", "product__tax_rate")
+        .prefetch_related("conversions__unit")
+    )
+    off = set(
+        BranchVariant.objects.filter(
+            branch_id=branch_id, variant_id__in=ids, is_active=False
+        ).values_list("variant_id", flat=True)
+    )
+    prices = resolve_prices(ids, branch_id, customer_group_id)
+    out: dict[UUID, SaleVariant] = {}
+    for v in variants:
+        product, base = v.product, v.product.base_unit
+        units = {base.id: SaleUnit(base.id, base.code, base.allows_decimal, Decimal("1"))}
+        for c in v.conversions.all():
+            units[c.unit_id] = SaleUnit(
+                c.unit_id, c.unit.code, c.unit.allows_decimal, c.factor_to_base, c.sale_price
+            )
+        rate = product.tax_rate
+        tax = (
+            SaleTax(rate.tax_type, rate.rate_percent, rate.sd_percent, rate.is_inclusive)
+            if rate is not None
+            else NO_TAX
+        )
+        out[v.id] = SaleVariant(
+            id=v.id,
+            name=f"{product.name} - {v.name}" if v.name else product.name,
+            name_bn=product.name_bn,
+            sku=v.sku,
+            sellable=v.status == "active" and product.status == "active" and v.id not in off,
+            base_unit_id=base.id,
+            units=units,
+            tax=tax,
+            price=prices[v.id],
+        )
+    return out

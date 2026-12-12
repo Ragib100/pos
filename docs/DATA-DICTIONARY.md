@@ -514,11 +514,11 @@ Companion to `ER-DIAGRAM.md`. For each of the **73 tables** it explains **why th
 | register_id | uuid FK | Register used |
 | shift_id | uuid FK | Shift during which it was sold |
 | cashier_id | uuid FK | User who made the sale |
-| customer_id | uuid FK | Customer (nullable for walk-in) |
-| bill_no | text | Printed bill number `<branch code>-<register code>-<number>`, unique per shop and branch (D-026) |
+| customer_id | uuid FK | Customer (nullable for walk-in). A plain column until `customers` exists; B2-08 adds the foreign key (D-090) |
+| bill_no | text | Printed bill number `<branch code>-<register code>-<number>`, unique per shop and branch (D-026). Null while the bill is held; taken on completion (D-049) |
 | client_request_id | text | Idempotency key sent by the client, unique within the shop. Prevents duplicate submissions on retry |
 | status | text | `held`, `completed`, `voided`, `partially_returned`, `returned` |
-| subtotal | numeric | Sum of line totals before bill-level discount |
+| subtotal | numeric | Sum of price x quantity of the lines, before any discount (D-090) |
 | discount_total | numeric | Total discount given |
 | sd_total | numeric | Total supplementary duty, two decimals, not rounded (D-060) |
 | tax_total | numeric | Total VAT, rounded once per bill to a whole taka (D-026); 0 for `turnover_tax` and `exempt` shops (D-060) |
@@ -527,13 +527,13 @@ Companion to `ER-DIAGRAM.md`. For each of the **73 tables** it explains **why th
 | paid_total | numeric | Amount received |
 | change_given | numeric | Cash change returned |
 | due_amount | numeric | Unpaid amount on credit sales |
-| coupon_id | uuid FK | Coupon used (nullable) |
+| coupon_id | uuid FK | Coupon used (nullable). A plain column until `coupons` exists; B1-11 adds the foreign key |
 | buyer_name | text | Buyer name for a Mushak 6.3 tax invoice (nullable, D-060) |
 | buyer_address | text | Buyer address for the tax invoice (nullable) |
 | buyer_bin | text | Buyer's BIN, for sales to VAT-registered buyers (nullable) |
 | print_count | int | Times receipt printed (reprints marked as duplicate) |
 | note | text | Cashier note (nullable) |
-| sold_at | timestamptz | Sale time |
+| sold_at | timestamptz | Sale time (null while held) |
 | voided_by | uuid FK | User who voided it (nullable) |
 | voided_at | timestamptz | Void time (nullable) |
 | void_reason | text | Reason for void (nullable) |
@@ -547,7 +547,8 @@ Companion to `ER-DIAGRAM.md`. For each of the **73 tables** it explains **why th
 | shop_id | uuid FK | Owning shop |
 | sale_id | uuid FK | Parent sale |
 | variant_id | uuid FK | Variant sold |
-| batch_id | uuid FK | Batch sold from (nullable) |
+| batch_id | uuid FK | Batch sold from (nullable; null when the line took stock from several batches, which `stock_movements` records) |
+| line_no | int | Order of the line on the bill, unique per sale |
 | name_snapshot | text | Product name at time of sale |
 | name_bn_snapshot | text | Bangla name at time of sale (nullable) |
 | sku_snapshot | text | SKU at time of sale |
@@ -563,10 +564,11 @@ Companion to `ER-DIAGRAM.md`. For each of the **73 tables** it explains **why th
 | sd_amount | numeric | Supplementary duty on this line, two decimals |
 | tax_rate_percent | numeric | Tax rate applied |
 | tax_amount | numeric | VAT on this line, on the amount plus SD, kept to two decimals (rounding happens once on the bill) |
-| line_total | numeric | Final line amount |
+| line_total | numeric | Final line amount: the amount after discounts, plus SD and VAT when the price excludes them (D-090) |
+| price_overridden | boolean | The cashier changed the price (`sale.price_override`) |
 
 ## 4.3 `sale_promotions`
-**Why:** Records which offers were applied to a sale or line and how much they took off, for promotion reports and audit.
+**Why:** Records which offers were applied to a sale or line and how much they took off, for promotion reports and audit. Created with the promotion engine (B1-11).
 
 | Column | Type | Description |
 |---|---|---|
@@ -600,7 +602,7 @@ Companion to `ER-DIAGRAM.md`. For each of the **73 tables** it explains **why th
 | branch_id | uuid FK | Branch |
 | shift_id | uuid FK | Shift that took/paid the money |
 | sale_id | uuid FK | Related sale (nullable) |
-| sale_return_id | uuid FK | Related return for refunds (nullable) |
+| sale_return_id | uuid FK | Related return for refunds (nullable). Added with `sale_returns` in B1-09 |
 | payment_method_id | uuid FK | How it was paid |
 | direction | text | `in` (received) or `out` (refunded) |
 | amount | numeric | Amount applied |

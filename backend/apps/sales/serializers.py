@@ -1,0 +1,245 @@
+"""Request and response shapes of the sales operations (API.md 4.8, section 5). Money and
+quantities are decimal strings (rule 4)."""
+
+from decimal import Decimal
+
+from rest_framework import serializers
+
+from apps.sales.models import METHOD_CODES
+
+MONEY = {"max_digits": 14, "decimal_places": 2}
+QTY = {"max_digits": 14, "decimal_places": 3}
+PERCENT = {"max_digits": 7, "decimal_places": 4}
+
+
+# Payment methods ------------------------------------------------------------------------------
+
+
+class PaymentMethodIn(serializers.Serializer):
+    code = serializers.ChoiceField(choices=METHOD_CODES)
+    name = serializers.CharField(max_length=100)
+    name_bn = serializers.CharField(max_length=100, required=False, allow_blank=True)
+    requires_reference = serializers.BooleanField(required=False)
+    is_active = serializers.BooleanField(required=False)
+
+
+class PaymentMethodPatch(PaymentMethodIn):
+    code = serializers.ChoiceField(choices=METHOD_CODES, required=False)
+    name = serializers.CharField(max_length=100, required=False)
+
+
+class PaymentMethodOut(serializers.Serializer):
+    id = serializers.UUIDField()
+    code = serializers.CharField()
+    name = serializers.CharField()
+    name_bn = serializers.CharField()
+    requires_reference = serializers.BooleanField()
+    is_active = serializers.BooleanField()
+
+
+class PaymentMethodQuery(serializers.Serializer):
+    is_active = serializers.BooleanField(required=False, allow_null=True, default=None)
+
+
+# Inputs ----------------------------------------------------------------------------------------
+
+
+class DiscountIn(serializers.Serializer):
+    type = serializers.ChoiceField(choices=["percent", "amount"])
+    value = serializers.DecimalField(**MONEY, min_value=Decimal("0"))
+
+
+class SaleLineIn(serializers.Serializer):
+    variant_id = serializers.UUIDField()
+    unit_id = serializers.UUIDField()
+    quantity = serializers.DecimalField(**QTY)
+    batch_id = serializers.UUIDField(required=False, allow_null=True)
+    discount = DiscountIn(required=False, allow_null=True)
+    unit_price = serializers.DecimalField(
+        **MONEY, required=False, allow_null=True, help_text="Only with sale.price_override"
+    )
+
+
+class PaymentIn(serializers.Serializer):
+    payment_method_id = serializers.UUIDField()
+    amount = serializers.DecimalField(**MONEY)
+    tendered = serializers.DecimalField(
+        **MONEY, required=False, allow_null=True, help_text="Cash handed over (cash only)"
+    )
+    transaction_ref = serializers.CharField(max_length=100, required=False, allow_blank=True)
+    confirmed = serializers.BooleanField(
+        required=False, default=False, help_text="Card or MFS: the cashier checked the slip"
+    )
+    gift_card_code = serializers.CharField(
+        max_length=64, required=False, allow_blank=True, help_text="Gift cards come with B1-08"
+    )
+    points = serializers.DecimalField(
+        **MONEY, required=False, allow_null=True, help_text="Loyalty comes with B1-08"
+    )
+
+
+class BuyerIn(serializers.Serializer):
+    name = serializers.CharField(max_length=200, required=False, allow_blank=True)
+    address = serializers.CharField(max_length=500, required=False, allow_blank=True)
+    bin = serializers.CharField(max_length=30, required=False, allow_blank=True)
+
+
+class _BillIn(serializers.Serializer):
+    lines = SaleLineIn(many=True, allow_empty=False)
+    customer_id = serializers.UUIDField(required=False, allow_null=True)
+    coupon_code = serializers.CharField(max_length=50, required=False, allow_blank=True)
+    bill_discount = DiscountIn(required=False, allow_null=True)
+
+
+class PreviewIn(_BillIn):
+    pass
+
+
+class SaleCreateIn(_BillIn):
+    client_request_id = serializers.CharField(max_length=64)
+    status = serializers.ChoiceField(choices=["completed", "held"])
+    buyer = BuyerIn(required=False, allow_null=True)
+    payments = PaymentIn(many=True, required=False)
+    note = serializers.CharField(max_length=500, required=False, allow_blank=True)
+    approval_id = serializers.UUIDField(
+        required=False, allow_null=True, help_text="When a discount is over the role's limit"
+    )
+
+    def validate(self, data: dict) -> dict:
+        if data["status"] == "completed" and "payments" not in data:
+            raise serializers.ValidationError({"payments": ["Send the payments."]})
+        return data
+
+
+class SaleUpdateIn(_BillIn):
+    note = serializers.CharField(max_length=500, required=False, allow_blank=True)
+    approval_id = serializers.UUIDField(required=False, allow_null=True)
+
+
+class SaleCompleteIn(serializers.Serializer):
+    payments = PaymentIn(many=True)
+    approval_id = serializers.UUIDField(required=False, allow_null=True)
+
+
+class VoidIn(serializers.Serializer):
+    reason = serializers.CharField(max_length=500)
+    approval_id = serializers.UUIDField(
+        required=False,
+        allow_null=True,
+        help_text="Needed unless the role holds sale.void without approval",
+    )
+
+
+class PaymentFailIn(serializers.Serializer):
+    verification_status = serializers.ChoiceField(choices=["failed"])
+    reason = serializers.CharField(max_length=500)
+    approval_id = serializers.UUIDField()
+
+
+# Outputs ---------------------------------------------------------------------------------------
+
+
+class Ref(serializers.Serializer):
+    id = serializers.UUIDField()
+    name = serializers.CharField()
+
+
+class UnitRef(serializers.Serializer):
+    id = serializers.UUIDField()
+    code = serializers.CharField()
+
+
+class BatchRef(serializers.Serializer):
+    id = serializers.UUIDField()
+    batch_no = serializers.CharField()
+    expiry_date = serializers.DateField(allow_null=True)
+
+
+class Warning(serializers.Serializer):
+    code = serializers.CharField()
+    message = serializers.CharField()
+
+
+class PreviewLineOut(serializers.Serializer):
+    variant_id = serializers.UUIDField()
+    name = serializers.CharField()
+    name_bn = serializers.CharField()
+    sku = serializers.CharField()
+    unit = UnitRef()
+    quantity = serializers.DecimalField(**QTY)
+    unit_price = serializers.DecimalField(**MONEY)
+    discount_amount = serializers.DecimalField(**MONEY)
+    tax_type = serializers.CharField()
+    sd_percent = serializers.DecimalField(**PERCENT)
+    sd_amount = serializers.DecimalField(**MONEY)
+    tax_rate_percent = serializers.DecimalField(**PERCENT)
+    tax_amount = serializers.DecimalField(**MONEY)
+    line_total = serializers.DecimalField(**MONEY)
+    promotions = serializers.ListField(child=serializers.DictField(), help_text="B1-11")
+
+
+class _Totals(serializers.Serializer):
+    subtotal = serializers.DecimalField(**MONEY)
+    discount_total = serializers.DecimalField(**MONEY)
+    sd_total = serializers.DecimalField(**MONEY)
+    tax_total = serializers.DecimalField(**MONEY)
+    service_charge = serializers.DecimalField(**MONEY)
+    grand_total = serializers.DecimalField(**MONEY)
+
+
+class PreviewOut(_Totals):
+    lines = PreviewLineOut(many=True)
+    warnings = Warning(many=True)
+
+
+class SaleLineOut(PreviewLineOut):
+    id = serializers.UUIDField()
+    batch = BatchRef(allow_null=True)
+
+
+class PaymentOut(serializers.Serializer):
+    id = serializers.UUIDField()
+    method = serializers.CharField(help_text="The method's code")
+    direction = serializers.CharField()
+    amount = serializers.DecimalField(**MONEY)
+    tendered = serializers.DecimalField(**MONEY, allow_null=True)
+    transaction_ref = serializers.CharField()
+    verification_status = serializers.CharField()
+    paid_at = serializers.DateTimeField()
+
+
+class BuyerOut(serializers.Serializer):
+    name = serializers.CharField()
+    address = serializers.CharField()
+    bin = serializers.CharField()
+
+
+class SaleOut(_Totals):
+    id = serializers.UUIDField()
+    bill_no = serializers.CharField(allow_null=True)
+    status = serializers.CharField()
+    branch = Ref()
+    register = Ref()
+    shift_id = serializers.UUIDField()
+    cashier = Ref()
+    customer = Ref(allow_null=True)
+    lines = SaleLineOut(many=True)
+    paid_total = serializers.DecimalField(**MONEY)
+    change_given = serializers.DecimalField(**MONEY)
+    due_amount = serializers.DecimalField(**MONEY)
+    payments = PaymentOut(many=True)
+    coupon_code = serializers.CharField(allow_null=True)
+    promotions = serializers.ListField(child=serializers.DictField(), help_text="B1-11")
+    buyer = BuyerOut(allow_null=True)
+    print_count = serializers.IntegerField()
+    note = serializers.CharField()
+    sold_at = serializers.DateTimeField(allow_null=True)
+    voided_by = Ref(allow_null=True)
+    voided_at = serializers.DateTimeField(allow_null=True)
+    void_reason = serializers.CharField()
+
+
+class FailedPaymentOut(PaymentOut):
+    sale_id = serializers.UUIDField(allow_null=True)
+    failed_at = serializers.DateTimeField(allow_null=True)
+    failure_reason = serializers.CharField()

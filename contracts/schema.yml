@@ -1791,6 +1791,121 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/payment-methods:
+    get:
+      operationId: payment_methods_list
+      parameters:
+      - in: query
+        name: is_active
+        schema:
+          type: boolean
+          nullable: true
+      tags:
+      - sales
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PaymentMethodOut'
+          description: ''
+    post:
+      operationId: payment_methods_create
+      tags:
+      - sales
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PaymentMethodIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PaymentMethodIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PaymentMethodIn'
+        required: true
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentMethodOut'
+          description: ''
+  /api/v1/payment-methods/{method_id}:
+    patch:
+      operationId: payment_methods_update
+      parameters:
+      - in: path
+        name: method_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - sales
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedPaymentMethodPatch'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedPaymentMethodPatch'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedPaymentMethodPatch'
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentMethodOut'
+          description: ''
+  /api/v1/payments/{payment_id}:
+    patch:
+      operationId: payments_update
+      parameters:
+      - in: path
+        name: payment_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - sales
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedPaymentFailIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedPaymentFailIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedPaymentFailIn'
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FailedPaymentOut'
+          description: ''
   /api/v1/permissions:
     get:
       operationId: permissions_list
@@ -2755,6 +2870,185 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/sales:
+    post:
+      operationId: sales_create
+      tags:
+      - sales
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SaleCreateIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SaleCreateIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SaleCreateIn'
+        required: true
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SaleOut'
+          description: ''
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SaleOut'
+          description: Repeated client_request_id
+  /api/v1/sales/{sale_id}:
+    put:
+      operationId: sales_update_held
+      parameters:
+      - in: path
+        name: sale_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - sales
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SaleUpdateIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SaleUpdateIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SaleUpdateIn'
+        required: true
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SaleOut'
+          description: ''
+    delete:
+      operationId: sales_discard_held
+      parameters:
+      - in: path
+        name: sale_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - sales
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/sales/{sale_id}/complete:
+    post:
+      operationId: sales_complete
+      parameters:
+      - in: path
+        name: sale_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - sales
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SaleCompleteIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SaleCompleteIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SaleCompleteIn'
+        required: true
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SaleOut'
+          description: ''
+  /api/v1/sales/{sale_id}/void:
+    post:
+      operationId: sales_void
+      parameters:
+      - in: path
+        name: sale_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - sales
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VoidIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/VoidIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/VoidIn'
+        required: true
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SaleOut'
+          description: ''
+  /api/v1/sales/preview:
+    post:
+      operationId: sales_preview
+      tags:
+      - sales
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PreviewIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PreviewIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PreviewIn'
+        required: true
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PreviewOut'
+          description: ''
   /api/v1/settings:
     get:
       operationId: settings_get
@@ -4394,6 +4688,31 @@ components:
       required:
       - id
       - name
+    BuyerIn:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 200
+        address:
+          type: string
+          maxLength: 500
+        bin:
+          type: string
+          maxLength: 30
+    BuyerOut:
+      type: object
+      properties:
+        name:
+          type: string
+        address:
+          type: string
+        bin:
+          type: string
+      required:
+      - address
+      - bin
+      - name
     CashMoveOut:
       type: object
       properties:
@@ -4488,6 +4807,28 @@ components:
       required:
       - current_password
       - new_password
+    CodeEnum:
+      enum:
+      - cash
+      - card
+      - bkash
+      - nagad
+      - rocket
+      - credit
+      - gift_card
+      - loyalty
+      - store_credit
+      type: string
+      description: |-
+        * `cash` - cash
+        * `card` - card
+        * `bkash` - bkash
+        * `nagad` - nagad
+        * `rocket` - rocket
+        * `credit` - credit
+        * `gift_card` - gift_card
+        * `loyalty` - loyalty
+        * `store_credit` - store_credit
     ComboItemIn:
       type: object
       properties:
@@ -4798,6 +5139,67 @@ components:
       description: |-
         * `in` - In
         * `out` - Out
+    DiscountIn:
+      type: object
+      properties:
+        type:
+          $ref: '#/components/schemas/TypeEnum'
+        value:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+      required:
+      - type
+      - value
+    FailedPaymentOut:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        method:
+          type: string
+          description: The method's code
+        direction:
+          type: string
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        tendered:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          nullable: true
+        transaction_ref:
+          type: string
+        verification_status:
+          type: string
+        paid_at:
+          type: string
+          format: date-time
+        sale_id:
+          type: string
+          format: uuid
+          nullable: true
+        failed_at:
+          type: string
+          format: date-time
+          nullable: true
+        failure_reason:
+          type: string
+      required:
+      - amount
+      - direction
+      - failed_at
+      - failure_reason
+      - id
+      - method
+      - paid_at
+      - sale_id
+      - tendered
+      - transaction_ref
+      - verification_status
     GeneratedBarcodeOut:
       type: object
       properties:
@@ -5638,6 +6040,32 @@ components:
       properties:
         enabled_modules:
           $ref: '#/components/schemas/Modules'
+    PatchedPaymentFailIn:
+      type: object
+      properties:
+        verification_status:
+          $ref: '#/components/schemas/VerificationStatusEnum'
+        reason:
+          type: string
+          maxLength: 500
+        approval_id:
+          type: string
+          format: uuid
+    PatchedPaymentMethodPatch:
+      type: object
+      properties:
+        code:
+          $ref: '#/components/schemas/CodeEnum'
+        name:
+          type: string
+          maxLength: 100
+        name_bn:
+          type: string
+          maxLength: 100
+        requires_reference:
+          type: boolean
+        is_active:
+          type: boolean
     PatchedProductUpdate:
       type: object
       properties:
@@ -5882,6 +6310,119 @@ components:
           pattern: ^\d{1,7}$
         status:
           $ref: '#/components/schemas/ActiveInactiveStatusEnum'
+    PaymentIn:
+      type: object
+      properties:
+        payment_method_id:
+          type: string
+          format: uuid
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        tendered:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          nullable: true
+          description: Cash handed over (cash only)
+        transaction_ref:
+          type: string
+          maxLength: 100
+        confirmed:
+          type: boolean
+          default: false
+          description: 'Card or MFS: the cashier checked the slip'
+        gift_card_code:
+          type: string
+          description: Gift cards come with B1-08
+          maxLength: 64
+        points:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          nullable: true
+          description: Loyalty comes with B1-08
+      required:
+      - amount
+      - payment_method_id
+    PaymentMethodIn:
+      type: object
+      properties:
+        code:
+          $ref: '#/components/schemas/CodeEnum'
+        name:
+          type: string
+          maxLength: 100
+        name_bn:
+          type: string
+          maxLength: 100
+        requires_reference:
+          type: boolean
+        is_active:
+          type: boolean
+      required:
+      - code
+      - name
+    PaymentMethodOut:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        name:
+          type: string
+        name_bn:
+          type: string
+        requires_reference:
+          type: boolean
+        is_active:
+          type: boolean
+      required:
+      - code
+      - id
+      - is_active
+      - name
+      - name_bn
+      - requires_reference
+    PaymentOut:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        method:
+          type: string
+          description: The method's code
+        direction:
+          type: string
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        tendered:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          nullable: true
+        transaction_ref:
+          type: string
+        verification_status:
+          type: string
+        paid_at:
+          type: string
+          format: date-time
+      required:
+      - amount
+      - direction
+      - id
+      - method
+      - paid_at
+      - tendered
+      - transaction_ref
+      - verification_status
     PermissionOut:
       type: object
       properties:
@@ -5923,6 +6464,140 @@ components:
           maxLength: 6
       required:
       - pin
+    PreviewIn:
+      type: object
+      properties:
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/SaleLineIn'
+        customer_id:
+          type: string
+          format: uuid
+          nullable: true
+        coupon_code:
+          type: string
+          maxLength: 50
+        bill_discount:
+          allOf:
+          - $ref: '#/components/schemas/DiscountIn'
+          nullable: true
+      required:
+      - lines
+    PreviewLineOut:
+      type: object
+      properties:
+        variant_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        name_bn:
+          type: string
+        sku:
+          type: string
+        unit:
+          $ref: '#/components/schemas/UnitRef'
+        quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,11}(?:\.\d{0,3})?$
+        unit_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        discount_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        tax_type:
+          type: string
+        sd_percent:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,4})?$
+        sd_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        tax_rate_percent:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,4})?$
+        tax_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        line_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        promotions:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+          description: B1-11
+      required:
+      - discount_amount
+      - line_total
+      - name
+      - name_bn
+      - promotions
+      - quantity
+      - sd_amount
+      - sd_percent
+      - sku
+      - tax_amount
+      - tax_rate_percent
+      - tax_type
+      - unit
+      - unit_price
+      - variant_id
+    PreviewOut:
+      type: object
+      properties:
+        subtotal:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        discount_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        sd_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        tax_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        service_charge:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        grand_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/PreviewLineOut'
+        warnings:
+          type: array
+          items:
+            $ref: '#/components/schemas/Warning'
+      required:
+      - discount_total
+      - grand_total
+      - lines
+      - sd_total
+      - service_charge
+      - subtotal
+      - tax_total
+      - warnings
     PriceSourceEnum:
       enum:
       - group
@@ -6103,6 +6778,17 @@ components:
           maxLength: 500
       required:
       - reason
+    Ref:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+      required:
+      - id
+      - name
     RegisterCreated:
       type: object
       properties:
@@ -6223,6 +6909,335 @@ components:
       - max_discount_percent
       - name
       - permissions
+    SaleCompleteIn:
+      type: object
+      properties:
+        payments:
+          type: array
+          items:
+            $ref: '#/components/schemas/PaymentIn'
+        approval_id:
+          type: string
+          format: uuid
+          nullable: true
+      required:
+      - payments
+    SaleCreateIn:
+      type: object
+      properties:
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/SaleLineIn'
+        customer_id:
+          type: string
+          format: uuid
+          nullable: true
+        coupon_code:
+          type: string
+          maxLength: 50
+        bill_discount:
+          allOf:
+          - $ref: '#/components/schemas/DiscountIn'
+          nullable: true
+        client_request_id:
+          type: string
+          maxLength: 64
+        status:
+          $ref: '#/components/schemas/SaleCreateInStatusEnum'
+        buyer:
+          allOf:
+          - $ref: '#/components/schemas/BuyerIn'
+          nullable: true
+        payments:
+          type: array
+          items:
+            $ref: '#/components/schemas/PaymentIn'
+        note:
+          type: string
+          maxLength: 500
+        approval_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: When a discount is over the role's limit
+      required:
+      - client_request_id
+      - lines
+      - status
+    SaleCreateInStatusEnum:
+      enum:
+      - completed
+      - held
+      type: string
+      description: |-
+        * `completed` - completed
+        * `held` - held
+    SaleLineIn:
+      type: object
+      properties:
+        variant_id:
+          type: string
+          format: uuid
+        unit_id:
+          type: string
+          format: uuid
+        quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,11}(?:\.\d{0,3})?$
+        batch_id:
+          type: string
+          format: uuid
+          nullable: true
+        discount:
+          allOf:
+          - $ref: '#/components/schemas/DiscountIn'
+          nullable: true
+        unit_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          nullable: true
+          description: Only with sale.price_override
+      required:
+      - quantity
+      - unit_id
+      - variant_id
+    SaleLineOut:
+      type: object
+      properties:
+        variant_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        name_bn:
+          type: string
+        sku:
+          type: string
+        unit:
+          $ref: '#/components/schemas/UnitRef'
+        quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,11}(?:\.\d{0,3})?$
+        unit_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        discount_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        tax_type:
+          type: string
+        sd_percent:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,4})?$
+        sd_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        tax_rate_percent:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,4})?$
+        tax_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        line_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        promotions:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+          description: B1-11
+        id:
+          type: string
+          format: uuid
+        batch:
+          allOf:
+          - $ref: '#/components/schemas/BatchRef'
+          nullable: true
+      required:
+      - batch
+      - discount_amount
+      - id
+      - line_total
+      - name
+      - name_bn
+      - promotions
+      - quantity
+      - sd_amount
+      - sd_percent
+      - sku
+      - tax_amount
+      - tax_rate_percent
+      - tax_type
+      - unit
+      - unit_price
+      - variant_id
+    SaleOut:
+      type: object
+      properties:
+        subtotal:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        discount_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        sd_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        tax_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        service_charge:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        grand_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        id:
+          type: string
+          format: uuid
+        bill_no:
+          type: string
+          nullable: true
+        status:
+          type: string
+        branch:
+          $ref: '#/components/schemas/Ref'
+        register:
+          $ref: '#/components/schemas/Ref'
+        shift_id:
+          type: string
+          format: uuid
+        cashier:
+          $ref: '#/components/schemas/Ref'
+        customer:
+          allOf:
+          - $ref: '#/components/schemas/Ref'
+          nullable: true
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/SaleLineOut'
+        paid_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        change_given:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        due_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        payments:
+          type: array
+          items:
+            $ref: '#/components/schemas/PaymentOut'
+        coupon_code:
+          type: string
+          nullable: true
+        promotions:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+          description: B1-11
+        buyer:
+          allOf:
+          - $ref: '#/components/schemas/BuyerOut'
+          nullable: true
+        print_count:
+          type: integer
+        note:
+          type: string
+        sold_at:
+          type: string
+          format: date-time
+          nullable: true
+        voided_by:
+          allOf:
+          - $ref: '#/components/schemas/Ref'
+          nullable: true
+        voided_at:
+          type: string
+          format: date-time
+          nullable: true
+        void_reason:
+          type: string
+      required:
+      - bill_no
+      - branch
+      - buyer
+      - cashier
+      - change_given
+      - coupon_code
+      - customer
+      - discount_total
+      - due_amount
+      - grand_total
+      - id
+      - lines
+      - note
+      - paid_total
+      - payments
+      - print_count
+      - promotions
+      - register
+      - sd_total
+      - service_charge
+      - shift_id
+      - sold_at
+      - status
+      - subtotal
+      - tax_total
+      - void_reason
+      - voided_at
+      - voided_by
+    SaleUpdateIn:
+      type: object
+      properties:
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/SaleLineIn'
+        customer_id:
+          type: string
+          format: uuid
+          nullable: true
+        coupon_code:
+          type: string
+          maxLength: 50
+        bill_discount:
+          allOf:
+          - $ref: '#/components/schemas/DiscountIn'
+          nullable: true
+        note:
+          type: string
+          maxLength: 500
+        approval_id:
+          type: string
+          format: uuid
+          nullable: true
+      required:
+      - lines
     ScaleBarcode:
       type: object
       description: 'D-046: one weighing-scale EAN-13 format per shop.'
@@ -6843,6 +7858,14 @@ components:
           maxLength: 20
       required:
       - terms_version
+    TypeEnum:
+      enum:
+      - percent
+      - amount
+      type: string
+      description: |-
+        * `percent` - percent
+        * `amount` - amount
     UnitIn:
       type: object
       properties:
@@ -6880,6 +7903,17 @@ components:
       - id
       - name
       - name_bn
+    UnitRef:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+      required:
+      - code
+      - id
     UserOut:
       type: object
       properties:
@@ -7050,6 +8084,34 @@ components:
         * `reduced_no_credit` - reduced_no_credit
         * `turnover_tax` - turnover_tax
         * `exempt` - exempt
+    VerificationStatusEnum:
+      enum:
+      - failed
+      type: string
+      description: '* `failed` - failed'
+    VoidIn:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 500
+        approval_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: Needed unless the role holds sale.void without approval
+      required:
+      - reason
+    Warning:
+      type: object
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+      required:
+      - code
+      - message
     ZReportOut:
       type: object
       description: The frozen snapshot plus what a printout needs (shop, branch, register,
