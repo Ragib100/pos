@@ -151,7 +151,7 @@ SEED_STEPS: list[str] = []
 # Steps run when a platform admin creates a shop, after the shop, its roles and first owner exist
 # (D-082): dotted paths to `step(shop_id, shop_type_code, preset_settings)`, in the shop's context.
 # Apps above `accounts` add theirs (the catalog adds units, tax rates and custom fields).
-SHOP_CREATED_STEPS: list[str] = []
+SHOP_CREATED_STEPS: list[str] = ["apps.catalog.services.apply_shop_preset"]
 
 # Parts of a shift's totals that live in apps above `accounts` (D-083): dotted paths to
 # `step(shift_id) -> dict` returning some of the keys in `apps.accounts.shifts.TOTAL_KEYS`
