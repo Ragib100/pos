@@ -222,3 +222,48 @@ class CashAndCloseTests(ShiftTestCase):
         self.use_shops(self.shop_b)
         self.assertFalse(Shift.objects.exists())
         self.assertOnlyShops("shifts")
+
+
+@tag("integration")
+class ShiftsAcrossBranchesAndShopsTests(ShiftTestCase):
+    """M4 exit criterion: one cashier works shifts in two branches and two shops one after the
+    other, each with its own opening cash and Z-report."""
+
+    def work_shift(self, client, opening: str, counted: str) -> dict:
+        shift = self.open(client, opening)
+        self.assertEqual(shift.status_code, 201, shift.data)
+        closed = client.post(
+            f"/api/v1/shifts/{shift.data['id']}/close", {"counted_cash": counted}, format="json"
+        )
+        self.assertEqual(closed.status_code, 200, closed.data)
+        return closed.data
+
+    def test_one_after_the_other(self) -> None:
+        Membership.objects.filter(pk=self.alice_a.pk).update(all_branches=True)
+        first = self.work_shift(self.alice, "500.00", "500.00")  # shop A, branch A1
+        alice_a2 = self.at_register("01700000001", self.alice_a, self.a2, self.r2)
+        second = self.work_shift(alice_a2, "300.00", "310.00")  # shop A, branch A2
+        self.use_shops(self.shop_b)
+        b_register = Register.objects.create(
+            shop_id=self.shop_b.id,
+            branch=self.b1,
+            code="R1",
+            name="B counter",
+            device_token_hash="4" * 64,
+        )
+        alice_b = self.at_register(
+            "01700000001",
+            Membership.objects.get(shop_id=self.shop_b.id, user=self.alice_a.user),
+            self.b1,
+            b_register,
+        )
+        third = self.work_shift(alice_b, "1000.00", "990.00")  # shop B
+        reports = [r["z_report"] for r in (first, second, third)]
+        self.assertEqual(
+            [r["summary"]["opening_cash"] for r in reports], ["500.00", "300.00", "1000.00"]
+        )
+        self.assertEqual(
+            [r["summary"]["cash_difference"] for r in reports], ["0.00", "10.00", "-10.00"]
+        )
+        self.assertEqual([r["branch"]["name"] for r in reports], ["Main", "Second", "B main"])
+        self.assertEqual(reports[2]["shop"]["name"], "Shop B")

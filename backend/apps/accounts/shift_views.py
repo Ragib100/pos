@@ -13,12 +13,17 @@ from rest_framework.response import Response
 
 from apps.accounts import services, shifts
 from apps.accounts.admin_views import _actor, _business_errors, _get, _PerMethod, _valid
+from apps.accounts.middleware import client_ip
 from apps.accounts.models import CashMovement, Shift, ZReport
-from apps.accounts.selectors import role_allows
+from apps.accounts.selectors import approvers, role_allows
 from apps.accounts.shift_serializers import (
+    ApprovalOut,
+    ApprovalRequest,
     CashMoveOut,
     CashMoveRequest,
     CurrentShiftOut,
+    ManagerOut,
+    ManagersQuery,
     ShiftCloseOut,
     ShiftCloseRequest,
     ShiftOpenRequest,
@@ -234,3 +239,59 @@ class ZReportView(_PerMethod):
         if report is None:
             raise ApiError("NOT_FOUND", "The shift is still open.", status.HTTP_404_NOT_FOUND)
         return Response(_z_report_out(_get(_shifts().select_related("shop"), shift.id), report))
+
+
+# ---- Approvals (API.md 4.2, D-083) ----------------------------------------------------------
+
+
+@extend_schema(tags=["approvals"])
+class ApprovalManagersView(_PerMethod):
+    @extend_schema(
+        operation_id="approvals_managers",
+        parameters=[ManagersQuery],
+        responses={200: ManagerOut(many=True)},
+    )
+    def get(self, request: Request) -> Response:
+        action = _valid(ManagersQuery, request.query_params)["action"]
+        members = approvers(request.auth.branch_id, action, exclude_user_id=request.user.id)
+        rows = [{"user_id": m.user_id, "full_name": m.user.full_name} for m in members]
+        return Response(ManagerOut(rows, many=True).data)
+
+
+@extend_schema(tags=["approvals"])
+class ApprovalsView(_PerMethod):
+    """`approvals.create`. Outside the request transaction (see urls.py): a wrong manager PIN
+    must stay counted toward that manager's lockout (D-043)."""
+
+    @extend_schema(
+        operation_id="approvals_create", request=ApprovalRequest, responses={201: ApprovalOut}
+    )
+    def post(self, request: Request) -> Response:
+        body = _valid(ApprovalRequest, request.data)
+        try:
+            with _business_errors():
+                approval = services.create_approval(
+                    shop_id=request.shop_id,
+                    branch_id=request.auth.branch_id,
+                    requested_by=request.user.id,
+                    action=body["action"],
+                    manager_user_id=body["manager_user_id"],
+                    pin=body["pin"],
+                    entity_type=body["entity_type"],
+                    entity_id=body["entity_id"],
+                    note=body["note"],
+                    ip_address=client_ip(request),
+                )
+        except services.PinLocked as locked:
+            raise ApiError(
+                "AUTH_LOCKED",
+                "Too many wrong PINs for this manager. Try again later.",
+                status.HTTP_403_FORBIDDEN,
+                {"locked_until": locked.locked_until.isoformat()},
+            ) from None
+        except services.InvalidCredentials:
+            raise ApiError(
+                "AUTH_INVALID_CREDENTIALS", "Wrong PIN.", status.HTTP_401_UNAUTHORIZED
+            ) from None
+        data = {"approval_id": approval.id, "expires_at": approval.expires_at}
+        return Response(ApprovalOut(data).data, status=status.HTTP_201_CREATED)

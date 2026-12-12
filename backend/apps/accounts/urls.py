@@ -65,6 +65,18 @@ urlpatterns = [
         admin_views.MemberResetPasswordView.as_view(),
         name="member-reset-password",
     ),
+    # Approvals (API.md 4.2)
+    path(
+        "approvals/managers",
+        shift_views.ApprovalManagersView.as_view(),
+        name="approvals-managers",
+    ),
+    # Outside the request transaction: a wrong manager PIN must stay counted (D-043).
+    path(
+        "approvals",
+        transaction.non_atomic_requests(shift_views.ApprovalsView.as_view()),
+        name="approvals",
+    ),
     # Shifts and cash (API.md 4.7)
     path("shifts", shift_views.ShiftsView.as_view(), name="shifts"),
     path("shifts/current", shift_views.CurrentShiftView.as_view(), name="shifts-current"),

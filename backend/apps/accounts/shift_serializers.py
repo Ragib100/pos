@@ -119,3 +119,43 @@ class ZReportOut(serializers.Serializer):
 class ShiftCloseOut(serializers.Serializer):
     shift = ShiftOut()
     z_report = ZReportOut()
+
+
+# ---- Approvals (API.md 4.2) -----------------------------------------------------------------
+
+APPROVAL_ACTIONS = [
+    "discount_over_limit",
+    "void_sale",
+    "return",
+    "return_window",
+    "credit_limit",
+    "stock_adjustment",
+    "stock_count",
+    "cash_out",
+    "payment_failed",
+]
+
+
+class ManagersQuery(serializers.Serializer):
+    action = serializers.ChoiceField(choices=APPROVAL_ACTIONS)
+
+
+class ManagerOut(serializers.Serializer):
+    user_id = serializers.UUIDField()
+    full_name = serializers.CharField()
+
+
+class ApprovalRequest(serializers.Serializer):
+    action = serializers.ChoiceField(choices=APPROVAL_ACTIONS)
+    manager_user_id = serializers.UUIDField()
+    pin = serializers.CharField(max_length=6)
+    entity_type = serializers.CharField(
+        max_length=100, required=False, allow_blank=True, default=""
+    )
+    entity_id = serializers.UUIDField(required=False, allow_null=True, default=None)
+    note = serializers.CharField(required=False, allow_blank=True, default="", max_length=1000)
+
+
+class ApprovalOut(serializers.Serializer):
+    approval_id = serializers.UUIDField()
+    expires_at = serializers.DateTimeField()

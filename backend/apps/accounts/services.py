@@ -41,6 +41,7 @@ from apps.accounts.presets import BASE_SETTINGS, DEFAULT_ROLES, MODULES
 from apps.accounts.selectors import (
     DeviceRegister,
     allowed_branches,
+    approvers,
     pin_member,
     register_by_device_hash,
     usable_membership,
@@ -1361,3 +1362,61 @@ def close_shift(
         new={"expected_cash": str(expected), "counted_cash": str(counted_cash)},
     )
     return shift, report
+
+
+# ---- Approvals (B1-04; D-034, D-043, D-083) -------------------------------------------------
+
+
+def create_approval(
+    *,
+    shop_id: UUID,
+    branch_id: UUID,
+    requested_by: UUID,
+    action: str,
+    manager_user_id: UUID,
+    pin: str,
+    entity_type: str = "",
+    entity_id: UUID | None = None,
+    note: str = "",
+    ip_address: str = "",
+) -> Approval:
+    """`approvals.create`: a manager enters their PIN for the requester's action. Single use,
+    valid for the shop's `approval_minutes` (D-083). The manager must be another person who can
+    approve the action in this branch.
+
+    Call it outside a request transaction: a wrong PIN counts toward the manager's PIN lockout
+    (D-043) even though the request fails. Raises InvalidInput, Forbidden, PinLocked or
+    InvalidCredentials."""
+    if manager_user_id == requested_by:
+        raise InvalidInput("manager_user_id", "Another person must approve your request.")
+    with shop_context([shop_id]):
+        manager = approvers(branch_id, action).filter(user_id=manager_user_id).first()
+        if manager is None:
+            raise Forbidden("This person cannot approve this action here.")
+        membership_id = manager.id
+    check_pin(shop_id, membership_id, pin)
+    with shop_context([shop_id]):
+        shop = Shop.objects.get(id=shop_id)
+        minutes = int(shop_settings(shop)["approval_minutes"])
+        approval = Approval.objects.create(
+            shop_id=shop_id,
+            branch_id=branch_id,
+            requested_by_id=requested_by,
+            approved_by_id=manager_user_id,
+            action=action,
+            entity_type=entity_type,
+            entity_id=entity_id,
+            note=note,
+            expires_at=timezone.now() + timedelta(minutes=minutes),
+        )
+        record(
+            "approval.create",
+            "approval",
+            approval.id,
+            actor_user_id=manager_user_id,
+            shop_id=shop_id,
+            branch_id=branch_id,
+            new_data={"action": action, "requested_by": str(requested_by)},
+            ip_address=ip_address,
+        )
+    return approval
