@@ -77,3 +77,40 @@ export const PAYMENT_METHODS = [
   "gift_card",
   "loyalty",
 ] as const;
+
+export type ShiftListFilters = {
+  branch_id?: string;
+  register_id?: string;
+  user_id?: string;
+  status?: "open" | "closed";
+  date_from?: string;
+  date_to?: string;
+};
+
+/** URL filters as `shifts.list` parameters (PG-37); a register belongs to the chosen branch. */
+export function shiftListQuery(
+  filters: Record<
+    "branch_id" | "register_id" | "user_id" | "status" | "date_from" | "date_to",
+    string
+  >,
+): ShiftListFilters {
+  return {
+    branch_id: filters.branch_id || undefined,
+    register_id: filters.register_id || undefined,
+    user_id: filters.user_id || undefined,
+    status: filters.status === "open" || filters.status === "closed" ? filters.status : undefined,
+    date_from: filters.date_from || undefined,
+    date_to: filters.date_to || undefined,
+  };
+}
+
+/** Sum of the cash differences of closed shifts in a list (the list footer). */
+export function totalDifference(shifts: Pick<Shift, "cash_difference">[]): string {
+  const cents = shifts.reduce(
+    (sum, s) => sum + Math.round(Number(s.cash_difference ?? 0) * 100),
+    0,
+  );
+  const sign = cents < 0 ? "-" : "";
+  const abs = Math.abs(cents);
+  return `${sign}${Math.floor(abs / 100)}.${String(abs % 100).padStart(2, "0")}`;
+}
