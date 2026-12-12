@@ -9,7 +9,8 @@ Next.js (App Router, TypeScript strict) on Node.js 24 LTS with pnpm, Tailwind CS
 - `src/lib/terminal`, `src/components/terminal` terminal sign-in: the device code lives in an httpOnly cookie set by `src/app/terminal-device` and is added as `X-Device-Id` by the proxy; screen lock and idle timer
 - `src/components/auth` web sign-in, account and terms pages; `src/components/platform` platform admin (shops, presets, unlock and reset); `src/components/admin` shop administration (shop details, settings and modules, branches and registers, roles, members, audit log). Secrets the server shows once (temporary passwords, device codes) go through `SecretOnceDialog` and are never stored
 - `src/components/catalog/product-lookup.tsx` search and scan box (PG-40) and product picker: scan or search by name or SKU, variant picker, keyboard first (F1-02); logic in `src/lib/catalog/lookup.ts`
-- `src/lib/api/pending-contract.ts` hand-written types for operations the backend has not published yet (now `variants.lookup`); delete each entry once `pnpm gen:api` brings it in
+- `src/components/catalog/*-page.tsx` catalog back office (F2-02): categories (tree), brands, units, tax rates, custom fields, products list, product form (built from the shop's custom fields, variant editor, barcodes, pack sizes, combo items) and the import wizard; pure logic in `product-form.ts`, `category-tree.ts` and `import-logic.ts`
+- `src/lib/api/pending-contract.ts` hand-written types for operations the backend has not published yet (now `variants.lookup` and `products.import`); delete each entry once `pnpm gen:api` brings it in
 - `src/lib/shortcuts` keyboard shortcuts (`useShortcut("F2", ...)`, Ctrl + / lists them); `src/lib/draft` IndexedDB drafts (`useDraft`) and `newClientRequestId()`
 - `src/lib` decimal parsing, number formatting, URL filters, proxy headers
 - `src/i18n`, `messages/` next-intl, `bn` (default) and `en`; the choice is kept in a cookie
