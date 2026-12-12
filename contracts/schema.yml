@@ -3,6 +3,83 @@ info:
   title: POS API
   version: 1.0.0
 paths:
+  /api/v1/approvals:
+    post:
+      operationId: approvals_create
+      description: |-
+        `approvals.create`. Outside the request transaction (see urls.py): a wrong manager PIN
+        must stay counted toward that manager's lockout (D-043).
+      tags:
+      - approvals
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApprovalRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ApprovalRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ApprovalRequest'
+        required: true
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApprovalOut'
+          description: ''
+  /api/v1/approvals/managers:
+    get:
+      operationId: approvals_managers
+      description: |-
+        A view whose methods need different permission codes: `codes = {"POST": "x.manage"}`;
+        a method without a code needs only a shop context.
+      parameters:
+      - in: query
+        name: action
+        schema:
+          enum:
+          - discount_over_limit
+          - void_sale
+          - return
+          - return_window
+          - credit_limit
+          - stock_adjustment
+          - stock_count
+          - cash_out
+          - payment_failed
+          type: string
+          minLength: 1
+        description: |-
+          * `discount_over_limit` - discount_over_limit
+          * `void_sale` - void_sale
+          * `return` - return
+          * `return_window` - return_window
+          * `credit_limit` - credit_limit
+          * `stock_adjustment` - stock_adjustment
+          * `stock_count` - stock_count
+          * `cash_out` - cash_out
+          * `payment_failed` - payment_failed
+        required: true
+      tags:
+      - approvals
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ManagerOut'
+          description: ''
   /api/v1/audit-logs:
     get:
       operationId: audit_logs_list
@@ -1772,6 +1849,28 @@ paths:
           description: No response body
 components:
   schemas:
+    ActionEnum:
+      enum:
+      - discount_over_limit
+      - void_sale
+      - return
+      - return_window
+      - credit_limit
+      - stock_adjustment
+      - stock_count
+      - cash_out
+      - payment_failed
+      type: string
+      description: |-
+        * `discount_over_limit` - discount_over_limit
+        * `void_sale` - void_sale
+        * `return` - return
+        * `return_window` - return_window
+        * `credit_limit` - credit_limit
+        * `stock_adjustment` - stock_adjustment
+        * `stock_count` - stock_count
+        * `cash_out` - cash_out
+        * `payment_failed` - payment_failed
     ActiveInactiveStatusEnum:
       enum:
       - active
@@ -1788,6 +1887,45 @@ components:
       description: |-
         * `active` - active
         * `suspended` - suspended
+    ApprovalOut:
+      type: object
+      properties:
+        approval_id:
+          type: string
+          format: uuid
+        expires_at:
+          type: string
+          format: date-time
+      required:
+      - approval_id
+      - expires_at
+    ApprovalRequest:
+      type: object
+      properties:
+        action:
+          $ref: '#/components/schemas/ActionEnum'
+        manager_user_id:
+          type: string
+          format: uuid
+        pin:
+          type: string
+          maxLength: 6
+        entity_type:
+          type: string
+          default: ''
+          maxLength: 100
+        entity_id:
+          type: string
+          format: uuid
+          nullable: true
+        note:
+          type: string
+          default: ''
+          maxLength: 1000
+      required:
+      - action
+      - manager_user_id
+      - pin
     AuditLogOut:
       type: object
       properties:
@@ -2093,6 +2231,17 @@ components:
       required:
       - point_value
       - points_per_amount
+    ManagerOut:
+      type: object
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        full_name:
+          type: string
+      required:
+      - full_name
+      - user_id
     MeResponse:
       type: object
       properties:
@@ -2389,6 +2538,11 @@ components:
           type: string
           format: decimal
           pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+        approval_minutes:
+          type: integer
+          maximum: 60
+          minimum: 1
+          description: How long a manager's approval stays usable (D-083)
     PatchedShopTypeUpdate:
       type: object
       properties:
@@ -3073,7 +3227,13 @@ components:
           type: string
           format: decimal
           pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+        approval_minutes:
+          type: integer
+          maximum: 60
+          minimum: 1
+          description: How long a manager's approval stays usable (D-083)
       required:
+      - approval_minutes
       - digits
       - expiry_warning_days
       - idle_lock_minutes

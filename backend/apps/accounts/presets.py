@@ -161,6 +161,20 @@ BASE_SETTINGS: dict[str, Any] = {
     "scale_barcode": None,
     "vat_regime": "standard",
     "turnover_tax_percent": "4.00",
+    "approval_minutes": 5,  # how long a manager's approval stays usable (D-083)
+}
+
+# Which permission code lets a role approve each approval action (D-083). Owners approve all.
+APPROVAL_CODES: dict[str, str] = {
+    "discount_over_limit": "sale.discount",
+    "void_sale": "sale.void",
+    "payment_failed": "sale.void",
+    "return": "return.create",
+    "return_window": "return.create",
+    "credit_limit": "customer.credit",
+    "stock_adjustment": "stock.adjust.approve",
+    "stock_count": "stock.adjust.approve",
+    "cash_out": "cash.move.approve",
 }
 
 
@@ -232,6 +246,17 @@ SHOP_TYPES: dict[str, dict[str, Any]] = {
         },
     },
 }
+
+
+def add_missing_settings(apps: Any, schema_editor: Any = None) -> None:
+    """Migration step: give every shop type the shop-setting keys it lacks, with the starting
+    value, so platform admins see and can change them. Existing values are kept."""
+    shop_type_model = apps.get_model("accounts", "ShopType")
+    for shop_type in shop_type_model.objects.all():
+        missing = {k: v for k, v in BASE_SETTINGS.items() if k not in shop_type.default_settings}
+        if missing:
+            shop_type.default_settings = {**shop_type.default_settings, **missing}
+            shop_type.save(update_fields=["default_settings"])
 
 
 def sync_presets(apps: Any, schema_editor: Any = None) -> None:

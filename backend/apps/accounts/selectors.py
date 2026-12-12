@@ -17,6 +17,7 @@ from apps.accounts.models import (
     RolePermission,
     Shop,
 )
+from apps.accounts.presets import APPROVAL_CODES
 from apps.core.tenancy import set_shop_context
 
 
@@ -263,3 +264,30 @@ def shop_owners(shop_id: UUID) -> list[dict[str, Any]]:
         {"user_id": m.user_id, "full_name": m.user.full_name, "phone": m.user.phone}
         for m in members
     ]
+
+
+# ---- Approvals (D-083) ----------------------------------------------------------------------
+
+
+def approvers(
+    branch_id: UUID, action: str, exclude_user_id: UUID | None = None
+) -> QuerySet[Membership]:
+    """Members who can approve `action` in this branch: active, with an active account and a
+    PIN, allowed in the branch, and an owner or holding the action's code without needing
+    approval themselves (D-083). Needs the shop in the context."""
+    code = APPROVAL_CODES[action]
+    approving_roles = RolePermission.objects.filter(
+        permission__code=code, requires_approval=False
+    ).values("role_id")
+    members = (
+        Membership.objects.filter(status=Membership.Status.ACTIVE, user__status="active")
+        .exclude(pin_hash="")
+        .filter(Q(role__is_owner=True) | Q(role_id__in=approving_roles))
+        .filter(Q(all_branches=True) | Q(membership_branches__branch_id=branch_id))
+        .select_related("user")
+        .distinct()
+        .order_by("user__full_name")
+    )
+    if exclude_user_id is not None:
+        members = members.exclude(user_id=exclude_user_id)
+    return members

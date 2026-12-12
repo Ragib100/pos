@@ -2,6 +2,46 @@
 // Do not edit by hand: run `pnpm gen:api` in frontend/ after the schema changes.
 
 export interface paths {
+    "/api/v1/approvals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description `approvals.create`. Outside the request transaction (see urls.py): a wrong manager PIN
+         *     must stay counted toward that manager's lockout (D-043).
+         */
+        post: operations["approvals_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/approvals/managers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description A view whose methods need different permission codes: `codes = {"POST": "x.manage"}`;
+         *     a method without a code needs only a shop context.
+         */
+        get: operations["approvals_managers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/audit-logs": {
         parameters: {
             query?: never;
@@ -958,6 +998,19 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /**
+         * @description * `discount_over_limit` - discount_over_limit
+         *     * `void_sale` - void_sale
+         *     * `return` - return
+         *     * `return_window` - return_window
+         *     * `credit_limit` - credit_limit
+         *     * `stock_adjustment` - stock_adjustment
+         *     * `stock_count` - stock_count
+         *     * `cash_out` - cash_out
+         *     * `payment_failed` - payment_failed
+         * @enum {string}
+         */
+        ActionEnum: "discount_over_limit" | "void_sale" | "return" | "return_window" | "credit_limit" | "stock_adjustment" | "stock_count" | "cash_out" | "payment_failed";
+        /**
          * @description * `active` - Active
          *     * `inactive` - Inactive
          * @enum {string}
@@ -969,6 +1022,24 @@ export interface components {
          * @enum {string}
          */
         ActiveSuspendedStatusEnum: "active" | "suspended";
+        ApprovalOut: {
+            /** Format: uuid */
+            approval_id: string;
+            /** Format: date-time */
+            expires_at: string;
+        };
+        ApprovalRequest: {
+            action: components["schemas"]["ActionEnum"];
+            /** Format: uuid */
+            manager_user_id: string;
+            pin: string;
+            /** @default  */
+            entity_type: string;
+            /** Format: uuid */
+            entity_id?: string | null;
+            /** @default  */
+            note: string;
+        };
         AuditLogOut: {
             /** Format: uuid */
             id: string;
@@ -1100,6 +1171,11 @@ export interface components {
              */
             point_value: string;
         };
+        ManagerOut: {
+            /** Format: uuid */
+            user_id: string;
+            full_name: string;
+        };
         MeResponse: {
             user: components["schemas"]["UserOut"];
             context: components["schemas"]["ContextOut"] | null;
@@ -1227,6 +1303,8 @@ export interface components {
             vat_regime?: components["schemas"]["VatRegimeEnum"];
             /** Format: decimal */
             turnover_tax_percent?: string;
+            /** @description How long a manager's approval stays usable (D-083) */
+            approval_minutes?: number;
         };
         PatchedShopTypeUpdate: {
             name?: string;
@@ -1495,6 +1573,8 @@ export interface components {
             vat_regime: components["schemas"]["VatRegimeEnum"];
             /** Format: decimal */
             turnover_tax_percent: string;
+            /** @description How long a manager's approval stays usable (D-083) */
+            approval_minutes: number;
         };
         ShopTypeOut: {
             /** Format: uuid */
@@ -1677,6 +1757,63 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    approvals_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApprovalRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["ApprovalRequest"];
+                "multipart/form-data": components["schemas"]["ApprovalRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalOut"];
+                };
+            };
+        };
+    };
+    approvals_managers: {
+        parameters: {
+            query: {
+                /**
+                 * @description * `discount_over_limit` - discount_over_limit
+                 *     * `void_sale` - void_sale
+                 *     * `return` - return
+                 *     * `return_window` - return_window
+                 *     * `credit_limit` - credit_limit
+                 *     * `stock_adjustment` - stock_adjustment
+                 *     * `stock_count` - stock_count
+                 *     * `cash_out` - cash_out
+                 *     * `payment_failed` - payment_failed
+                 */
+                action: "discount_over_limit" | "void_sale" | "return" | "return_window" | "credit_limit" | "stock_adjustment" | "stock_count" | "cash_out" | "payment_failed";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManagerOut"][];
+                };
+            };
+        };
+    };
     audit_logs_list: {
         parameters: {
             query?: {
