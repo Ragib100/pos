@@ -19,6 +19,7 @@ const settings: ShopSettings = {
   return_days: 7,
   stock_policy: "warn_allow",
   idle_lock_minutes: 5,
+  approval_minutes: 5,
   digits: "bn",
   loyalty_rule: { points_per_amount: "100.00", point_value: "1.00" },
   expiry_warning_days: 30,
@@ -47,6 +48,7 @@ describe("settings form", () => {
     const bad = schema.safeParse({
       ...toForm(settings),
       idle_lock_minutes: "0",
+      approval_minutes: "61",
       service_charge_percent: "1.234",
       scale_enabled: true,
       scale_prefix: "20",
@@ -57,6 +59,7 @@ describe("settings form", () => {
     const issues = Object.fromEntries(bad.error!.issues.map((i) => [i.path.join("."), i.message]));
     expect(issues).toEqual({
       idle_lock_minutes: "Whole number (1–120)",
+      approval_minutes: "Whole number (1–60)",
       service_charge_percent: "Too many decimals",
       scale_prefix: "Two digits, not 20",
       scale_value_digits: "Must add up to 10",

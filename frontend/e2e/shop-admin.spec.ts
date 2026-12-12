@@ -28,6 +28,7 @@ const SETTINGS = {
   return_days: 7,
   stock_policy: "warn_allow",
   idle_lock_minutes: 5,
+  approval_minutes: 5,
   digits: "bn",
   loyalty_rule: { points_per_amount: "100.00", point_value: "1.00" },
   expiry_warning_days: 30,

@@ -13,6 +13,7 @@ export type SettingsForm = {
   return_days: string;
   stock_policy: ShopSettings["stock_policy"];
   idle_lock_minutes: string;
+  approval_minutes: string;
   digits: ShopSettings["digits"];
   points_per_amount: string | null;
   point_value: string | null;
@@ -69,6 +70,7 @@ export function settingsSchema(m: SettingsMessages) {
       return_days: wholeNumber(m, 0, 365),
       stock_policy: z.enum(["block", "warn_allow", "allow"]),
       idle_lock_minutes: wholeNumber(m, 1, 120),
+      approval_minutes: wholeNumber(m, 1, 60),
       digits: z.enum(["bn", "en"]),
       points_per_amount: percent(m),
       point_value: percent(m),
@@ -101,6 +103,7 @@ export function toForm(s: ShopSettings): SettingsForm {
     return_days: String(s.return_days),
     stock_policy: s.stock_policy,
     idle_lock_minutes: String(s.idle_lock_minutes),
+    approval_minutes: String(s.approval_minutes),
     digits: s.digits,
     points_per_amount: s.loyalty_rule.points_per_amount,
     point_value: s.loyalty_rule.point_value,
@@ -126,6 +129,7 @@ export function toPatch(f: SettingsForm): ShopSettings {
     return_days: Number(f.return_days),
     stock_policy: f.stock_policy,
     idle_lock_minutes: Number(f.idle_lock_minutes),
+    approval_minutes: Number(f.approval_minutes),
     digits: f.digits,
     loyalty_rule: {
       points_per_amount: decimal(f.points_per_amount),
