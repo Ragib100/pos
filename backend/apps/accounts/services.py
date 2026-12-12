@@ -14,24 +14,28 @@ from django.conf import settings
 from django.contrib.auth import password_validation
 from django.contrib.auth.hashers import check_password, make_password
 from django.core.exceptions import ValidationError as DjangoValidationError
-from django.db import transaction
-from django.db.models import Q
+from django.db import IntegrityError, transaction
+from django.db.models import Q, Sum
 from django.utils import timezone
 from django.utils.module_loading import import_string
 
+from apps.accounts import shifts
 from apps.accounts.models import (
     Approval,
     AuthSession,
     Branch,
+    CashMovement,
     Membership,
     MembershipBranch,
     Permission,
     Register,
     Role,
     RolePermission,
+    Shift,
     Shop,
     ShopType,
     User,
+    ZReport,
 )
 from apps.accounts.presets import BASE_SETTINGS, DEFAULT_ROLES, MODULES
 from apps.accounts.selectors import (
@@ -1208,3 +1212,152 @@ def update_shop_type(actor: User, shop_type: ShopType, changes: dict[str, Any]) 
             new_data=new,
         )
     return shop_type
+
+
+# ---- Shifts and cash (B1-04; rule 9, D-032, D-038, D-042, D-083) ----------------------------
+
+
+class ShiftAlreadyOpen(Exception):
+    """The user or the register already has an open shift (`SHIFT_ALREADY_OPEN`)."""
+
+
+class ShiftRequired(Exception):
+    """The shift is not open (`SHIFT_REQUIRED`)."""
+
+
+class PaymentPending(Exception):
+    """A payment of the shift is still pending (`PAYMENT_PENDING`, D-042)."""
+
+
+def shift_totals(shift: Shift) -> dict[str, Any]:
+    """Everything counted for a shift: its own cash movements, plus the parts that apps above
+    `accounts` add through `settings.SHIFT_TOTALS_STEPS` (D-083). Needs the shop's context."""
+    totals = shifts.empty_totals()
+    moves = CashMovement.objects.filter(shift=shift).values("direction").annotate(s=Sum("amount"))
+    shifts.add_totals(totals, {f"cash_{row['direction']}": row["s"] for row in moves})
+    for path in settings.SHIFT_TOTALS_STEPS:
+        step: Callable[[UUID], dict[str, Any]] = import_string(path)
+        shifts.add_totals(totals, step(shift.id))
+    return totals
+
+
+def open_shift(
+    actor: Actor, register_id: UUID, client_request_id: str, opening_cash: Decimal
+) -> tuple[Shift, bool]:
+    """`shifts.open` on the session's branch and register. Repeating the same
+    `client_request_id` returns the first shift (D-032). Returns (shift, created)."""
+    branch_id = actor.branch_id
+    if branch_id is None:
+        raise ShiftRequired("Choose a branch and register first.")
+    existing = Shift.objects.filter(client_request_id=client_request_id).first()
+    if existing is not None:
+        if existing.user_id != actor.user.id:
+            raise Conflict("This request ID belongs to another shift.")
+        return existing, False
+    if Shift.objects.filter(status=Shift.Status.OPEN, user=actor.user).exists():
+        raise ShiftAlreadyOpen("You already have an open shift.")
+    if Shift.objects.filter(status=Shift.Status.OPEN, register_id=register_id).exists():
+        raise ShiftAlreadyOpen("This register already has an open shift.")
+    try:
+        with transaction.atomic():  # the partial unique indexes decide races (rule 9)
+            shift = Shift.objects.create(
+                shop_id=actor.shop_id,
+                branch_id=branch_id,
+                register_id=register_id,
+                user=actor.user,
+                membership=actor.membership,
+                client_request_id=client_request_id,
+                opening_cash=opening_cash,
+            )
+    except IntegrityError:
+        again = Shift.objects.filter(client_request_id=client_request_id).first()
+        if again is not None and again.user_id == actor.user.id:
+            return again, False
+        # Also when the user's open shift is in another shop, which RLS hides from this one.
+        raise ShiftAlreadyOpen("You or this register already have an open shift.") from None
+    _audit(actor, "shift.open", "shift", shift.id, new={"opening_cash": str(opening_cash)})
+    return shift, True
+
+
+def move_cash(
+    actor: Actor,
+    shift: Shift,
+    direction: str,
+    amount: Decimal,
+    reason: str,
+    approval_id: UUID | None = None,
+) -> CashMovement:
+    """`shifts.cash_move` (D-038). Cash out needs a manager's approval when the actor's role has
+    `cash.move` marked as needing approval (D-083); cash in never does."""
+    shift = Shift.objects.select_for_update().get(id=shift.id)
+    if shift.status != Shift.Status.OPEN:
+        raise ShiftRequired("This shift is closed.")
+    if direction == CashMovement.Direction.OUT and not actor.is_owner:
+        needs = RolePermission.objects.filter(
+            role_id=actor.membership.role_id,
+            permission__code="cash.move",
+            requires_approval=True,
+        ).exists()
+        if needs:
+            consume_approval(
+                approval_id,
+                Approval.Action.CASH_OUT,
+                requested_by=actor.user.id,
+                branch_id=shift.branch_id,
+            )
+    movement = CashMovement.objects.create(
+        shop_id=actor.shop_id,
+        branch_id=shift.branch_id,
+        shift=shift,
+        direction=direction,
+        amount=amount,
+        reason=reason,
+        created_by=actor.user,
+    )
+    _audit(
+        actor,
+        "shift.cash_move",
+        "cash_movement",
+        movement.id,
+        new={"direction": direction, "amount": str(amount), "reason": reason},
+    )
+    return movement
+
+
+def close_shift(
+    actor: Actor, shift: Shift, counted_cash: Decimal, note: str = ""
+) -> tuple[Shift, ZReport]:
+    """`shifts.close`: count the drawer, freeze the Z-report (D-038). Refused while a payment of
+    the shift is pending (D-042)."""
+    shift = Shift.objects.select_for_update().get(id=shift.id)
+    if shift.status != Shift.Status.OPEN:
+        raise Conflict("This shift is already closed.")
+    totals = shift_totals(shift)
+    if totals["pending_payments"]:
+        raise PaymentPending("A payment of this shift is still pending.")
+    expected = shifts.expected_cash(shift.opening_cash, totals)
+    shift.status = Shift.Status.CLOSED
+    shift.expected_cash = expected
+    shift.counted_cash = counted_cash
+    shift.cash_difference = (counted_cash - expected).quantize(shifts.ZERO)
+    shift.close_note = note
+    shift.closed_at = timezone.now()
+    shift.save()
+    report = ZReport.objects.create(
+        shop_id=shift.shop_id,
+        shift=shift,
+        summary={
+            **shifts.summary(shift.opening_cash, totals),
+            "expected_cash": str(expected),
+            "counted_cash": str(counted_cash.quantize(shifts.ZERO)),
+            "cash_difference": str(shift.cash_difference),
+        },
+    )
+    _audit(
+        actor,
+        "shift.close",
+        "shift",
+        shift.id,
+        new={"expected_cash": str(expected), "counted_cash": str(counted_cash)},
+    )
+    return shift, report

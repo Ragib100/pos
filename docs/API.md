@@ -238,11 +238,11 @@ Other operations:
 
 | ID | Method and path | Perm | Input | Output | Errors |
 |---|---|---|---|---|---|
-| `shifts.current` | GET `/shifts/current` | `shift.use` | none | The user's open shift, or `null`. Includes `register_id` so the terminal can tell if it is on another register. | |
+| `shifts.current` | GET `/shifts/current` | `shift.use` | none | `{shift}`: the user's open shift, or `null`. Includes the register so the terminal can tell if it is on another register (D-083). | |
 | `shifts.open` | POST `/shifts` | `shift.use` | body: `client_request_id*`, `opening_cash*` (uses the session's branch and register) | 201 shift `{id, branch, register, user, status, opening_cash, opened_at}` | `SHIFT_ALREADY_OPEN` (user or register), `AUTH_CONTEXT_REQUIRED` (no register) |
 | `shifts.get` | GET `/shifts/{id}` | `shift.use` (own) or `shift.view_all` | path: `id` | Shift. `expected_cash` is included only for `shift.view_all` or after close. | |
 | `shifts.list` | GET `/shifts` | `shift.view_all` | query: `branch_id`, `register_id`, `user_id`, `status`, `date_from`, `date_to`, `cursor` | `[ shift ]` | |
-| `shifts.cash_move` | POST `/shifts/{id}/cash-movements` | `cash.move` | path: `id`. body: `direction*` ({in, out}), `amount*`, `reason*`, `approval_id` (for cash out above the limit) | 201 `{id, direction, amount, reason, created_at}` | `SHIFT_REQUIRED`, `APPROVAL_REQUIRED` |
+| `shifts.cash_move` | POST `/shifts/{id}/cash-movements` | `cash.move` | path: `id`. body: `direction*` ({in, out}), `amount*`, `reason*`, `approval_id` (for cash out when the role's `cash.move` needs approval, D-083) | 201 `{id, direction, amount, reason, created_at}` | `SHIFT_REQUIRED`, `APPROVAL_REQUIRED` |
 | `shifts.cash_moves` | GET `/shifts/{id}/cash-movements` | `shift.use` or `shift.view_all` | path: `id` | `[ cash movement ]` | |
 | `shifts.summary` | GET `/shifts/{id}/summary` | `shift.use` (own) or `shift.view_all` | path: `id` | `{opening_cash, sales_count, sales_total, by_payment_method [ {method, amount} ], returns_total, voids_count, voids_total, cash_in, cash_out, drawer_expenses, drawer_supplier_payments, due_collections, failed_payments, tax_total}` (the same keys the Z-report freezes, D-038) | |
 | `shifts.close` | POST `/shifts/{id}/close` | `shift.use` (own) or `shift.view_all` | path: `id`. body: `counted_cash*`, `note` | `{shift, z_report}`: `expected_cash`, `counted_cash`, `cash_difference`. The Z-report is frozen. | `CONFLICT` (already closed), `PAYMENT_PENDING` (a payment of this shift is still pending, D-042) |
