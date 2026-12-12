@@ -446,6 +446,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/platform/shop-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Shop-type presets */
+        get: operations["platform_shop_types_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/shop-types/{shop_type_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Change a preset; it applies to shops created afterwards */
+        patch: operations["platform_shop_types_update"];
+        trace?: never;
+    };
     "/api/v1/platform/shops": {
         parameters: {
             query?: never;
@@ -683,6 +717,94 @@ export interface paths {
         patch: operations["roles_update"];
         trace?: never;
     };
+    "/api/v1/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description A view whose methods need different permission codes: `codes = {"POST": "x.manage"}`;
+         *     a method without a code needs only a shop context.
+         */
+        get: operations["settings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * @description A view whose methods need different permission codes: `codes = {"POST": "x.manage"}`;
+         *     a method without a code needs only a shop context.
+         */
+        patch: operations["settings_update"];
+        trace?: never;
+    };
+    "/api/v1/settings/modules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * @description A view whose methods need different permission codes: `codes = {"POST": "x.manage"}`;
+         *     a method without a code needs only a shop context.
+         */
+        patch: operations["settings_modules_update"];
+        trace?: never;
+    };
+    "/api/v1/shop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description A view whose methods need different permission codes: `codes = {"POST": "x.manage"}`;
+         *     a method without a code needs only a shop context.
+         */
+        get: operations["shop_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * @description A view whose methods need different permission codes: `codes = {"POST": "x.manage"}`;
+         *     a method without a code needs only a shop context.
+         */
+        patch: operations["shop_update"];
+        trace?: never;
+    };
+    "/api/v1/shop/terms-acceptance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description A view whose methods need different permission codes: `codes = {"POST": "x.manage"}`;
+         *     a method without a code needs only a shop context.
+         */
+        post: operations["shop_accept_terms"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -752,12 +874,6 @@ export interface components {
             /** Format: uuid */
             register_id?: string | null;
         };
-        /**
-         * @description * `bn` - bn
-         *     * `en` - en
-         * @enum {string}
-         */
-        DefaultLanguageEnum: "bn" | "en";
         DeviceCheckResponse: {
             register: components["schemas"]["_IdName"];
             branch: components["schemas"]["_IdName"];
@@ -779,6 +895,12 @@ export interface components {
             status: string;
             database: string;
         };
+        /**
+         * @description * `bn` - bn
+         *     * `en` - en
+         * @enum {string}
+         */
+        LanguageEnum: "bn" | "en";
         LoginRequest: {
             /** @description Phone or email */
             identifier: string;
@@ -790,6 +912,18 @@ export interface components {
             needs_context: boolean;
             /** @description Native clients only */
             token?: string;
+        };
+        LoyaltyRule: {
+            /**
+             * Format: decimal
+             * @description Taka paid for one point (default 100.00, D-050)
+             */
+            points_per_amount: string;
+            /**
+             * Format: decimal
+             * @description Taka one point is worth when paying (default 1.00)
+             */
+            point_value: string;
         };
         MeResponse: {
             user: components["schemas"]["UserOut"];
@@ -841,6 +975,14 @@ export interface components {
             branches: components["schemas"]["_IdName"][];
             registers: components["schemas"]["_RegisterRef"][];
         };
+        Modules: {
+            batch_expiry?: boolean;
+            variants?: boolean;
+            weighted?: boolean;
+            combos?: boolean;
+            credit_sales?: boolean;
+            loyalty?: boolean;
+        };
         OwnerMembershipOut: {
             /** Format: uuid */
             membership_id: string;
@@ -881,6 +1023,9 @@ export interface components {
             branch_ids?: string[];
             status?: components["schemas"]["ActiveSuspendedStatusEnum"];
         };
+        PatchedModulesRequest: {
+            enabled_modules?: components["schemas"]["Modules"];
+        };
         PatchedRegisterIn: {
             /** Format: uuid */
             branch_id?: string;
@@ -894,13 +1039,44 @@ export interface components {
             max_discount_percent?: string;
             permissions?: components["schemas"]["Grant"][];
         };
+        PatchedShopSettings: {
+            return_days?: number;
+            stock_policy?: components["schemas"]["StockPolicyEnum"];
+            idle_lock_minutes?: number;
+            /** Format: decimal */
+            service_charge_percent?: string;
+            loyalty_rule?: components["schemas"]["LoyaltyRule"];
+            digits?: components["schemas"]["LanguageEnum"];
+            expiry_warning_days?: number;
+            scale_barcode?: components["schemas"]["ScaleBarcode"] | null;
+            vat_regime?: components["schemas"]["VatRegimeEnum"];
+            /** Format: decimal */
+            turnover_tax_percent?: string;
+        };
+        PatchedShopTypeUpdate: {
+            name?: string;
+            default_modules?: components["schemas"]["Modules"];
+            default_attributes?: {
+                [key: string]: unknown;
+            }[];
+            default_settings?: {
+                [key: string]: unknown;
+            };
+        };
+        PatchedShopUpdate: {
+            name?: string;
+            name_bn?: string;
+            bin_number?: string;
+            phone?: string;
+            email?: string;
+        };
         PatchedShopUpdateRequest: {
             name_bn?: string;
             bin_number?: string;
             phone?: string;
             email?: string;
             timezone?: string;
-            default_language?: components["schemas"]["DefaultLanguageEnum"];
+            default_language?: components["schemas"]["LanguageEnum"];
             name?: string;
         };
         PermissionOut: {
@@ -969,6 +1145,14 @@ export interface components {
             max_discount_percent: string;
             permissions: components["schemas"]["Grant"][];
         };
+        /** @description D-046: one weighing-scale EAN-13 format per shop. */
+        ScaleBarcode: {
+            /** @description Two digits, not 20 */
+            prefix: string;
+            item_digits: number;
+            value_type: components["schemas"]["ValueTypeEnum"];
+            value_digits: number;
+        };
         SetPinRequest: {
             current_password: string;
             /** @description 4 to 6 digits */
@@ -980,7 +1164,7 @@ export interface components {
             phone?: string;
             email?: string;
             timezone?: string;
-            default_language?: components["schemas"]["DefaultLanguageEnum"];
+            default_language?: components["schemas"]["LanguageEnum"];
             name: string;
             /** Format: uuid */
             shop_type_id: string;
@@ -1047,6 +1231,62 @@ export interface components {
             /** Format: date-time */
             created_at: string;
         };
+        ShopOut: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            name_bn: string;
+            bin_number: string;
+            phone: string;
+            email: string;
+            currency_code: string;
+            timezone: string;
+            default_language: string;
+            enabled_modules: {
+                [key: string]: boolean;
+            };
+            status: string;
+            /** @description The version this shop accepted, or empty */
+            terms_version: string;
+            /** @description The version owners must accept */
+            current_terms_version: string;
+        };
+        ShopSettings: {
+            return_days: number;
+            stock_policy: components["schemas"]["StockPolicyEnum"];
+            idle_lock_minutes: number;
+            /** Format: decimal */
+            service_charge_percent: string;
+            loyalty_rule: components["schemas"]["LoyaltyRule"];
+            digits: components["schemas"]["LanguageEnum"];
+            expiry_warning_days: number;
+            scale_barcode: components["schemas"]["ScaleBarcode"] | null;
+            vat_regime: components["schemas"]["VatRegimeEnum"];
+            /** Format: decimal */
+            turnover_tax_percent: string;
+        };
+        ShopTypeOut: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            name: string;
+            default_modules: {
+                [key: string]: boolean;
+            };
+            default_attributes: {
+                [key: string]: unknown;
+            }[];
+            default_settings: {
+                [key: string]: unknown;
+            };
+        };
+        /**
+         * @description * `block` - block
+         *     * `warn_allow` - warn_allow
+         *     * `allow` - allow
+         * @enum {string}
+         */
+        StockPolicyEnum: "block" | "warn_allow" | "allow";
         TemporaryPasswordOut: {
             /** @description Shown once */
             temporary_password: string;
@@ -1056,6 +1296,9 @@ export interface components {
             user_id: string;
             full_name: string;
         };
+        TermsRequest: {
+            terms_version: string;
+        };
         UserOut: {
             /** Format: uuid */
             id: string;
@@ -1064,6 +1307,20 @@ export interface components {
             is_platform_admin: boolean;
             must_change_password: boolean;
         };
+        /**
+         * @description * `weight` - weight
+         *     * `price` - price
+         * @enum {string}
+         */
+        ValueTypeEnum: "weight" | "price";
+        /**
+         * @description * `standard` - standard
+         *     * `reduced_no_credit` - reduced_no_credit
+         *     * `turnover_tax` - turnover_tax
+         *     * `exempt` - exempt
+         * @enum {string}
+         */
+        VatRegimeEnum: "standard" | "reduced_no_credit" | "turnover_tax" | "exempt";
         _Actor: {
             /** Format: uuid */
             id: string;
@@ -1782,6 +2039,52 @@ export interface operations {
             };
         };
     };
+    platform_shop_types_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopTypeOut"][];
+                };
+            };
+        };
+    };
+    platform_shop_types_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                shop_type_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedShopTypeUpdate"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedShopTypeUpdate"];
+                "multipart/form-data": components["schemas"]["PatchedShopTypeUpdate"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopTypeOut"];
+                };
+            };
+        };
+    };
     platform_shops_list: {
         parameters: {
             query?: {
@@ -2214,6 +2517,143 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["RoleOut"];
                 };
+            };
+        };
+    };
+    settings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopSettings"];
+                };
+            };
+        };
+    };
+    settings_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedShopSettings"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedShopSettings"];
+                "multipart/form-data": components["schemas"]["PatchedShopSettings"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopSettings"];
+                };
+            };
+        };
+    };
+    settings_modules_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedModulesRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedModulesRequest"];
+                "multipart/form-data": components["schemas"]["PatchedModulesRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Modules"];
+                };
+            };
+        };
+    };
+    shop_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopOut"];
+                };
+            };
+        };
+    };
+    shop_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedShopUpdate"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedShopUpdate"];
+                "multipart/form-data": components["schemas"]["PatchedShopUpdate"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopOut"];
+                };
+            };
+        };
+    };
+    shop_accept_terms: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TermsRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["TermsRequest"];
+                "multipart/form-data": components["schemas"]["TermsRequest"];
+            };
+        };
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
