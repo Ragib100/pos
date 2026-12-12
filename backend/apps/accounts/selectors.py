@@ -200,3 +200,13 @@ def pin_member(register_id: UUID, user_id: UUID) -> PinMember | None:
         cursor.execute("SELECT * FROM auth_pin_membership(%s, %s)", [register_id, user_id])
         row = cursor.fetchone()
     return PinMember(*row) if row else None
+
+
+def role_allows(membership_id: UUID, code: str) -> bool:
+    """Whether the membership's role grants a permission code; owners hold every code.
+    Needs the membership's shop in the context."""
+    role = Membership.objects.select_related("role").get(id=membership_id).role
+    return (
+        role.is_owner
+        or RolePermission.objects.filter(role_id=role.id, permission__code=code).exists()
+    )

@@ -30,4 +30,5 @@ urlpatterns = [
         name="auth-verify-pin",
     ),
     path("auth/pin", views.SetPinView.as_view(), name="auth-set-pin"),
+    path("audit-logs", views.AuditLogListView.as_view(), name="audit-logs"),
 ]

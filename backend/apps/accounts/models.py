@@ -9,6 +9,7 @@ from django.db import models
 from django.db.models.functions import Lower
 from django.utils.translation import gettext_lazy as _
 
+from apps.core.indexes import shop_index
 from apps.core.models import BaseModel, TenantModel
 
 
@@ -346,3 +347,52 @@ class AuthSession(BaseModel):
             ),
         ]
         indexes = [models.Index(fields=["user", "revoked_at"], name="auth_sessions_user_idx")]
+
+
+class Approval(TenantModel):
+    """A manager's override, written only after their PIN was correct (DATA-DICTIONARY 9.2).
+    Single-use and short-lived: the operation that needs it consumes it (`services.consume_
+    approval`). Owned by accounts because it checks manager PINs on memberships (D-034)."""
+
+    class Action(models.TextChoices):
+        DISCOUNT_OVER_LIMIT = "discount_over_limit", _("Discount over the role limit")
+        VOID_SALE = "void_sale", _("Void a sale")
+        RETURN = "return", _("Return")
+        RETURN_WINDOW = "return_window", _("Return after the return window")
+        CREDIT_LIMIT = "credit_limit", _("Credit over the limit")
+        STOCK_ADJUSTMENT = "stock_adjustment", _("Stock adjustment")
+        STOCK_COUNT = "stock_count", _("Stock count")
+        CASH_OUT = "cash_out", _("Cash out of the drawer")
+        PAYMENT_FAILED = "payment_failed", _("Mark a payment failed")
+
+    branch = models.ForeignKey(Branch, on_delete=models.PROTECT, related_name="+")
+    requested_by = models.ForeignKey(User, on_delete=models.PROTECT, related_name="+")
+    approved_by = models.ForeignKey(User, on_delete=models.PROTECT, related_name="+")
+    action = models.CharField(max_length=30, choices=Action.choices)
+    entity_type = models.CharField(max_length=100, blank=True, default="")
+    entity_id = models.UUIDField(null=True, blank=True)
+    note = models.TextField(blank=True, default="")
+    expires_at = models.DateTimeField()
+    used_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "approvals"
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(
+                    action__in=[
+                        "discount_over_limit",
+                        "void_sale",
+                        "return",
+                        "return_window",
+                        "credit_limit",
+                        "stock_adjustment",
+                        "stock_count",
+                        "cash_out",
+                        "payment_failed",
+                    ]
+                ),
+                name="approvals_action_valid",
+            ),
+        ]
+        indexes = [shop_index("-created_at", name="approvals_shop_created_idx")]

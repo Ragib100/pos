@@ -3,6 +3,76 @@ info:
   title: POS API
   version: 1.0.0
 paths:
+  /api/v1/audit-logs:
+    get:
+      operationId: audit_logs_list
+      description: |-
+        `audit_logs`: the shop's audit trail, newest first. Read only; RLS keeps it to the
+        session's shop. The rows live in the `audit` app, read through `audit.selectors`.
+      parameters:
+      - in: query
+        name: action
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 1
+      - in: query
+        name: actor_user_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: branch_id
+        schema:
+          type: string
+          format: uuid
+      - name: cursor
+        required: false
+        in: query
+        description: The pagination cursor value.
+        schema:
+          type: string
+      - in: query
+        name: date_from
+        schema:
+          type: string
+          format: date
+        description: In the shop's time zone
+      - in: query
+        name: date_to
+        schema:
+          type: string
+          format: date
+        description: In the shop's time zone
+      - in: query
+        name: entity_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: entity_type
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 1
+      - name: limit
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      tags:
+      - audit
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedAuditLogOutList'
+          description: ''
   /api/v1/auth/change-password:
     post:
       operationId: auth_change_password
@@ -333,6 +403,41 @@ paths:
           description: ''
 components:
   schemas:
+    AuditLogOut:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        actor:
+          $ref: '#/components/schemas/_Actor'
+        action:
+          type: string
+        entity_type:
+          type: string
+        entity_id:
+          type: string
+          format: uuid
+          nullable: true
+        old_data:
+          nullable: true
+        new_data:
+          nullable: true
+        ip_address:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - action
+      - actor
+      - created_at
+      - entity_id
+      - entity_type
+      - id
+      - ip_address
+      - new_data
+      - old_data
     ChangePasswordRequest:
       type: object
       properties:
@@ -494,6 +599,20 @@ components:
       - registers
       - role
       - shop
+    PaginatedAuditLogOutList:
+      type: object
+      required:
+      - results
+      - next
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuditLogOut'
+        next:
+          type: string
+          nullable: true
+          description: Cursor for more
     PinLoginRequest:
       type: object
       properties:
@@ -558,6 +677,17 @@ components:
       - is_platform_admin
       - must_change_password
       - phone
+    _Actor:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        full_name:
+          type: string
+      required:
+      - full_name
+      - id
     _ContextRole:
       type: object
       properties:

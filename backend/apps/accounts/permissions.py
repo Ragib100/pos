@@ -15,6 +15,7 @@ from rest_framework.exceptions import NotAuthenticated
 from rest_framework.permissions import BasePermission
 from rest_framework.request import Request
 
+from apps.accounts.selectors import role_allows
 from apps.core.errors import ApiError
 
 
@@ -49,5 +50,24 @@ class HasShopContext(IsSignedIn):
                 "AUTH_CONTEXT_REQUIRED",
                 "Choose a shop and branch first.",
                 status.HTTP_401_UNAUTHORIZED,
+            )
+        return True
+
+
+class RequirePermission(HasShopContext):
+    """A permission code from the session's role, e.g. `RequirePermission.of("audit.view")`.
+    Owners hold every code (API.md, section 3)."""
+
+    code = ""
+
+    @classmethod
+    def of(cls, code: str) -> type[RequirePermission]:
+        return type(f"Require_{code.replace('.', '_')}", (cls,), {"code": code})
+
+    def has_permission(self, request: Request, view: Any) -> bool:
+        super().has_permission(request, view)
+        if not role_allows(request.auth.membership_id, self.code):
+            raise ApiError(
+                "PERMISSION_DENIED", "Your role does not allow this.", status.HTTP_403_FORBIDDEN
             )
         return True

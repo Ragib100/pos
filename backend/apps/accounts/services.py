@@ -14,7 +14,7 @@ from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 
-from apps.accounts.models import AuthSession, Membership, Register, User
+from apps.accounts.models import Approval, AuthSession, Membership, Register, User
 from apps.accounts.selectors import (
     DeviceRegister,
     allowed_branches,
@@ -359,3 +359,43 @@ def pin_login(
             user_agent=user_agent[:300],
         )
     return session, token
+
+
+# ---- Approvals (D-034; created in B1-04 after a manager's PIN) -------------------------------
+
+
+class ApprovalRequired(Exception):
+    """No usable approval for this action (`APPROVAL_REQUIRED`)."""
+
+
+def consume_approval(
+    approval_id: UUID | None,
+    action: str,
+    *,
+    requested_by: UUID,
+    branch_id: UUID,
+    entity_id: UUID | None = None,
+) -> Approval:
+    """Use an approval once, inside the transaction of the operation it allows.
+
+    It must be for this action, asked for by this user in this branch, not used yet and not
+    expired; if it names a record, it must be this one. Locks the row so two requests cannot both
+    use it. Raises ApprovalRequired otherwise.
+    """
+    if approval_id is None:
+        raise ApprovalRequired("A manager's approval is needed.")
+    approval = Approval.objects.select_for_update().filter(id=approval_id).first()
+    now = timezone.now()
+    if (
+        approval is None
+        or approval.action != action
+        or approval.requested_by_id != requested_by
+        or approval.branch_id != branch_id
+        or approval.used_at is not None
+        or approval.expires_at <= now
+        or (approval.entity_id is not None and approval.entity_id != entity_id)
+    ):
+        raise ApprovalRequired("This approval cannot be used. Ask the manager again.")
+    approval.used_at = now
+    approval.save(update_fields=["used_at", "updated_at"])
+    return approval
