@@ -98,6 +98,7 @@ A record of the choices that shape the system, with the reasons, so they are not
 | D-083 | Shift totals from other apps, blind count, cash-out and approval rules | Accepted |
 | D-084 | Document number prefixes and how sequences are created | Accepted |
 | D-085 | Catalog API rules; accounts.permissions is public to API views | Accepted |
+| D-086 | Product search, image storage, and the product import file | Accepted |
 
 ---
 
@@ -1146,6 +1147,23 @@ A record of the choices that shape the system, with the reasons, so they are not
 - **Deleting:** categories, brands and units are deleted only when nothing uses them (`CONFLICT` otherwise); a tax rate in use is set `inactive` instead; a product is deactivated with its variants, never deleted.
 - **Generated barcodes** (D-046): the shop's highest in-store code (`20` + 10 digits + check digit) plus one; a clash between two requests retries.
 - **Audit:** creating a product or variant, deactivating a product and every change of a variant's cost or sale price write `audit_logs`.
+
+---
+
+## D-086: Product search, image storage, and the product import file
+**Status:** Accepted (Ragib, B2-02 for Rashed).
+
+**Decision:**
+- **Search** (FR-S-01, NFR-02, NFR-09): `q` matches, case-insensitively anywhere in the text, a product's `name` or `name_bn`, a custom field marked `is_searchable`, or a variant's SKU or name; a barcode must match in full. Trigram indexes (`pg_trgm`, a trusted extension that Neon also offers) on product names, variant names and SKUs keep this near 0.1 s at 50,000 products, and a test checks it stays under 1 s. The search text is normalized to Unicode NFC, so Bangla typed in another form still matches.
+- **Files** (D-036): Django storage, the local folder `backend/media` in development and R2 when `R2_BUCKET` is set. Paths are `<shop_id>/products/<product_id>/<id>.<png|jpg>`. On R2 the API returns R2's presigned URL; locally it returns `/api/v1/files/<signed token>`, served without a session because the token is the permission (like a presigned URL). Both expire after `FILE_URL_SECONDS` (default 300). The picture type is read from the file's first bytes, not its name. Replacing a picture deletes the old file after commit.
+- **Import file** (FR-PR-04, D-035): one row per variant, columns as in `products.import_template` (fixed columns plus `attr:<key>` per custom field), CSV in UTF-8 or Excel `.xlsx`, up to 5,000 rows.
+  - A row whose SKU exists updates that variant and its product; a blank cell keeps the current value; barcodes are only added, never removed. The product type and base unit cannot change through import.
+  - Other rows create products: one simple or service product per row; rows of a `variable` product with the same `product_name` become its variants (product columns are read from the first of them), and join an existing variable product of that name. Combos are not imported (their components are set in the app).
+  - Categories and brands are matched by name, case ignored, and created when missing; units (by code) and tax rates (by name) must exist. A category name used twice in the shop is refused.
+  - Every row is checked before anything is written; `apply` writes the whole file in one transaction, and nothing when any row has an error. Errors carry the file's row number (1 is the header).
+  - One `product.import` audit row per applied file, with the counts.
+- **Export** uses the same columns, so an export can be edited and imported back; cost prices are blank for roles without `product.cost.view`. CSV files start with a byte-order mark so Excel shows Bangla correctly.
+- `format` is an ordinary query parameter (DRF's `?format=` renderer switch is turned off).
 
 ---
 

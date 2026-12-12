@@ -1,7 +1,7 @@
 from django.db import transaction
 from django.urls import path
 
-from .views import HealthLiveView, HealthReadyView
+from .views import FileView, HealthLiveView, HealthReadyView
 
 urlpatterns = [
     path("health/live", HealthLiveView.as_view(), name="health-live"),
@@ -11,4 +11,5 @@ urlpatterns = [
         transaction.non_atomic_requests(HealthReadyView.as_view()),
         name="health-ready",
     ),
+    path("files/<str:token>", FileView.as_view(), name="core-file"),
 ]

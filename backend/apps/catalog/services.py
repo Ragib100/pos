@@ -6,6 +6,7 @@ from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
+from django.conf import settings
 from django.db import IntegrityError, models, transaction
 
 from apps.accounts.selectors import shop_type_attributes
@@ -21,6 +22,8 @@ from apps.catalog.models import (
     UnitConversion,
     VariantBarcode,
 )
+from apps.core import files
+from apps.core.models import uuid7
 
 # Names for the unit codes the presets use (D-082). An unknown code gets its code as its name.
 KNOWN_UNITS: dict[str, tuple[str, str, bool]] = {
@@ -184,10 +187,14 @@ def check_attribute_definition(data_type: str, options: Any) -> None:
 # Product attributes (rule 11, FR-CFG-03) ------------------------------------------------------
 
 
-def clean_attributes(values: dict[str, Any]) -> dict[str, Any]:
+def clean_attributes(
+    values: dict[str, Any], definitions: dict[str, AttributeDefinition] | None = None
+) -> dict[str, Any]:
     """Check product attributes against the shop's custom fields: no unknown keys, required
-    fields present, values of the right type. Numbers are kept as strings (no floats)."""
-    definitions = {d.key: d for d in AttributeDefinition.objects.all()}
+    fields present, values of the right type. Numbers are kept as strings (no floats). Pass the
+    definitions when checking many products at once."""
+    if definitions is None:
+        definitions = {d.key: d for d in AttributeDefinition.objects.all()}
     unknown = sorted(set(values) - set(definitions))
     if unknown:
         raise InvalidInput("attributes", f"Unknown fields: {', '.join(unknown)}.")
@@ -426,3 +433,38 @@ def set_combo_items(variant: ProductVariant, items: list[dict[str, Any]]) -> lis
         )
         for i in items
     )
+
+
+# Product images (D-036) -------------------------------------------------------------------------
+
+_IMAGE_KINDS = {b"\x89PNG\r\n\x1a\n": "png", b"\xff\xd8\xff": "jpg"}
+
+
+def image_kind(content: bytes) -> str | None:
+    """ "png" or "jpg" from the file's first bytes (not its name or declared type), else None."""
+    for magic, kind in _IMAGE_KINDS.items():
+        if content.startswith(magic):
+            return kind
+    return None
+
+
+def set_product_image(who: Who, product: Product, content: bytes) -> str:
+    """`products.image`: store a PNG or JPEG of up to 2 MB under the shop's folder and replace
+    the old one. Returns the storage path."""
+    if len(content) > settings.UPLOAD_MAX_BYTES:
+        raise InvalidInput("file", "The picture is larger than 2 MB.")
+    kind = image_kind(content)
+    if kind is None:
+        raise InvalidInput("file", "Upload a PNG or JPEG picture.")
+    path = files.save(f"{product.shop_id}/products/{product.id}/{uuid7()}.{kind}", content)
+    old = product.image_path
+    product.image_path = path
+    product.save(update_fields=["image_path", "updated_at"])
+    transaction.on_commit(lambda: files.delete(old))
+    _audit(who, "product.image_update", "product", product.id, {"path": old}, {"path": path})
+    return path
+
+
+def record_import(who: Who, created: int, updated: int) -> None:
+    """One audit row per applied product import (rows are not audited one by one)."""
+    _audit(who, "product.import", "shop", who.shop_id, new={"created": created, "updated": updated})
