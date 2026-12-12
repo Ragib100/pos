@@ -26,8 +26,9 @@ git clone <repository-url>
 cd <repository-folder>
 git config pull.rebase true   # avoids "divergent branches" errors
 make env                      # creates .env with random secrets (never commit it)
-make up                       # starts PostgreSQL and the apps (first run is slow)
+make up                       # starts PostgreSQL in Docker (the only container, D-078)
 make migrate                  # applies database migrations
+make run                      # Django dev server on your machine (uv), http://localhost:8000
 make seed                     # loads shop-type presets and demo shops for every preset (from M1; never in production, D-058)
 ```
 

@@ -128,12 +128,13 @@ These come from the design. Never break them without asking first.
 
 ## Commands
 
-Run from the repository root (`Makefile`, B1-00). The database runs in Docker; backend commands run in `backend/` with uv.
+Run from the repository root (`Makefile`, B1-00). Only PostgreSQL runs in Docker; Django and every backend command run on your machine in `backend/` with uv (D-078).
 
 ```bash
 make env                # create backend/.env with random secrets (once)
-make up                 # PostgreSQL 17 (roles from infra/postgres/init-roles.sh) and the Django dev server
+make up                 # PostgreSQL 17 in Docker (roles from infra/postgres/init-roles.sh)
 make migrate            # migrations, as the migration role: manage.py migrate --database=migrator
+make run                # Django dev server on :8000, on your machine
 make test               # all tests; make test-unit, make test-integration for one kind
 make lint               # ruff, mypy, ESLint, TypeScript
 make schema             # regenerate contracts/schema.yml (commit it)

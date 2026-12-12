@@ -90,6 +90,7 @@ A record of the choices that shape the system, with the reasons, so they are not
 | D-075 | Backend lanes own whole modules; tasks depend on task IDs | Accepted |
 | D-076 | Hosting for now: Vercel, Render and Neon | Accepted |
 | D-077 | Ruleset for `main` now, approvals later | Accepted |
+| D-078 | Development: only PostgreSQL in Docker | Accepted |
 
 ---
 
@@ -1038,6 +1039,15 @@ A record of the choices that shape the system, with the reasons, so they are not
 **Decision:** The repository ruleset **main** is active from 2026-12-12 on the default branch: pull request required, status check `CI` required, no force pushes, no deletion, no bypass list. It requires **no approving review** for now, because GitHub does not let authors approve their own pull requests and not every member is active on the repository yet. Once all three are, required approvals go to 1.
 
 **Consequences:** Nobody can push to `main` or merge with failing CI. Reviews stay expected by agreement (D-057) until the approval rule is turned on.
+
+---
+
+## D-078: Development: only PostgreSQL in Docker
+**Status:** Accepted. Changes the development environment of B1-00.
+
+**Decision:** In development, Docker runs only PostgreSQL 17 (`make up`). Django runs on the developer's machine with uv (`make run`, `make migrate`, `make test`). The Django container stays in `infra/docker-compose.yml` behind the profile `backend` (`make up-backend`) for anyone who cannot run uv locally. Comments in `backend/.env.example` sit on their own lines, because Docker's env-file reader takes a comment after an empty value as the value.
+
+**Consequences:** Faster reloads, a local debugger, and one less container to keep in step. Staging and production still run the production image (D-076).
 
 ---
 
