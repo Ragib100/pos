@@ -613,6 +613,13 @@
     "uploading": "আপলোড হচ্ছে...",
     "imageWrongType": "PNG বা JPEG ছবি বেছে নিন।",
     "imageTooBig": "ছবিটি ২ MB-এর বড়।",
-    "imageSaved": "ছবি সংরক্ষিত হয়েছে।"
+    "imageSaved": "ছবি সংরক্ষিত হয়েছে।",
+    "branchTab": "শাখা",
+    "branchTabHint": "প্রতিটি শাখায় প্রতিটি ধরনের দাম, ন্যূনতম স্টক ও বিক্রি হয় কি না।",
+    "branch": "শাখা",
+    "branchPrice": "শাখার দাম",
+    "defaultPrice": "ফাঁকা = {price}",
+    "minStock": "ন্যূনতম স্টক ({unit})",
+    "soldHere": "এখানে বিক্রি হয়"
   }
 }

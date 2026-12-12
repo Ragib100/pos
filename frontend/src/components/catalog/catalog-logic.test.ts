@@ -5,6 +5,7 @@ import { makeProduct, makeVariant } from "@/test/catalog-fixtures";
 import type { Category } from "./catalog-api";
 import { buildCategoryTree, categoryAndDescendants } from "./category-tree";
 import { canApply, isImportFile, sortedErrors } from "./import-logic";
+import { branchVariantBody, rowFrom } from "./branch-tab";
 import { imageProblem } from "./product-image";
 import { priceRange, productQuery } from "./products-page";
 import { parseOptions, taxTypeForcesZero } from "./setup-pages";
@@ -147,5 +148,53 @@ describe("product image checks", () => {
     expect(imageProblem({ type: "image/jpeg", size: 2 * 1024 * 1024 + 1 })).toBe("size");
     expect(imageProblem({ type: "image/gif", size: 10 })).toBe("type");
     expect(imageProblem({ type: "", size: 10 })).toBe("type");
+  });
+});
+
+describe("branch tab", () => {
+  const ids = { branch_id: "b1", variant_id: "v1" };
+  const all = { price: true, other: true };
+
+  it("a variant with no branch row is sold at the default price with no minimum", () => {
+    expect(rowFrom(undefined)).toEqual({ sale_price: null, min_stock: null, is_active: true });
+  });
+
+  it("sends only what changed", () => {
+    const before = rowFrom(undefined);
+    expect(branchVariantBody(ids, before, before, all)).toBeNull();
+    expect(branchVariantBody(ids, before, { ...before, sale_price: "75.00" }, all)).toEqual({
+      ...ids,
+      sale_price: "75.00",
+    });
+    expect(
+      branchVariantBody(ids, before, { ...before, min_stock: "10", is_active: false }, all),
+    ).toEqual({
+      ...ids,
+      min_stock: "10",
+      is_active: false,
+    });
+  });
+
+  it("clearing the branch price sends null (back to the default)", () => {
+    const before = { sale_price: "75.00", min_stock: "0.000", is_active: true };
+    expect(branchVariantBody(ids, before, { ...before, sale_price: "" }, all)).toEqual({
+      ...ids,
+      sale_price: null,
+    });
+    expect(branchVariantBody(ids, before, { ...before, sale_price: "75" }, all)).toBeNull();
+  });
+
+  it("leaves out fields the user may not change", () => {
+    const before = rowFrom(undefined);
+    const after = { sale_price: "70.00", min_stock: "5", is_active: false };
+    expect(branchVariantBody(ids, before, after, { price: false, other: true })).toEqual({
+      ...ids,
+      min_stock: "5",
+      is_active: false,
+    });
+    expect(branchVariantBody(ids, before, after, { price: true, other: false })).toEqual({
+      ...ids,
+      sale_price: "70.00",
+    });
   });
 });

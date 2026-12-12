@@ -6,11 +6,37 @@ import { capture, stub } from "./helpers/api";
 
 // F2-02: catalog screens (PG-17 to PG-24) against stubbed API answers shaped like contracts/schema.yml.
 
-const MANAGER = ["catalog.view", "catalog.manage", "product.cost.view", "report.sales"];
+const MANAGER = [
+  "catalog.view",
+  "catalog.manage",
+  "product.cost.view",
+  "product.price.update",
+  "report.sales",
+];
 const CATEGORIES = [
   { id: "food", parent_id: null, name: "Food", name_bn: "খাবার", sort_order: 1 },
   { id: "rice", parent_id: "food", name: "Rice", name_bn: "চাল", sort_order: 0 },
   { id: "drinks", parent_id: null, name: "Drinks", name_bn: "পানীয়", sort_order: 2 },
+];
+const BRANCHES = [
+  {
+    id: "b1",
+    code: "MIR",
+    name: "Mirpur",
+    address: "",
+    phone: "",
+    bin_number: "",
+    status: "active",
+  },
+  {
+    id: "b2",
+    code: "DHN",
+    name: "Dhanmondi",
+    address: "",
+    phone: "",
+    bin_number: "",
+    status: "active",
+  },
 ];
 const ATTRIBUTES = [
   {
@@ -61,6 +87,8 @@ test.beforeEach(async ({ context, baseURL, page }) => {
   await list(page, "units", UNITS);
   await list(page, "tax-rates", TAX_RATES);
   await list(page, "attribute-definitions", []);
+  await list(page, "branches", BRANCHES);
+  await list(page, "branch-variants", []);
 });
 
 test("categories: the tree is nested and a sub-category is saved under its parent", async ({
@@ -408,4 +436,46 @@ test("typed pack-size values survive a barcode change on the same product", asyn
   await expect(extras.getByLabel("Pack price")).toHaveValue("1900.00");
   await expect(extras.getByRole("button", { name: "Add" }).last()).toBeEnabled();
   await expect(page.getByLabel(/^Description/)).toHaveValue("Unsaved note");
+});
+
+test("branch tab: a branch price and minimum stock are saved for the chosen branch", async ({
+  page,
+}) => {
+  await stub(page, "products/p1", 200, makeProduct(), "GET");
+  await page.unroute(/\/api\/v1\/branch-variants(\?.*)?$/);
+  const reads = await list(page, "branch-variants", [
+    { variant_id: "v1", branch_id: "b2", sale_price: "80.00", min_stock: "5.000", is_active: true },
+  ]);
+  const puts: unknown[] = [];
+  await page.route("**/api/v1/branch-variants", async (route) => {
+    if (route.request().method() !== "PUT") return route.fallback();
+    puts.push(route.request().postDataJSON());
+    await route.fulfill({
+      contentType: "application/json",
+      body: JSON.stringify({
+        variant_id: "v1",
+        branch_id: "b2",
+        sale_price: null,
+        min_stock: "10.000",
+        is_active: false,
+      }),
+    });
+  });
+  await page.goto("/admin/catalog/products/p1");
+  const tab = page.getByTestId("branch-tab");
+  await tab.getByLabel("Branch", { exact: true }).selectOption("b2");
+  const row = tab.getByTestId("branch-row-RICE-1KG");
+  await expect(row.getByLabel(/^Branch price/)).toHaveValue("80.00");
+  await expect(row.getByRole("button", { name: "Save" })).toBeDisabled();
+
+  await row.getByLabel(/^Branch price/).fill("");
+  await row.getByLabel(/^Minimum stock/).fill("10");
+  await row.getByLabel("Sold here").click();
+  await row.getByRole("button", { name: "Save" }).click();
+  await expect(row.getByText("Saved.")).toBeVisible();
+  expect(puts).toEqual([
+    { branch_id: "b2", variant_id: "v1", sale_price: null, min_stock: "10", is_active: false },
+  ]);
+  expect(reads.map((q) => q.get("branch_id"))).toEqual(expect.arrayContaining(["b1", "b2"]));
+  expect(reads.at(-1)?.get("product_id")).toBe("p1");
 });
