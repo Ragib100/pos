@@ -15,7 +15,13 @@ from django.utils import timezone
 from apps.accounts.selectors import needs_approval, shop_setting
 from apps.accounts.services import consume_approval, next_number
 from apps.audit.services import record
-from apps.catalog.selectors import StockVariant, stock_variants, stocked_variant_ids, unit_factor
+from apps.catalog.selectors import (
+    StockVariant,
+    combo_components,
+    stock_variants,
+    stocked_variant_ids,
+    unit_factor,
+)
 from apps.core.models import uuid7
 from apps.inventory.models import (
     StockAdjustment,
@@ -140,16 +146,21 @@ def post_changes(
     *,
     check_policy: bool = True,
 ) -> list[StockMovement]:
-    """Write one movement per change and update the cached levels, in the caller's transaction.
-    Rows are locked in a fixed order so two postings cannot deadlock. With `check_policy`, a
+    """Write one movement per change and update the cached levels, in the caller's transaction;
+    the movements come back in the order of `changes`. Rows are locked in a fixed order (variant,
+    then batch) so two postings cannot deadlock. With `check_policy`, a
     change that leaves a row below zero raises OutOfStock when the shop blocks it."""
     if not connection.in_atomic_block:
         raise RuntimeError("post_changes must run inside the document's transaction.")
     variants = stock_variants({c.variant_id for c in changes})
     policy = shop_setting(who.shop_id, "stock_policy")
-    ordered = sorted(changes, key=lambda c: (str(c.variant_id), str(c.batch_id or "")))
-    movements = []
-    for change in ordered:
+    order = sorted(
+        range(len(changes)),
+        key=lambda i: (str(changes[i].variant_id), str(changes[i].batch_id or "")),
+    )
+    made: dict[int, StockMovement] = {}
+    for index in order:
+        change = changes[index]
         variant = variants.get(change.variant_id)
         if variant is None or not variant.track_stock:
             raise InvalidInput("variant_id", "This item does not keep stock.")
@@ -172,21 +183,19 @@ def post_changes(
             raise OutOfStock(change.variant_id, level.quantity_on_hand)
         level.quantity_on_hand = after
         level.save(update_fields=["quantity_on_hand", "avg_cost", "updated_at"])
-        movements.append(
-            StockMovement.objects.create(
-                shop_id=who.shop_id,
-                branch_id=branch_id,
-                variant_id=change.variant_id,
-                batch_id=change.batch_id,
-                movement_type=movement_type,
-                quantity_delta=delta,
-                unit_cost=unit_cost,
-                reference_type=reference_type,
-                reference_id=reference_id,
-                created_by_id=who.user_id,
-            )
+        made[index] = StockMovement.objects.create(
+            shop_id=who.shop_id,
+            branch_id=branch_id,
+            variant_id=change.variant_id,
+            batch_id=change.batch_id,
+            movement_type=movement_type,
+            quantity_delta=delta,
+            unit_cost=unit_cost,
+            reference_type=reference_type,
+            reference_id=reference_id,
+            created_by_id=who.user_id,
         )
-    return movements
+    return [made[i] for i in range(len(changes))]
 
 
 # ---- Batches ------------------------------------------------------------------------------------
@@ -502,3 +511,188 @@ def add_default_reasons(shop_id: UUID, shop_type_code: str, preset: dict[str, An
         StockAdjustmentReason(shop_id=shop_id, name=name, name_bn=name_bn)
         for name, name_bn in DEFAULT_REASONS
     )
+
+
+# ---- Sales (B1-03): the stock side of a sale and of its void (D-089) ---------------------------
+
+
+@dataclass(frozen=True)
+class SaleLine:
+    """One sold line. `line_ref` is the caller's own key (the sale item) to match costs back;
+    `base_quantity` is in base units (sale_items.base_quantity, D-039). A `batch_id` sells from
+    that batch; without one, batch items are taken first-expiring-first-out."""
+
+    line_ref: Any
+    variant_id: UUID
+    base_quantity: Decimal
+    batch_id: UUID | None = None
+
+
+@dataclass(frozen=True)
+class Allocation:
+    """The stock one line took: a variant (a combo's component, or the item itself), its batch,
+    the quantity and the cost per base unit of that movement."""
+
+    variant_id: UUID
+    batch_id: UUID | None
+    quantity: Decimal
+    unit_cost: Decimal
+
+
+@dataclass(frozen=True)
+class LineCost:
+    """Cost of one sold line for the `sale_items` snapshot (rule 7): per base unit of the sold
+    variant, half up to the paisa, and the movements behind it."""
+
+    line_ref: Any
+    unit_cost: Decimal
+    allocations: list[Allocation]
+
+
+SALE_REF = "sale"
+VOID_REF = "sale_void"
+
+
+def _locked_rows(shop_id: UUID, branch_id: UUID, variant_id: UUID) -> list[StockLevel]:
+    """All batch rows of a variant at a branch, locked in batch order (the order post_changes
+    uses), so two sales cannot both take the same batch stock."""
+    rows = list(
+        StockLevel.objects.select_for_update(of=("self",))
+        .filter(branch_id=branch_id, variant_id=variant_id, batch__isnull=False)
+        .select_related("batch")
+        .order_by("batch_id")
+    )
+    return sorted(
+        rows,
+        key=lambda r: (
+            r.batch.expiry_date is None if r.batch else True,
+            r.batch.expiry_date or date.max if r.batch else date.max,
+            r.batch.created_at if r.batch else None,
+            str(r.batch_id),
+        ),
+    )
+
+
+def _fefo(
+    rows: list[StockLevel], taken: dict[UUID, Decimal], quantity: Decimal
+) -> list[tuple[UUID, Decimal]]:
+    """Split `quantity` over batches first-expiring first, counting what earlier lines of the
+    same sale already took. What stock cannot cover goes on the last batch used (or the first
+    batch) and drives it below zero, where the shop's policy decides (D-025, D-089)."""
+    parts: list[tuple[UUID, Decimal]] = []
+    left = quantity
+    for row in rows:
+        assert row.batch_id is not None
+        free = row.quantity_on_hand - taken.get(row.batch_id, Decimal("0"))
+        if free <= 0 or left <= 0:
+            continue
+        part = min(free, left)
+        parts.append((row.batch_id, part))
+        taken[row.batch_id] = taken.get(row.batch_id, Decimal("0")) + part
+        left -= part
+    if left > 0:
+        batch_id = parts[-1][0] if parts else rows[0].batch_id
+        assert batch_id is not None
+        if parts and parts[-1][0] == batch_id:
+            parts[-1] = (batch_id, parts[-1][1] + left)
+        else:
+            parts.append((batch_id, left))
+        taken[batch_id] = taken.get(batch_id, Decimal("0")) + left
+    return parts
+
+
+def post_sale(
+    who: Who, branch_id: UUID, sale_id: UUID, lines: list[SaleLine]
+) -> dict[Any, LineCost]:
+    """Take a completed sale's stock, in the sale's transaction (FR-I-01). Combos take their
+    components (FR-PR-07); batch items go first-expiring-first-out; items without stock
+    (services) take nothing and cost their `cost_price`. Raises OutOfStock when the shop's
+    policy blocks the sale, and Conflict if this sale already took stock."""
+    if StockMovement.objects.filter(reference_type=SALE_REF, reference_id=sale_id).exists():
+        raise Conflict("This sale has already taken its stock.")
+    sold = stock_variants({line.variant_id for line in lines})
+    combos = combo_components(v.id for v in sold.values() if v.is_combo)
+    parts = stock_variants({c for items in combos.values() for c, _ in items})
+    variants = {**sold, **parts}
+
+    # What each line needs: (line index, variant, quantity, chosen batch).
+    needs: list[tuple[int, UUID, Decimal, UUID | None]] = []
+    for index, line in enumerate(lines):
+        if line.base_quantity <= 0:
+            raise InvalidInput(f"lines[{index}].base_quantity", "Must be above zero.")
+        variant = variants.get(line.variant_id)
+        if variant is None:
+            raise InvalidInput(f"lines[{index}].variant_id", "Item not found in this shop.")
+        if variant.is_combo:
+            for component_id, per_combo in combos.get(variant.id, []):
+                needs.append((index, component_id, line.base_quantity * per_combo, None))
+        elif variant.track_stock:
+            needs.append((index, variant.id, line.base_quantity, line.batch_id))
+
+    # Lock every row this sale touches in one global order, then allocate batches.
+    changes: list[StockChange] = []
+    owners: list[int] = []
+    taken: dict[UUID, Decimal] = {}
+    for variant_id in sorted({n[1] for n in needs}, key=str):
+        variant = variants[variant_id]
+        if not variant.track_stock:
+            raise InvalidInput("variant_id", "A combo component does not keep stock.")
+        mine = [n for n in needs if n[1] == variant_id]
+        if not variant.needs_batch:
+            _locked_level(who.shop_id, branch_id, variant_id, None)
+            for index, _, quantity, batch_id in mine:
+                if batch_id is not None:
+                    raise InvalidInput(f"lines[{index}].batch_id", "This item has no batches.")
+                changes.append(StockChange(variant_id, -quantity))
+                owners.append(index)
+            continue
+        rows = _locked_rows(who.shop_id, branch_id, variant_id)
+        if not rows:  # never received here: there is no batch to sell from
+            raise OutOfStock(variant_id, Decimal("0"))
+        for index, _, quantity, batch_id in mine:
+            if batch_id is not None:
+                if all(r.batch_id != batch_id for r in rows):
+                    raise InvalidInput(f"lines[{index}].batch_id", "No stock of this batch here.")
+                split = [(batch_id, quantity)]
+                taken[batch_id] = taken.get(batch_id, Decimal("0")) + quantity
+            else:
+                split = _fefo(rows, taken, quantity)
+            for part_batch, part in split:
+                changes.append(StockChange(variant_id, -part, part_batch))
+                owners.append(index)
+
+    movements = post_changes(who, branch_id, "sale", SALE_REF, sale_id, changes) if changes else []
+    allocations: dict[int, list[Allocation]] = {}
+    for owner, movement in zip(owners, movements, strict=True):
+        allocations.setdefault(owner, []).append(
+            Allocation(
+                movement.variant_id,
+                movement.batch_id,
+                -movement.quantity_delta,
+                movement.unit_cost,
+            )
+        )
+    out: dict[Any, LineCost] = {}
+    for index, line in enumerate(lines):
+        took = allocations.get(index, [])
+        if took:
+            total = sum((a.quantity * a.unit_cost for a in took), Decimal("0"))
+            cost = (total / line.base_quantity).quantize(CENT, rounding=ROUND_HALF_UP)
+        else:
+            cost = variants[line.variant_id].cost_price
+        out[line.line_ref] = LineCost(line.line_ref, cost, took)
+    return out
+
+
+def reverse_sale(who: Who, branch_id: UUID, sale_id: UUID) -> list[StockMovement]:
+    """Put a voided sale's stock back (rule 6): one opposite movement per movement of the sale,
+    at the cost it left with, to the same batch. Never deletes; Conflict if already reversed."""
+    if StockMovement.objects.filter(reference_type=VOID_REF, reference_id=sale_id).exists():
+        raise Conflict("This sale's stock is already back.")
+    taken = StockMovement.objects.filter(
+        branch_id=branch_id, reference_type=SALE_REF, reference_id=sale_id
+    ).order_by("created_at", "id")
+    changes = [StockChange(m.variant_id, -m.quantity_delta, m.batch_id, m.unit_cost) for m in taken]
+    if not changes:
+        return []
+    return post_changes(who, branch_id, "sale", VOID_REF, sale_id, changes, check_policy=False)

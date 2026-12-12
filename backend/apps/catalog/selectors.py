@@ -14,6 +14,7 @@ from django.utils.module_loading import import_string
 from apps.catalog.models import (
     AttributeDefinition,
     BranchVariant,
+    ComboItem,
     GroupPrice,
     Product,
     ProductVariant,
@@ -227,6 +228,7 @@ class StockVariant:
     allow_negative_stock: bool
     cost_price: Decimal
     is_active: bool
+    is_combo: bool = False
 
     @property
     def needs_batch(self) -> bool:
@@ -245,6 +247,7 @@ def stock_variants(variant_ids: Iterable[UUID]) -> dict[UUID, StockVariant]:
         "cost_price",
         "status",
         "product__status",
+        "product__product_type",
     )
     return {
         r["id"]: StockVariant(
@@ -256,9 +259,24 @@ def stock_variants(variant_ids: Iterable[UUID]) -> dict[UUID, StockVariant]:
             allow_negative_stock=r["product__allow_negative_stock"],
             cost_price=r["cost_price"],
             is_active=r["status"] == "active" and r["product__status"] == "active",
+            is_combo=r["product__product_type"] == "combo",
         )
         for r in rows
     }
+
+
+def combo_components(variant_ids: Iterable[UUID]) -> dict[UUID, list[tuple[UUID, Decimal]]]:
+    """Each combo's components and the quantity of each in one combo (FR-PR-07). Combos cannot
+    hold combos (D-085), so one level is all there is."""
+    out: dict[UUID, list[tuple[UUID, Decimal]]] = {}
+    rows = (
+        ComboItem.objects.filter(combo_variant_id__in=list(variant_ids))
+        .order_by("created_at", "id")
+        .values_list("combo_variant_id", "component_variant_id", "quantity")
+    )
+    for combo_id, component_id, quantity in rows:
+        out.setdefault(combo_id, []).append((component_id, quantity))
+    return out
 
 
 def unit_factor(variant_id: UUID, unit_id: UUID | None) -> Decimal | None:
