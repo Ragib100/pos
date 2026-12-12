@@ -198,3 +198,110 @@ class Register(TenantModel):
 
     def __str__(self) -> str:
         return f"{self.code} {self.name}"
+
+
+class Permission(BaseModel):
+    """An action the system can control, e.g. `sale.create` (DATA-DICTIONARY 1.7). Global
+    catalog: no shop_id, no RLS. The codes are seeded with the presets (B2-01)."""
+
+    code = models.CharField(max_length=100, unique=True)
+    description = models.CharField(max_length=300)
+
+    class Meta:
+        db_table = "permissions"
+
+    def __str__(self) -> str:
+        return self.code
+
+    @property
+    def area(self) -> str:
+        """The group shown in the role editor: the code's first part (`sale` for `sale.void`)."""
+        return self.code.split(".", 1)[0]
+
+
+class Role(TenantModel):
+    """A named permission set in one shop (DATA-DICTIONARY 1.6). Tenant table with RLS."""
+
+    name = models.CharField(max_length=100)
+    is_owner = models.BooleanField(default=False)
+    is_system = models.BooleanField(default=False)
+    max_discount_percent = models.DecimalField(max_digits=7, decimal_places=4, default=0)
+
+    class Meta:
+        db_table = "roles"
+        constraints = [
+            models.UniqueConstraint(fields=["shop", "name"], name="roles_shop_name_unique"),
+            models.UniqueConstraint(fields=["shop", "id"], name="roles_shop_id_unique"),
+            models.CheckConstraint(
+                condition=models.Q(max_discount_percent__gte=0, max_discount_percent__lte=100),
+                name="roles_max_discount_percent_range",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return self.name
+
+
+class RolePermission(TenantModel):
+    """A permission granted by a role (DATA-DICTIONARY 1.8). `shop_id` is kept so RLS applies."""
+
+    role = models.ForeignKey(Role, on_delete=models.CASCADE, related_name="role_permissions")
+    permission = models.ForeignKey(Permission, on_delete=models.PROTECT, related_name="+")
+    requires_approval = models.BooleanField(default=False)
+
+    class Meta:
+        db_table = "role_permissions"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["shop", "role", "permission"], name="role_permissions_unique"
+            ),
+        ]
+
+
+class Membership(TenantModel):
+    """A user's place in one shop, with a role and an optional per-shop PIN
+    (DATA-DICTIONARY 1.9). Tenant table with RLS. A shop always keeps at least one active owner
+    (rule 10): a deferred trigger refuses any commit that would leave it without one."""
+
+    class Status(models.TextChoices):
+        ACTIVE = "active", _("Active")
+        SUSPENDED = "suspended", _("Suspended")
+        REMOVED = "removed", _("Removed")
+
+    user = models.ForeignKey(User, on_delete=models.PROTECT, related_name="memberships")
+    role = models.ForeignKey(Role, on_delete=models.PROTECT, related_name="memberships")
+    all_branches = models.BooleanField(default=False)
+    pin_hash = models.CharField(max_length=128, blank=True, default="")
+    failed_pin_count = models.PositiveIntegerField(default=0)
+    pin_locked_until = models.DateTimeField(null=True, blank=True)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.ACTIVE)
+    joined_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "memberships"
+        constraints = [
+            models.UniqueConstraint(fields=["shop", "user"], name="memberships_shop_user_unique"),
+            models.UniqueConstraint(fields=["shop", "id"], name="memberships_shop_id_unique"),
+            models.CheckConstraint(
+                condition=models.Q(status__in=["active", "suspended", "removed"]),
+                name="memberships_status_valid",
+            ),
+        ]
+
+
+class MembershipBranch(TenantModel):
+    """Limits a membership to some branches when `all_branches` is false
+    (DATA-DICTIONARY 1.10). `shop_id` is kept so RLS applies."""
+
+    membership = models.ForeignKey(
+        Membership, on_delete=models.CASCADE, related_name="membership_branches"
+    )
+    branch = models.ForeignKey(Branch, on_delete=models.PROTECT, related_name="+")
+
+    class Meta:
+        db_table = "membership_branches"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["shop", "membership", "branch"], name="membership_branches_unique"
+            ),
+        ]
