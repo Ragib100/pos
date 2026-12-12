@@ -79,7 +79,7 @@ A blocked task keeps its `in progress` label, with a comment on the issue explai
 - The pull request body says `Closes #<issue>`, and the task's Log line is added.
 - Every shop-owned table has row-level security enabled and forced.
 - No app imports another app's models directly.
-- The committed OpenAPI schema is up to date (`make schema`).
+- The committed OpenAPI schema and its TypeScript types (`contracts/schema.yml`, `contracts/schema.d.ts`) are up to date (`make schema`; it needs `pnpm install` in `frontend/` once).
 - `make lint` passes (ruff, mypy, ESLint, Prettier, TypeScript; D-062), and the docs touched by the change are updated.
 
 ## E. Common fixes
@@ -92,7 +92,7 @@ A blocked task keeps its `in progress` label, with a comment on the issue explai
 | merge conflict | open Claude Code and say: `I have a merge conflict, help me fix it` |
 | two migrations for one app conflict | tell Claude Code; it will merge them with a new migration. Never edit a migration that is already merged |
 | CI says "table has no RLS" | the new table's migration is missing its policy: add it (see `ER-DIAGRAM.md` and `CLAUDE.md`) |
-| CI says "schema out of date" | run `make schema` and commit the result |
+| CI says "schema out of date", or the Frontend job says `contracts/schema.d.ts` is stale | run `make schema` and commit both files (run `pnpm install` in `frontend/` once first) |
 | Claude says a task is blocked | something in its `Depends` is not done yet. Pick your next unblocked task, or build against the mock |
 | Want an older version back | backend: `make deploy VERSION=<tag>` (added in M14); frontend: promote the earlier deployment in Vercel |
 
