@@ -24,7 +24,14 @@ from apps.accounts.selectors import (
 from apps.accounts.services import ApprovalRequired
 from apps.core.errors import ApiError
 from apps.core.http import client_ip
-from apps.core.pagination import PAGE_PARAMS, SmallListPagination, paged
+from apps.core.pagination import (
+    CURSOR_PARAMS,
+    PAGE_PARAMS,
+    NewestFirstCursorPagination,
+    SmallListPagination,
+    paged,
+)
+from apps.customers.selectors import customer_exists
 from apps.inventory.services import Conflict as StockConflict
 from apps.inventory.services import OutOfStock
 from apps.sales import bill, services
@@ -190,7 +197,7 @@ def _payment_out(p: Payment) -> dict[str, Any]:
 def sale_out(sale_id: UUID) -> dict[str, Any]:
     """The Sale object of API.md section 5."""
     sale = (
-        Sale.objects.select_related("branch", "register", "cashier", "voided_by")
+        Sale.objects.select_related("branch", "register", "cashier", "voided_by", "customer")
         .prefetch_related(
             Prefetch(
                 "items",
@@ -214,7 +221,7 @@ def sale_out(sale_id: UUID) -> dict[str, Any]:
         "register": _ref(sale.register),
         "shift_id": sale.shift_id,
         "cashier": _ref(sale.cashier, "full_name"),
-        "customer": None,
+        "customer": _ref(sale.customer),
         "lines": [_line_out(i) for i in sale.items.all()],
         "subtotal": sale.subtotal,
         "discount_total": sale.discount_total,
@@ -468,3 +475,50 @@ class PaymentView(APIView):
             services.fail_payment(_seller(request), payment_id, data["reason"], data["approval_id"])
         payment = Payment.objects.select_related("payment_method").get(id=payment_id)
         return Response(s.FailedPaymentOut(_payment_out(payment)).data)
+
+
+# ---- A customer's purchases (API.md 4.11 customers.sales, B2-08) -------------------------------
+
+
+class _BySoldAt(NewestFirstCursorPagination):
+    ordering = ("-sold_at", "-id")
+
+
+def sale_summary(sale: Sale) -> dict[str, Any]:
+    data = {
+        "id": sale.id,
+        "bill_no": sale.bill_no,
+        "status": sale.status,
+        "grand_total": sale.grand_total,
+        "paid_total": sale.paid_total,
+        "due_amount": sale.due_amount,
+        "customer": _ref(sale.customer),
+        "cashier": _ref(sale.cashier, "full_name"),
+        "sold_at": sale.sold_at,
+    }
+    return dict(s.SaleSummaryOut(data).data)
+
+
+@extend_schema(tags=["customers"])
+class CustomerSalesView(APIView):
+    permission_classes = [RequirePermission.of("customer.view")]
+
+    @extend_schema(
+        operation_id="customers_sales",
+        parameters=CURSOR_PARAMS,
+        responses={200: paged(s.SaleSummaryOut)},
+    )
+    def get(self, request: Request, customer_id: UUID) -> Response:
+        if not customer_exists(customer_id):
+            raise ApiError("NOT_FOUND", "Not found.", status.HTTP_404_NOT_FOUND)
+        rows = (
+            Sale.objects.filter(
+                customer_id=customer_id,
+                branch_id__in=allowed_branch_ids(request.auth.membership_id),
+            )
+            .exclude(status=Sale.Status.HELD)
+            .select_related("customer", "cashier")
+        )
+        paginator = _BySoldAt()
+        page = paginator.paginate_queryset(rows, request, view=self) or []
+        return paginator.get_paginated_response([sale_summary(row) for row in page])

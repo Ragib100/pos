@@ -1593,6 +1593,562 @@ paths:
               schema:
                 $ref: '#/components/schemas/GroupPricesOut'
           description: ''
+  /api/v1/customers:
+    get:
+      operationId: customers_list
+      parameters:
+      - in: query
+        name: cursor
+        schema:
+          type: string
+        description: The `next` value of the previous page
+      - in: query
+        name: group_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: has_due
+        schema:
+          type: boolean
+          nullable: true
+      - in: query
+        name: limit
+        schema:
+          type: integer
+        description: Rows per page (default 50, at most 200)
+      - in: query
+        name: q
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 1
+      - in: query
+        name: status
+        schema:
+          enum:
+          - active
+          - inactive
+          - deleted
+          type: string
+          minLength: 1
+        description: |-
+          Without it, deleted customers are left out
+
+          * `active` - active
+          * `inactive` - inactive
+          * `deleted` - deleted
+      tags:
+      - customers
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomerOutCursorPage'
+          description: ''
+    post:
+      operationId: customers_create
+      tags:
+      - customers
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CustomerIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CustomerIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CustomerIn'
+        required: true
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomerOut'
+          description: ''
+  /api/v1/customers/{customer_id}:
+    get:
+      operationId: customers_get
+      parameters:
+      - in: path
+        name: customer_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - customers
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomerOut'
+          description: ''
+    patch:
+      operationId: customers_update
+      parameters:
+      - in: path
+        name: customer_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - customers
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedCustomerPatch'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedCustomerPatch'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedCustomerPatch'
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomerOut'
+          description: ''
+  /api/v1/customers/{customer_id}/anonymize:
+    post:
+      operationId: customers_anonymize
+      parameters:
+      - in: path
+        name: customer_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - customers
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AnonymizeIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AnonymizeIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AnonymizeIn'
+        required: true
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/customers/{customer_id}/due-collections:
+    get:
+      operationId: due_collections_list
+      parameters:
+      - in: query
+        name: cursor
+        schema:
+          type: string
+        description: The `next` value of the previous page
+      - in: path
+        name: customer_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: query
+        name: limit
+        schema:
+          type: integer
+        description: Rows per page (default 50, at most 200)
+      tags:
+      - customers
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DueCollectionOutCursorPage'
+          description: ''
+  /api/v1/customers/{customer_id}/ledger:
+    get:
+      operationId: customers_ledger
+      parameters:
+      - in: query
+        name: cursor
+        schema:
+          type: string
+        description: The `next` value of the previous page
+      - in: path
+        name: customer_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: query
+        name: date_from
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: date_to
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: limit
+        schema:
+          type: integer
+        description: Rows per page (default 50, at most 200)
+      tags:
+      - customers
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerOutCursorPage'
+          description: ''
+  /api/v1/customers/{customer_id}/loyalty:
+    get:
+      operationId: customers_loyalty
+      parameters:
+      - in: query
+        name: cursor
+        schema:
+          type: string
+        description: The `next` value of the previous page
+      - in: path
+        name: customer_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: query
+        name: limit
+        schema:
+          type: integer
+        description: Rows per page (default 50, at most 200)
+      tags:
+      - customers
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoyaltyOutCursorPage'
+          description: ''
+  /api/v1/customers/{customer_id}/loyalty-adjustments:
+    post:
+      operationId: customers_loyalty_adjust
+      parameters:
+      - in: path
+        name: customer_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - customers
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoyaltyAdjustIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/LoyaltyAdjustIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/LoyaltyAdjustIn'
+        required: true
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoyaltyAdjustOut'
+          description: ''
+  /api/v1/customers/{customer_id}/sales:
+    get:
+      operationId: customers_sales
+      parameters:
+      - in: query
+        name: cursor
+        schema:
+          type: string
+        description: The `next` value of the previous page
+      - in: path
+        name: customer_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: query
+        name: limit
+        schema:
+          type: integer
+        description: Rows per page (default 50, at most 200)
+      tags:
+      - customers
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SaleSummaryOutCursorPage'
+          description: ''
+  /api/v1/customers/dues:
+    get:
+      operationId: customers_dues
+      description: Every customer who owes, oldest due first, in one page (`next`
+        is null).
+      parameters:
+      - in: query
+        name: min_amount
+        schema:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          default: '0.00'
+      - in: query
+        name: overdue_days
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+      tags:
+      - customers
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DueOutCursorPage'
+          description: ''
+  /api/v1/customers/lookup:
+    get:
+      operationId: customers_lookup
+      description: 'The till''s customer box: an exact phone, or a few matches by
+        name or phone.'
+      parameters:
+      - in: query
+        name: phone
+        schema:
+          type: string
+          maxLength: 20
+          minLength: 1
+      - in: query
+        name: q
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 1
+      tags:
+      - customers
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CustomerLookupOut'
+          description: ''
+  /api/v1/gift-cards:
+    get:
+      operationId: gift_cards_list
+      parameters:
+      - in: query
+        name: cursor
+        schema:
+          type: string
+        description: The `next` value of the previous page
+      - in: query
+        name: customer_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: limit
+        schema:
+          type: integer
+        description: Rows per page (default 50, at most 200)
+      - in: query
+        name: q
+        schema:
+          type: string
+          maxLength: 32
+          minLength: 1
+        description: Part of the code
+      - in: query
+        name: status
+        schema:
+          enum:
+          - active
+          - used
+          - expired
+          - cancelled
+          type: string
+          minLength: 1
+        description: |-
+          * `active` - active
+          * `used` - used
+          * `expired` - expired
+          * `cancelled` - cancelled
+      tags:
+      - customers
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GiftCardOutCursorPage'
+          description: ''
+    post:
+      operationId: gift_cards_create
+      tags:
+      - customers
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GiftCardIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/GiftCardIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/GiftCardIn'
+        required: true
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GiftCardDetailOut'
+          description: ''
+  /api/v1/gift-cards/{card_id}:
+    get:
+      operationId: gift_cards_get
+      parameters:
+      - in: path
+        name: card_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - customers
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GiftCardDetailOut'
+          description: ''
+    patch:
+      operationId: gift_cards_update
+      parameters:
+      - in: path
+        name: card_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - customers
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedGiftCardPatch'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedGiftCardPatch'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedGiftCardPatch'
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GiftCardDetailOut'
+          description: ''
+  /api/v1/gift-cards/by-code/{code}:
+    get:
+      operationId: gift_cards_by_code
+      parameters:
+      - in: path
+        name: code
+        schema:
+          type: string
+        required: true
+      tags:
+      - customers
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GiftCardByCodeOut'
+          description: ''
   /api/v1/health/live:
     get:
       operationId: health_live
@@ -4582,6 +5138,14 @@ components:
       description: |-
         * `adjustment` - adjustment
         * `opening` - opening
+    AnonymizeIn:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 500
+      required:
+      - reason
     ApprovalIn:
       type: object
       properties:
@@ -5446,6 +6010,159 @@ components:
       - count
       - next
       - results
+    CustomerIn:
+      type: object
+      properties:
+        customer_group_id:
+          type: string
+          format: uuid
+          nullable: true
+        name:
+          type: string
+          maxLength: 200
+        phone:
+          type: string
+          maxLength: 20
+        email:
+          oneOf:
+          - type: string
+            format: email
+            maxLength: 254
+          - type: string
+            maxLength: 0
+        address:
+          type: string
+          maxLength: 500
+        birthday:
+          type: string
+          format: date
+          nullable: true
+        credit_limit:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        status:
+          $ref: '#/components/schemas/ActiveInactiveStatusEnum'
+      required:
+      - name
+      - phone
+    CustomerLookupOut:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        phone:
+          type: string
+        group:
+          allOf:
+          - $ref: '#/components/schemas/CustomerRef'
+          nullable: true
+        loyalty_points:
+          type: integer
+        due_balance:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        store_credit_balance:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        credit_limit:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+      required:
+      - credit_limit
+      - due_balance
+      - group
+      - id
+      - loyalty_points
+      - name
+      - phone
+      - store_credit_balance
+    CustomerOut:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        phone:
+          type: string
+        email:
+          type: string
+        address:
+          type: string
+        birthday:
+          type: string
+          format: date
+          nullable: true
+        group:
+          allOf:
+          - $ref: '#/components/schemas/CustomerRef'
+          nullable: true
+        credit_limit:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        due_balance:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        store_credit_balance:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        loyalty_points:
+          type: integer
+        status:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - address
+      - birthday
+      - created_at
+      - credit_limit
+      - due_balance
+      - email
+      - group
+      - id
+      - loyalty_points
+      - name
+      - phone
+      - status
+      - store_credit_balance
+    CustomerOutCursorPage:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/CustomerOut'
+        next:
+          type: string
+          nullable: true
+          description: Cursor of the next page, or null
+      required:
+      - next
+      - results
+    CustomerRef:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+      required:
+      - id
+      - name
     DataTypeEnum:
       enum:
       - text
@@ -5501,6 +6218,78 @@ components:
       required:
       - type
       - value
+    DueCollectionOut:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        method:
+          type: string
+          description: The payment method's code
+        received_by:
+          $ref: '#/components/schemas/CustomerRef'
+        received_at:
+          type: string
+          format: date-time
+      required:
+      - amount
+      - id
+      - method
+      - received_at
+      - received_by
+    DueCollectionOutCursorPage:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/DueCollectionOut'
+        next:
+          type: string
+          nullable: true
+          description: Cursor of the next page, or null
+      required:
+      - next
+      - results
+    DueOut:
+      type: object
+      properties:
+        customer:
+          $ref: '#/components/schemas/CustomerLookupOut'
+        due_balance:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        oldest_due_date:
+          type: string
+          format: date
+          nullable: true
+        days_overdue:
+          type: integer
+      required:
+      - customer
+      - days_overdue
+      - due_balance
+      - oldest_due_date
+    DueOutCursorPage:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/DueOut'
+        next:
+          type: string
+          nullable: true
+          description: Cursor of the next page, or null
+      required:
+      - next
+      - results
     FailedPaymentOut:
       type: object
       properties:
@@ -5557,6 +6346,179 @@ components:
           type: string
       required:
       - barcode
+    GiftCardByCodeOut:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        balance:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        expires_at:
+          type: string
+          format: date
+          nullable: true
+        status:
+          type: string
+      required:
+      - balance
+      - expires_at
+      - id
+      - status
+    GiftCardDetailOut:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        customer:
+          allOf:
+          - $ref: '#/components/schemas/CustomerRef'
+          nullable: true
+        initial_value:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        balance:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        expires_at:
+          type: string
+          format: date
+          nullable: true
+        status:
+          type: string
+          description: An active card past its date shows as expired
+        created_at:
+          type: string
+          format: date-time
+        transactions:
+          type: array
+          items:
+            $ref: '#/components/schemas/GiftCardTxnOut'
+      required:
+      - balance
+      - code
+      - created_at
+      - customer
+      - expires_at
+      - id
+      - initial_value
+      - status
+      - transactions
+    GiftCardIn:
+      type: object
+      properties:
+        code:
+          type: string
+          maxLength: 32
+        initial_value:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        customer_id:
+          type: string
+          format: uuid
+          nullable: true
+        expires_at:
+          type: string
+          format: date
+          nullable: true
+      required:
+      - initial_value
+    GiftCardOut:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        customer:
+          allOf:
+          - $ref: '#/components/schemas/CustomerRef'
+          nullable: true
+        initial_value:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        balance:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        expires_at:
+          type: string
+          format: date
+          nullable: true
+        status:
+          type: string
+          description: An active card past its date shows as expired
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - balance
+      - code
+      - created_at
+      - customer
+      - expires_at
+      - id
+      - initial_value
+      - status
+    GiftCardOutCursorPage:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/GiftCardOut'
+        next:
+          type: string
+          nullable: true
+          description: Cursor of the next page, or null
+      required:
+      - next
+      - results
+    GiftCardPatchStatusEnum:
+      enum:
+      - cancelled
+      type: string
+      description: '* `cancelled` - cancelled'
+    GiftCardTxnOut:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        entry_type:
+          type: string
+        amount_delta:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        balance_after:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        sale_id:
+          type: string
+          format: uuid
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - amount_delta
+      - balance_after
+      - created_at
+      - entry_type
+      - id
+      - sale_id
     Grant:
       type: object
       properties:
@@ -5760,6 +6722,56 @@ components:
       description: |-
         * `bn` - bn
         * `en` - en
+    LedgerOut:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        balance_type:
+          type: string
+        entry_type:
+          type: string
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        balance_after:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        sale_id:
+          type: string
+          format: uuid
+          nullable: true
+        note:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - amount
+      - balance_after
+      - balance_type
+      - created_at
+      - entry_type
+      - id
+      - note
+      - sale_id
+    LedgerOutCursorPage:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/LedgerOut'
+        next:
+          type: string
+          nullable: true
+          description: Cursor of the next page, or null
+      required:
+      - next
+      - results
     LevelOut:
       type: object
       properties:
@@ -5991,6 +7003,67 @@ components:
       - allows_decimal
       - code
       - id
+    LoyaltyAdjustIn:
+      type: object
+      properties:
+        points_delta:
+          type: integer
+        reason:
+          type: string
+          maxLength: 500
+      required:
+      - points_delta
+      - reason
+    LoyaltyAdjustOut:
+      type: object
+      properties:
+        loyalty_points:
+          type: integer
+      required:
+      - loyalty_points
+    LoyaltyOut:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        entry_type:
+          type: string
+        points_delta:
+          type: integer
+        balance_after:
+          type: integer
+        sale_id:
+          type: string
+          format: uuid
+          nullable: true
+        note:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - balance_after
+      - created_at
+      - entry_type
+      - id
+      - note
+      - points_delta
+      - sale_id
+    LoyaltyOutCursorPage:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/LoyaltyOut'
+        next:
+          type: string
+          nullable: true
+          description: Cursor of the next page, or null
+      required:
+      - next
+      - results
     LoyaltyRule:
       type: object
       properties:
@@ -6454,6 +7527,48 @@ components:
           type: string
           format: decimal
           pattern: ^-?\d{0,3}(?:\.\d{0,4})?$
+    PatchedCustomerPatch:
+      type: object
+      properties:
+        customer_group_id:
+          type: string
+          format: uuid
+          nullable: true
+        name:
+          type: string
+          maxLength: 200
+        phone:
+          type: string
+          maxLength: 20
+        email:
+          oneOf:
+          - type: string
+            format: email
+            maxLength: 254
+          - type: string
+            maxLength: 0
+        address:
+          type: string
+          maxLength: 500
+        birthday:
+          type: string
+          format: date
+          nullable: true
+        credit_limit:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        status:
+          $ref: '#/components/schemas/ActiveInactiveStatusEnum'
+    PatchedGiftCardPatch:
+      type: object
+      properties:
+        status:
+          $ref: '#/components/schemas/GiftCardPatchStatusEnum'
+        expires_at:
+          type: string
+          format: date
+          nullable: true
     PatchedMemberUpdate:
       type: object
       properties:
@@ -7760,6 +8875,64 @@ components:
       - void_reason
       - voided_at
       - voided_by
+    SaleSummaryOut:
+      type: object
+      description: A row of a sales list (the `sales.list` item, API.md 4.8).
+      properties:
+        id:
+          type: string
+          format: uuid
+        bill_no:
+          type: string
+          nullable: true
+        status:
+          type: string
+        grand_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        paid_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        due_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        customer:
+          allOf:
+          - $ref: '#/components/schemas/Ref'
+          nullable: true
+        cashier:
+          $ref: '#/components/schemas/Ref'
+        sold_at:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - bill_no
+      - cashier
+      - customer
+      - due_amount
+      - grand_total
+      - id
+      - paid_total
+      - sold_at
+      - status
+    SaleSummaryOutCursorPage:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/SaleSummaryOut'
+        next:
+          type: string
+          nullable: true
+          description: Cursor of the next page, or null
+      required:
+      - next
+      - results
     SaleUpdateIn:
       type: object
       properties:

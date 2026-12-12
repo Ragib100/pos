@@ -1267,6 +1267,21 @@ A record of the choices that shape the system, with the reasons, so they are not
 
 ---
 
+## D-093: Customers, their ledgers, loyalty and gift cards
+**Status:** Accepted (Ragib, B2-08). Builds on D-039, D-042, D-050, D-054, D-087 and D-090.
+
+**Decision:**
+- **Ledgers:** `customer_ledger`, `loyalty_transactions` and `gift_card_transactions` are append-only like `stock_movements` (rule 5, D-089): the app role may only insert and read, and a trigger refuses updates and deletes from every role. Balances change only through `customers.services.post_balance` (due or store credit), `post_points` and the gift card functions, which lock the row, write the entry with its `balance_after` and update the cached balance in the same transaction. Due and store credit never go below zero; points may only go below zero when a void takes back points already spent. `customers.selectors.ledger_mismatches()` checks the M8 rule that every balance equals the sum of its ledger.
+- **Ledger rows** carry `note` and `created_by` (who made the change); a manual loyalty adjustment keeps its reason in `note`. `sale_return_id` columns come with `sale_returns` in B1-09.
+- **Phones** are stored as digits (and a leading `+`), unique per shop among customers that have one; only an anonymized customer has none (D-054), so a deleted customer's phone is free again. Anonymizing writes an audit row with the reason only, never the cleared data.
+- **Loyalty earn** (D-050): when a completed sale has a customer and the shop's `loyalty` module is on, it earns `floor(amount / points_per_amount)` points on the payments not made with points, gift card or store credit. A void reverses the sale's point entries. Customer-group `discount_percent` is not applied yet (promotions, B1-11).
+- **Sales and customers:** `sales.customer_id` is now a same-shop foreign key. A sale or preview may name only an active customer; their group's prices apply (D-008). `variants.lookup` reads the group through `VARIANT_LOOKUP_CUSTOMER_GROUP`. `customers.sales` lives in the `sales` app (D-034).
+- **Gift cards:** codes are upper-case; an empty code gets 16 random digits. An active card past `expires_at` shows and filters as `expired` (nothing rewrites the row). A cancelled card stays cancelled. `redeem_gift_card` and `refund_gift_card` are ready for B1-08's gift card payments. Issuing a card from the admin records its value; selling cards at the till for money comes with B1-08.
+- **Lists:** `customers.list` pages by name with a cursor; deleted customers are left out unless `status=deleted`. `customers.dues` returns every customer who owes in one page, most overdue first; a due's age is the day of the oldest increase not yet paid, paying the oldest first.
+- **Shift totals:** `customers.selectors.shift_totals` adds `due_collections` and their cash part to the summary and the expected cash (D-038). `due_collections.create` is B1-08's.
+
+---
+
 ## Open items (not yet decided)
 
 Tracked in `REQUIREMENTS.md`, section 11, and in `PLAN.md`, section 3. Still open: the accountant's confirmation of the VAT model (gate G8, before M2: D-026, D-047, D-054, D-060), and the result of the real-printer test in final testing (M14, D-059).

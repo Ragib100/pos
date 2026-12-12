@@ -243,3 +243,17 @@ class FailedPaymentOut(PaymentOut):
     sale_id = serializers.UUIDField(allow_null=True)
     failed_at = serializers.DateTimeField(allow_null=True)
     failure_reason = serializers.CharField()
+
+
+class SaleSummaryOut(serializers.Serializer):
+    """A row of a sales list (the `sales.list` item, API.md 4.8)."""
+
+    id = serializers.UUIDField()
+    bill_no = serializers.CharField(allow_null=True)
+    status = serializers.CharField()
+    grand_total = serializers.DecimalField(**MONEY)
+    paid_total = serializers.DecimalField(**MONEY)
+    due_amount = serializers.DecimalField(**MONEY)
+    customer = Ref(allow_null=True)
+    cashier = Ref()
+    sold_at = serializers.DateTimeField(allow_null=True)

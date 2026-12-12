@@ -116,7 +116,7 @@ class PreviewTests(SaleApiTestCase):
         )
         self.assertEqual(Sale.objects.count(), 0)
 
-    def test_coupons_and_customers_are_not_available_yet(self) -> None:
+    def test_coupons_and_unknown_customers_are_refused(self) -> None:
         coupon = self.till.post(
             f"{SALES}/preview", {"lines": [self.line()], "coupon_code": "EID"}, format="json"
         )

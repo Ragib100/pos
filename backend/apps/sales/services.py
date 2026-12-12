@@ -17,6 +17,8 @@ from apps.accounts.selectors import OpenShift, open_shift, shift_is_open, shop_s
 from apps.accounts.services import consume_approval, next_number
 from apps.audit.services import record
 from apps.catalog.selectors import SaleVariant, sale_variants, unit_price
+from apps.customers import services as customers
+from apps.customers.selectors import sale_customer
 from apps.inventory import services as stock
 from apps.inventory.selectors import on_hand_by_variant
 from apps.sales import bill
@@ -25,6 +27,7 @@ from apps.sales.models import Payment, PaymentMethod, Sale, SaleItem
 QTY_STEP = Decimal("0.001")
 VAT_REGIMES = ("standard", "reduced_no_credit")  # shops that charge VAT on bills (D-060)
 LATER_METHODS = ("credit", "gift_card", "loyalty", "store_credit")  # B1-08
+POINTLESS_METHODS = ("gift_card", "loyalty", "store_credit")  # earn no points (D-050)
 
 
 class InvalidInput(Exception):
@@ -73,6 +76,10 @@ class Seller:
     discount_limit: Decimal | None = Decimal("0")  # None: no limit (owner)
     void_needs_approval: bool = True
     ip_address: str = ""
+
+    @property
+    def customer_who(self) -> customers.Who:
+        return customers.Who(self.user_id, self.shop_id, self.branch_id, self.ip_address)
 
     @property
     def who(self) -> stock.Who:
@@ -130,9 +137,17 @@ class Priced:
 # ---- Pricing (sales.preview and every write) ------------------------------------------------
 
 
-def _check_customer_and_coupon(customer_id: UUID | None, coupon_code: str) -> None:
-    if customer_id is not None:
-        raise InvalidInput("customer_id", "Customers on sales come with the customers module.")
+def _customer_group(customer_id: UUID | None) -> UUID | None:
+    """The sale's customer must be active; their group prices the bill (D-008, D-093)."""
+    if customer_id is None:
+        return None
+    customer = sale_customer(customer_id)
+    if customer is None:
+        raise InvalidInput("customer_id", "No active customer with this id.")
+    return customer.group_id
+
+
+def _check_coupon(coupon_code: str) -> None:
     if coupon_code:
         raise CouponInvalid("This coupon is not valid.")
 
@@ -165,10 +180,11 @@ def price(
     coupon_code: str = "",
 ) -> Priced:
     """Price a bill at the seller's branch (D-008, D-052, D-047, D-060). No side effects."""
-    _check_customer_and_coupon(customer_id, coupon_code)
+    group_id = _customer_group(customer_id)
+    _check_coupon(coupon_code)
     if not lines:
         raise InvalidInput("lines", "Add at least one item.")
-    variants = sale_variants([line.variant_id for line in lines], seller.branch_id)
+    variants = sale_variants([line.variant_id for line in lines], seller.branch_id, group_id)
     priced_inputs: list[tuple[LineRequest, SaleVariant, Decimal, Decimal, bool]] = []
     for i, line in enumerate(lines):
         variant = variants.get(line.variant_id)
@@ -416,6 +432,16 @@ def _complete(seller: Seller, sale: Sale, shift: OpenShift, payments: list[Payme
     sale.status = Sale.Status.COMPLETED
     sale.sold_at = timezone.now()
     sale.save()
+    if sale.customer_id is not None:  # loyalty points on what was paid in money (D-050)
+        earned_on = sum(
+            (
+                p.amount
+                for p in sale.payments.select_related("payment_method")
+                if p.payment_method.code not in POINTLESS_METHODS
+            ),
+            Decimal("0.00"),
+        )
+        customers.earn_for_sale(seller.customer_who, sale.customer_id, sale.id, earned_on)
 
 
 def create_sale(
@@ -552,6 +578,7 @@ def void_sale(seller: Seller, sale_id: UUID, reason: str, approval_id: UUID | No
             entity_id=sale.id,
         )
     stock.reverse_sale(seller.who, sale.branch_id, sale.id)
+    customers.reverse_sale_points(seller.customer_who, sale.id)
     now = timezone.now()
     paid_back = [
         Payment(

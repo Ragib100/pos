@@ -320,6 +320,8 @@ Other operations:
 
 Gift card and loyalty redemption happen inside `sales.create` and `sales.complete` through a payment with `gift_card_code` or `points`. Credit uses the `credit` method; store credit uses `store_credit`.
 
+Built in M8 (B2-08, D-093): `customers.list` and `gift_cards.list` page with a cursor (`customers` by name); deleted customers are left out unless `status=deleted`; `has_due=false` lists customers who owe nothing. `customers.lookup` returns at most 20 active customers. `customers.dues` returns everyone who owes in one page (`next` is null), most overdue first; `overdue_days` keeps those whose oldest unpaid due is at least that old. `customers.loyalty_adjust` answers 201. Ledger rows also show `balance_type` and `note`. `customers.sales` rows are `{id, bill_no, status, grand_total, paid_total, due_amount, customer, cashier, sold_at}` (held bills left out). Gift card codes are upper-case and 16 random digits when left empty; an active card past its date shows as `expired`. A sale's `customer_id` must be an active customer; their group's prices apply and the sale earns points when the loyalty module is on.
+
 ### 4.12 Returns and exchanges (M9, B1-09 and B2-09)
 
 | ID | Method and path | Perm | Input | Output | Errors |

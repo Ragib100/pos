@@ -678,6 +678,216 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/customers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["customers_list"];
+        put?: never;
+        post: operations["customers_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/customers/{customer_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["customers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["customers_update"];
+        trace?: never;
+    };
+    "/api/v1/customers/{customer_id}/anonymize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["customers_anonymize"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/customers/{customer_id}/due-collections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["due_collections_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/customers/{customer_id}/ledger": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["customers_ledger"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/customers/{customer_id}/loyalty": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["customers_loyalty"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/customers/{customer_id}/loyalty-adjustments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["customers_loyalty_adjust"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/customers/{customer_id}/sales": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["customers_sales"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/customers/dues": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Every customer who owes, oldest due first, in one page (`next` is null). */
+        get: operations["customers_dues"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/customers/lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The till's customer box: an exact phone, or a few matches by name or phone. */
+        get: operations["customers_lookup"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/gift-cards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["gift_cards_list"];
+        put?: never;
+        post: operations["gift_cards_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/gift-cards/{card_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["gift_cards_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["gift_cards_update"];
+        trace?: never;
+    };
+    "/api/v1/gift-cards/by-code/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["gift_cards_by_code"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/health/live": {
         parameters: {
             query?: never;
@@ -1987,6 +2197,9 @@ export interface components {
          * @enum {string}
          */
         AdjustmentTypeEnum: "adjustment" | "opening";
+        AnonymizeIn: {
+            reason: string;
+        };
         ApprovalIn: {
             /** Format: uuid */
             approval_id?: string | null;
@@ -2350,6 +2563,64 @@ export interface components {
             /** @description Next page number, or null */
             next: number | null;
         };
+        CustomerIn: {
+            /** Format: uuid */
+            customer_group_id?: string | null;
+            name: string;
+            phone: string;
+            email?: string;
+            address?: string;
+            /** Format: date */
+            birthday?: string | null;
+            /** Format: decimal */
+            credit_limit?: string;
+            status?: components["schemas"]["ActiveInactiveStatusEnum"];
+        };
+        CustomerLookupOut: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            phone: string;
+            group: components["schemas"]["CustomerRef"] | null;
+            loyalty_points: number;
+            /** Format: decimal */
+            due_balance: string;
+            /** Format: decimal */
+            store_credit_balance: string;
+            /** Format: decimal */
+            credit_limit: string;
+        };
+        CustomerOut: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            phone: string;
+            email: string;
+            address: string;
+            /** Format: date */
+            birthday: string | null;
+            group: components["schemas"]["CustomerRef"] | null;
+            /** Format: decimal */
+            credit_limit: string;
+            /** Format: decimal */
+            due_balance: string;
+            /** Format: decimal */
+            store_credit_balance: string;
+            loyalty_points: number;
+            status: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        CustomerOutCursorPage: {
+            results: components["schemas"]["CustomerOut"][];
+            /** @description Cursor of the next page, or null */
+            next: string | null;
+        };
+        CustomerRef: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
         /**
          * @description * `text` - Text
          *     * `number` - Number
@@ -2379,6 +2650,35 @@ export interface components {
             /** Format: decimal */
             value: string;
         };
+        DueCollectionOut: {
+            /** Format: uuid */
+            id: string;
+            /** Format: decimal */
+            amount: string;
+            /** @description The payment method's code */
+            method: string;
+            received_by: components["schemas"]["CustomerRef"];
+            /** Format: date-time */
+            received_at: string;
+        };
+        DueCollectionOutCursorPage: {
+            results: components["schemas"]["DueCollectionOut"][];
+            /** @description Cursor of the next page, or null */
+            next: string | null;
+        };
+        DueOut: {
+            customer: components["schemas"]["CustomerLookupOut"];
+            /** Format: decimal */
+            due_balance: string;
+            /** Format: date */
+            oldest_due_date: string | null;
+            days_overdue: number;
+        };
+        DueOutCursorPage: {
+            results: components["schemas"]["DueOut"][];
+            /** @description Cursor of the next page, or null */
+            next: string | null;
+        };
         FailedPaymentOut: {
             /** Format: uuid */
             id: string;
@@ -2401,6 +2701,80 @@ export interface components {
         };
         GeneratedBarcodeOut: {
             barcode: string;
+        };
+        GiftCardByCodeOut: {
+            /** Format: uuid */
+            id: string;
+            /** Format: decimal */
+            balance: string;
+            /** Format: date */
+            expires_at: string | null;
+            status: string;
+        };
+        GiftCardDetailOut: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            customer: components["schemas"]["CustomerRef"] | null;
+            /** Format: decimal */
+            initial_value: string;
+            /** Format: decimal */
+            balance: string;
+            /** Format: date */
+            expires_at: string | null;
+            /** @description An active card past its date shows as expired */
+            status: string;
+            /** Format: date-time */
+            created_at: string;
+            transactions: components["schemas"]["GiftCardTxnOut"][];
+        };
+        GiftCardIn: {
+            code?: string;
+            /** Format: decimal */
+            initial_value: string;
+            /** Format: uuid */
+            customer_id?: string | null;
+            /** Format: date */
+            expires_at?: string | null;
+        };
+        GiftCardOut: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            customer: components["schemas"]["CustomerRef"] | null;
+            /** Format: decimal */
+            initial_value: string;
+            /** Format: decimal */
+            balance: string;
+            /** Format: date */
+            expires_at: string | null;
+            /** @description An active card past its date shows as expired */
+            status: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        GiftCardOutCursorPage: {
+            results: components["schemas"]["GiftCardOut"][];
+            /** @description Cursor of the next page, or null */
+            next: string | null;
+        };
+        /**
+         * @description * `cancelled` - cancelled
+         * @enum {string}
+         */
+        GiftCardPatchStatusEnum: "cancelled";
+        GiftCardTxnOut: {
+            /** Format: uuid */
+            id: string;
+            entry_type: string;
+            /** Format: decimal */
+            amount_delta: string;
+            /** Format: decimal */
+            balance_after: string;
+            /** Format: uuid */
+            sale_id: string | null;
+            /** Format: date-time */
+            created_at: string;
         };
         Grant: {
             code: string;
@@ -2502,6 +2876,26 @@ export interface components {
          * @enum {string}
          */
         LanguageEnum: "bn" | "en";
+        LedgerOut: {
+            /** Format: uuid */
+            id: string;
+            balance_type: string;
+            entry_type: string;
+            /** Format: decimal */
+            amount: string;
+            /** Format: decimal */
+            balance_after: string;
+            /** Format: uuid */
+            sale_id: string | null;
+            note: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        LedgerOutCursorPage: {
+            results: components["schemas"]["LedgerOut"][];
+            /** @description Cursor of the next page, or null */
+            next: string | null;
+        };
         LevelOut: {
             variant: components["schemas"]["VariantRef"];
             batch: components["schemas"]["BatchRef"] | null;
@@ -2606,6 +3000,30 @@ export interface components {
             id: string;
             code: string;
             allows_decimal: boolean;
+        };
+        LoyaltyAdjustIn: {
+            points_delta: number;
+            reason: string;
+        };
+        LoyaltyAdjustOut: {
+            loyalty_points: number;
+        };
+        LoyaltyOut: {
+            /** Format: uuid */
+            id: string;
+            entry_type: string;
+            points_delta: number;
+            balance_after: number;
+            /** Format: uuid */
+            sale_id: string | null;
+            note: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        LoyaltyOutCursorPage: {
+            results: components["schemas"]["LoyaltyOut"][];
+            /** @description Cursor of the next page, or null */
+            next: string | null;
         };
         LoyaltyRule: {
             /**
@@ -2818,6 +3236,24 @@ export interface components {
             name?: string;
             /** Format: decimal */
             discount_percent?: string;
+        };
+        PatchedCustomerPatch: {
+            /** Format: uuid */
+            customer_group_id?: string | null;
+            name?: string;
+            phone?: string;
+            email?: string;
+            address?: string;
+            /** Format: date */
+            birthday?: string | null;
+            /** Format: decimal */
+            credit_limit?: string;
+            status?: components["schemas"]["ActiveInactiveStatusEnum"];
+        };
+        PatchedGiftCardPatch: {
+            status?: components["schemas"]["GiftCardPatchStatusEnum"];
+            /** Format: date */
+            expires_at?: string | null;
         };
         PatchedMemberUpdate: {
             /** Format: uuid */
@@ -3371,6 +3807,28 @@ export interface components {
             /** Format: date-time */
             voided_at: string | null;
             void_reason: string;
+        };
+        /** @description A row of a sales list (the `sales.list` item, API.md 4.8). */
+        SaleSummaryOut: {
+            /** Format: uuid */
+            id: string;
+            bill_no: string | null;
+            status: string;
+            /** Format: decimal */
+            grand_total: string;
+            /** Format: decimal */
+            paid_total: string;
+            /** Format: decimal */
+            due_amount: string;
+            customer: components["schemas"]["Ref"] | null;
+            cashier: components["schemas"]["Ref"];
+            /** Format: date-time */
+            sold_at: string | null;
+        };
+        SaleSummaryOutCursorPage: {
+            results: components["schemas"]["SaleSummaryOut"][];
+            /** @description Cursor of the next page, or null */
+            next: string | null;
         };
         SaleUpdateIn: {
             lines: components["schemas"]["SaleLineIn"][];
@@ -5238,6 +5696,445 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GroupPricesOut"];
+                };
+            };
+        };
+    };
+    customers_list: {
+        parameters: {
+            query?: {
+                /** @description The `next` value of the previous page */
+                cursor?: string;
+                group_id?: string;
+                has_due?: boolean | null;
+                /** @description Rows per page (default 50, at most 200) */
+                limit?: number;
+                q?: string;
+                /**
+                 * @description Without it, deleted customers are left out
+                 *
+                 *     * `active` - active
+                 *     * `inactive` - inactive
+                 *     * `deleted` - deleted
+                 */
+                status?: "active" | "inactive" | "deleted";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerOutCursorPage"];
+                };
+            };
+        };
+    };
+    customers_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomerIn"];
+                "application/x-www-form-urlencoded": components["schemas"]["CustomerIn"];
+                "multipart/form-data": components["schemas"]["CustomerIn"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerOut"];
+                };
+            };
+        };
+    };
+    customers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customer_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerOut"];
+                };
+            };
+        };
+    };
+    customers_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customer_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedCustomerPatch"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedCustomerPatch"];
+                "multipart/form-data": components["schemas"]["PatchedCustomerPatch"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerOut"];
+                };
+            };
+        };
+    };
+    customers_anonymize: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customer_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnonymizeIn"];
+                "application/x-www-form-urlencoded": components["schemas"]["AnonymizeIn"];
+                "multipart/form-data": components["schemas"]["AnonymizeIn"];
+            };
+        };
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    due_collections_list: {
+        parameters: {
+            query?: {
+                /** @description The `next` value of the previous page */
+                cursor?: string;
+                /** @description Rows per page (default 50, at most 200) */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                customer_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DueCollectionOutCursorPage"];
+                };
+            };
+        };
+    };
+    customers_ledger: {
+        parameters: {
+            query?: {
+                /** @description The `next` value of the previous page */
+                cursor?: string;
+                date_from?: string;
+                date_to?: string;
+                /** @description Rows per page (default 50, at most 200) */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                customer_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerOutCursorPage"];
+                };
+            };
+        };
+    };
+    customers_loyalty: {
+        parameters: {
+            query?: {
+                /** @description The `next` value of the previous page */
+                cursor?: string;
+                /** @description Rows per page (default 50, at most 200) */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                customer_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoyaltyOutCursorPage"];
+                };
+            };
+        };
+    };
+    customers_loyalty_adjust: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customer_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoyaltyAdjustIn"];
+                "application/x-www-form-urlencoded": components["schemas"]["LoyaltyAdjustIn"];
+                "multipart/form-data": components["schemas"]["LoyaltyAdjustIn"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoyaltyAdjustOut"];
+                };
+            };
+        };
+    };
+    customers_sales: {
+        parameters: {
+            query?: {
+                /** @description The `next` value of the previous page */
+                cursor?: string;
+                /** @description Rows per page (default 50, at most 200) */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                customer_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SaleSummaryOutCursorPage"];
+                };
+            };
+        };
+    };
+    customers_dues: {
+        parameters: {
+            query?: {
+                min_amount?: string;
+                overdue_days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DueOutCursorPage"];
+                };
+            };
+        };
+    };
+    customers_lookup: {
+        parameters: {
+            query?: {
+                phone?: string;
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerLookupOut"][];
+                };
+            };
+        };
+    };
+    gift_cards_list: {
+        parameters: {
+            query?: {
+                /** @description The `next` value of the previous page */
+                cursor?: string;
+                customer_id?: string;
+                /** @description Rows per page (default 50, at most 200) */
+                limit?: number;
+                /** @description Part of the code */
+                q?: string;
+                /**
+                 * @description * `active` - active
+                 *     * `used` - used
+                 *     * `expired` - expired
+                 *     * `cancelled` - cancelled
+                 */
+                status?: "active" | "used" | "expired" | "cancelled";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GiftCardOutCursorPage"];
+                };
+            };
+        };
+    };
+    gift_cards_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GiftCardIn"];
+                "application/x-www-form-urlencoded": components["schemas"]["GiftCardIn"];
+                "multipart/form-data": components["schemas"]["GiftCardIn"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GiftCardDetailOut"];
+                };
+            };
+        };
+    };
+    gift_cards_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                card_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GiftCardDetailOut"];
+                };
+            };
+        };
+    };
+    gift_cards_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                card_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedGiftCardPatch"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedGiftCardPatch"];
+                "multipart/form-data": components["schemas"]["PatchedGiftCardPatch"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GiftCardDetailOut"];
+                };
+            };
+        };
+    };
+    gift_cards_by_code: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GiftCardByCodeOut"];
                 };
             };
         };

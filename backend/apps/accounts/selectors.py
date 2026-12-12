@@ -95,6 +95,12 @@ def shop_setting(shop_id: UUID, key: str) -> Any:
     return own.get(key, BASE_SETTINGS[key])
 
 
+def module_enabled(shop_id: UUID, code: str) -> bool:
+    """Whether the shop has a feature module switched on (`shops.enabled_modules`, FR-CFG-02)."""
+    modules = Shop.objects.filter(id=shop_id).values_list("enabled_modules", flat=True).first()
+    return bool((modules or {}).get(code, False))
+
+
 def needs_approval(membership_id: UUID, code: str) -> bool:
     """Whether the member's role holds `code` marked as needing a manager's approval (D-083).
     Owners never need one. Needs the membership's shop in the context."""
