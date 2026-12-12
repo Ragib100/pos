@@ -888,6 +888,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/goods-receipts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["goods_receipts_list"];
+        put?: never;
+        post: operations["goods_receipts_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/goods-receipts/{receipt_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["goods_receipts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/health/live": {
         parameters: {
             query?: never;
@@ -1391,6 +1423,119 @@ export interface paths {
         };
         /** @description GET needs catalog.view, any change catalog.manage. */
         get: operations["products_import_template"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/purchase-orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["purchase_orders_list"];
+        put?: never;
+        post: operations["purchase_orders_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/purchase-orders/{order_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["purchase_orders_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["purchase_orders_update"];
+        trace?: never;
+    };
+    "/api/v1/purchase-orders/{order_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["purchase_orders_cancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/purchase-orders/{order_id}/print": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Printable order data in English (D-040); lines are in the unit ordered. */
+        get: operations["purchase_orders_print"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/purchase-orders/{order_id}/send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["purchase_orders_send"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/purchase-returns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["purchase_returns_list"];
+        put?: never;
+        post: operations["purchase_returns_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/purchase-returns/{return_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["purchase_returns_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1905,6 +2050,70 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["stock_opening"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/suppliers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["suppliers_list"];
+        put?: never;
+        post: operations["suppliers_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/suppliers/{supplier_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["suppliers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["suppliers_update"];
+        trace?: never;
+    };
+    "/api/v1/suppliers/{supplier_id}/ledger": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["suppliers_ledger"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/suppliers/{supplier_id}/payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["supplier_payments_list"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2699,6 +2908,95 @@ export interface components {
             failed_at: string | null;
             failure_reason: string;
         };
+        GRIn: {
+            client_request_id: string;
+            /** Format: uuid */
+            supplier_id: string;
+            /** Format: uuid */
+            purchase_order_id?: string | null;
+            supplier_invoice_no?: string;
+            /** Format: date-time */
+            received_at?: string | null;
+            /** Format: decimal */
+            discount_total?: string;
+            /** Format: decimal */
+            sd_total?: string;
+            /** Format: decimal */
+            vat_total?: string;
+            items: components["schemas"]["GRItemIn"][];
+        };
+        GRItemIn: {
+            /** Format: uuid */
+            variant_id: string;
+            /** Format: uuid */
+            unit_id: string;
+            /** Format: decimal */
+            quantity: string;
+            /** Format: decimal */
+            unit_cost: string;
+            /** Format: uuid */
+            purchase_order_item_id?: string | null;
+            batch_no?: string;
+            /** Format: date */
+            expiry_date?: string | null;
+            /** Format: date */
+            manufactured_date?: string | null;
+        };
+        GRItemOut: {
+            /** Format: uuid */
+            id: string;
+            variant: components["schemas"]["PurchaseVariantRef"];
+            unit: components["schemas"]["PurchaseUnitRef"];
+            /** Format: uuid */
+            purchase_order_item_id: string | null;
+            /** Format: uuid */
+            batch_id: string | null;
+            batch_no: string;
+            /** Format: date */
+            expiry_date: string | null;
+            /** Format: decimal */
+            quantity: string;
+            /** Format: decimal */
+            base_quantity: string;
+            /** Format: decimal */
+            unit_cost: string;
+            /** Format: decimal */
+            line_total: string;
+            /**
+             * Format: decimal
+             * @description Cost per base unit after discount, SD, VAT
+             */
+            landed_unit_cost: string;
+        };
+        GROut: {
+            /** Format: uuid */
+            id: string;
+            receipt_no: string;
+            branch: components["schemas"]["PurchaseRef"];
+            supplier: components["schemas"]["PurchaseRef"];
+            /** Format: uuid */
+            purchase_order_id: string | null;
+            supplier_invoice_no: string;
+            /** Format: decimal */
+            subtotal: string;
+            /** Format: decimal */
+            discount_total: string;
+            /** Format: decimal */
+            sd_total: string;
+            /** Format: decimal */
+            vat_total: string;
+            /** Format: decimal */
+            total: string;
+            received_by: components["schemas"]["PurchaseRef"];
+            /** Format: date-time */
+            received_at: string;
+            items: components["schemas"]["GRItemOut"][];
+        };
+        GROutCursorPage: {
+            results: components["schemas"]["GROut"][];
+            /** @description Cursor of the next page, or null */
+            next: string | null;
+        };
         GeneratedBarcodeOut: {
             barcode: string;
         };
@@ -3193,6 +3491,148 @@ export interface components {
              */
             password: string;
         };
+        POIn: {
+            /** Format: uuid */
+            supplier_id: string;
+            /** Format: date */
+            order_date: string;
+            /** Format: date */
+            expected_date?: string | null;
+            items: components["schemas"]["POItemIn"][];
+            note?: string;
+        };
+        POItemIn: {
+            /** Format: uuid */
+            variant_id: string;
+            /** Format: uuid */
+            unit_id: string;
+            /** Format: decimal */
+            qty_ordered: string;
+            /** Format: decimal */
+            unit_cost: string;
+        };
+        POItemOut: {
+            /** Format: uuid */
+            id: string;
+            variant: components["schemas"]["PurchaseVariantRef"];
+            unit: components["schemas"]["PurchaseUnitRef"];
+            /** Format: decimal */
+            qty_ordered: string;
+            /** Format: decimal */
+            qty_received: string;
+            /** Format: decimal */
+            unit_cost: string;
+            /** Format: decimal */
+            line_total: string;
+        };
+        POOut: {
+            /** Format: uuid */
+            id: string;
+            po_no: string;
+            status: string;
+            branch: components["schemas"]["PurchaseRef"];
+            supplier: components["schemas"]["PurchaseRef"];
+            /** Format: date */
+            order_date: string;
+            /** Format: date */
+            expected_date: string | null;
+            /** Format: decimal */
+            total: string;
+            note: string;
+            items: components["schemas"]["POItemOut"][];
+            /** Format: date-time */
+            created_at: string;
+        };
+        POOutCursorPage: {
+            results: components["schemas"]["POOut"][];
+            /** @description Cursor of the next page, or null */
+            next: string | null;
+        };
+        POPrintOut: {
+            shop: components["schemas"]["POPrintShop"];
+            branch: components["schemas"]["POPrintShop"];
+            supplier: components["schemas"]["POPrintSupplier"];
+            po_no: string;
+            status: string;
+            /** Format: date */
+            order_date: string;
+            /** Format: date */
+            expected_date: string | null;
+            lines: components["schemas"]["POItemOut"][];
+            /** Format: decimal */
+            total: string;
+            note: string;
+        };
+        POPrintShop: {
+            name: string;
+            name_bn: string;
+            bin_number: string;
+            phone: string;
+            address: string;
+        };
+        POPrintSupplier: {
+            name: string;
+            contact_person: string;
+            phone: string;
+            address: string;
+            bin_number: string;
+        };
+        PRIn: {
+            /** Format: uuid */
+            supplier_id: string;
+            /** Format: uuid */
+            goods_receipt_id?: string | null;
+            items: components["schemas"]["PRItemIn"][];
+            reason?: string;
+        };
+        PRItemIn: {
+            /** Format: uuid */
+            variant_id: string;
+            /** Format: uuid */
+            batch_id?: string | null;
+            /**
+             * Format: decimal
+             * @description In base units
+             */
+            quantity: string;
+            /**
+             * Format: decimal
+             * @description Per base unit
+             */
+            unit_cost: string;
+        };
+        PRItemOut: {
+            /** Format: uuid */
+            id: string;
+            variant: components["schemas"]["PurchaseVariantRef"];
+            /** Format: uuid */
+            batch_id: string | null;
+            /** Format: decimal */
+            quantity: string;
+            /** Format: decimal */
+            unit_cost: string;
+        };
+        PROut: {
+            /** Format: uuid */
+            id: string;
+            return_no: string;
+            branch: components["schemas"]["PurchaseRef"];
+            supplier: components["schemas"]["PurchaseRef"];
+            /** Format: uuid */
+            goods_receipt_id: string | null;
+            /** Format: decimal */
+            total: string;
+            reason: string;
+            created_by: components["schemas"]["PurchaseRef"];
+            /** Format: date-time */
+            created_at: string;
+            items: components["schemas"]["PRItemOut"][];
+        };
+        PROutCursorPage: {
+            results: components["schemas"]["PROut"][];
+            /** @description Cursor of the next page, or null */
+            next: string | null;
+        };
         PaginatedAuditLogOutList: {
             results: components["schemas"]["AuditLogOut"][];
             /** @description Cursor for more */
@@ -3264,6 +3704,16 @@ export interface components {
         };
         PatchedModulesRequest: {
             enabled_modules?: components["schemas"]["Modules"];
+        };
+        PatchedPOPatch: {
+            /** Format: uuid */
+            supplier_id?: string;
+            /** Format: date */
+            order_date?: string;
+            /** Format: date */
+            expected_date?: string | null;
+            items?: components["schemas"]["POItemIn"][];
+            note?: string;
         };
         PatchedPaymentFailIn: {
             verification_status?: components["schemas"]["VerificationStatusEnum"];
@@ -3359,6 +3809,15 @@ export interface components {
             timezone?: string;
             default_language?: components["schemas"]["LanguageEnum"];
             name?: string;
+        };
+        PatchedSupplierPatch: {
+            name?: string;
+            contact_person?: string;
+            phone?: string;
+            email?: string;
+            address?: string;
+            bin_number?: string;
+            status?: components["schemas"]["ActiveInactiveStatusEnum"];
         };
         PatchedTaxRateIn: {
             name?: string;
@@ -3596,6 +4055,22 @@ export interface components {
          * @enum {string}
          */
         ProductTypeEnum: "simple" | "variable" | "combo" | "service";
+        PurchaseRef: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
+        PurchaseUnitRef: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+        };
+        PurchaseVariantRef: {
+            /** Format: uuid */
+            id: string;
+            sku: string;
+            name: string;
+        };
         ReasonIn: {
             name: string;
             name_bn?: string;
@@ -4058,6 +4533,73 @@ export interface components {
          * @enum {string}
          */
         StockPolicyEnum: "block" | "warn_allow" | "allow";
+        SupplierIn: {
+            name: string;
+            contact_person?: string;
+            phone?: string;
+            email?: string;
+            address?: string;
+            bin_number?: string;
+            status?: components["schemas"]["ActiveInactiveStatusEnum"];
+        };
+        SupplierLedgerOut: {
+            /** Format: uuid */
+            id: string;
+            entry_type: string;
+            /** Format: decimal */
+            amount: string;
+            /** Format: decimal */
+            balance_after: string;
+            /** Format: uuid */
+            goods_receipt_id: string | null;
+            /** Format: uuid */
+            purchase_return_id: string | null;
+            /** Format: uuid */
+            supplier_payment_id: string | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        SupplierLedgerOutCursorPage: {
+            results: components["schemas"]["SupplierLedgerOut"][];
+            /** @description Cursor of the next page, or null */
+            next: string | null;
+        };
+        SupplierOut: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            contact_person: string;
+            phone: string;
+            email: string;
+            address: string;
+            bin_number: string;
+            /** Format: decimal */
+            payable_balance: string;
+            status: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        SupplierOutCursorPage: {
+            results: components["schemas"]["SupplierOut"][];
+            /** @description Cursor of the next page, or null */
+            next: string | null;
+        };
+        SupplierPaymentOut: {
+            /** Format: uuid */
+            id: string;
+            /** Format: decimal */
+            amount: string;
+            /** @description The payment method's code */
+            method: string;
+            reference: string;
+            /** Format: date-time */
+            paid_at: string;
+        };
+        SupplierPaymentOutCursorPage: {
+            results: components["schemas"]["SupplierPaymentOut"][];
+            /** @description Cursor of the next page, or null */
+            next: string | null;
+        };
         TaxRateIn: {
             name: string;
             tax_type: components["schemas"]["TaxTypeEnum"];
@@ -6139,6 +6681,89 @@ export interface operations {
             };
         };
     };
+    goods_receipts_list: {
+        parameters: {
+            query?: {
+                /** @description The `next` value of the previous page */
+                cursor?: string;
+                date_from?: string;
+                date_to?: string;
+                /** @description Rows per page (default 50, at most 200) */
+                limit?: number;
+                purchase_order_id?: string;
+                supplier_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GROutCursorPage"];
+                };
+            };
+        };
+    };
+    goods_receipts_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GRIn"];
+                "application/x-www-form-urlencoded": components["schemas"]["GRIn"];
+                "multipart/form-data": components["schemas"]["GRIn"];
+            };
+        };
+        responses: {
+            /** @description Repeated client_request_id */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GROut"];
+                };
+            };
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GROut"];
+                };
+            };
+        };
+    };
+    goods_receipts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                receipt_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GROut"];
+                };
+            };
+        };
+    };
     health_live: {
         parameters: {
             query?: never;
@@ -7081,6 +7706,250 @@ export interface operations {
             };
         };
     };
+    purchase_orders_list: {
+        parameters: {
+            query?: {
+                /** @description The `next` value of the previous page */
+                cursor?: string;
+                date_from?: string;
+                date_to?: string;
+                /** @description Rows per page (default 50, at most 200) */
+                limit?: number;
+                /**
+                 * @description * `draft` - draft
+                 *     * `sent` - sent
+                 *     * `partially_received` - partially_received
+                 *     * `received` - received
+                 *     * `cancelled` - cancelled
+                 */
+                status?: "draft" | "sent" | "partially_received" | "received" | "cancelled";
+                supplier_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["POOutCursorPage"];
+                };
+            };
+        };
+    };
+    purchase_orders_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["POIn"];
+                "application/x-www-form-urlencoded": components["schemas"]["POIn"];
+                "multipart/form-data": components["schemas"]["POIn"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["POOut"];
+                };
+            };
+        };
+    };
+    purchase_orders_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["POOut"];
+                };
+            };
+        };
+    };
+    purchase_orders_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedPOPatch"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedPOPatch"];
+                "multipart/form-data": components["schemas"]["PatchedPOPatch"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["POOut"];
+                };
+            };
+        };
+    };
+    purchase_orders_cancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["POOut"];
+                };
+            };
+        };
+    };
+    purchase_orders_print: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["POPrintOut"];
+                };
+            };
+        };
+    };
+    purchase_orders_send: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["POOut"];
+                };
+            };
+        };
+    };
+    purchase_returns_list: {
+        parameters: {
+            query?: {
+                /** @description The `next` value of the previous page */
+                cursor?: string;
+                date_from?: string;
+                date_to?: string;
+                /** @description Rows per page (default 50, at most 200) */
+                limit?: number;
+                supplier_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PROutCursorPage"];
+                };
+            };
+        };
+    };
+    purchase_returns_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PRIn"];
+                "application/x-www-form-urlencoded": components["schemas"]["PRIn"];
+                "multipart/form-data": components["schemas"]["PRIn"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PROut"];
+                };
+            };
+        };
+    };
+    purchase_returns_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                return_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PROut"];
+                };
+            };
+        };
+    };
     registers_list: {
         parameters: {
             query?: {
@@ -7962,6 +8831,164 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OpeningOut"];
+                };
+            };
+        };
+    };
+    suppliers_list: {
+        parameters: {
+            query?: {
+                /** @description The `next` value of the previous page */
+                cursor?: string;
+                has_payable?: boolean | null;
+                /** @description Rows per page (default 50, at most 200) */
+                limit?: number;
+                q?: string;
+                /**
+                 * @description * `active` - Active
+                 *     * `inactive` - Inactive
+                 */
+                status?: "active" | "inactive";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierOutCursorPage"];
+                };
+            };
+        };
+    };
+    suppliers_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupplierIn"];
+                "application/x-www-form-urlencoded": components["schemas"]["SupplierIn"];
+                "multipart/form-data": components["schemas"]["SupplierIn"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierOut"];
+                };
+            };
+        };
+    };
+    suppliers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                supplier_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierOut"];
+                };
+            };
+        };
+    };
+    suppliers_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                supplier_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedSupplierPatch"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedSupplierPatch"];
+                "multipart/form-data": components["schemas"]["PatchedSupplierPatch"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierOut"];
+                };
+            };
+        };
+    };
+    suppliers_ledger: {
+        parameters: {
+            query?: {
+                /** @description The `next` value of the previous page */
+                cursor?: string;
+                date_from?: string;
+                date_to?: string;
+                /** @description Rows per page (default 50, at most 200) */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                supplier_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierLedgerOutCursorPage"];
+                };
+            };
+        };
+    };
+    supplier_payments_list: {
+        parameters: {
+            query?: {
+                /** @description The `next` value of the previous page */
+                cursor?: string;
+                /** @description Rows per page (default 50, at most 200) */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                supplier_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierPaymentOutCursorPage"];
                 };
             };
         };

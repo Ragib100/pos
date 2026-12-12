@@ -354,6 +354,8 @@ Other operations:
 | `purchase_orders.cancel` | POST `/purchase-orders/{id}/cancel` | `purchase.manage` | path: `id` | PO, status `cancelled` | `CONFLICT` (already received) |
 | `purchase_orders.print` | GET `/purchase-orders/{id}/print` | `purchase.manage` | path: `id`. query: `lang` | Printable PO data (shop, supplier, lines in the unit ordered, totals) | |
 
+Built in M10 (B2-10, D-094): lists page with a cursor (suppliers by name). Orders, receipts and returns use the session's branch; lists follow branch scope. A receipt's stock cost is its landed cost (discount, SD and, outside the `standard` regime, VAT spread over the lines); each line returns `base_quantity`, `line_total` and `landed_unit_cost`. Receipts against an order need it `sent` or `partially_received`, same supplier and branch, and `purchase_order_item_id` on the lines that fill it. Purchase return quantities and costs are per base unit; against a receipt, no more than it brought in. Errors: `CONFLICT` (order state), `OUT_OF_STOCK` (a return under the `block` policy). `suppliers.ledger` rows also give `goods_receipt_id`, `purchase_return_id` and `supplier_payment_id`.
+
 ### 4.14 Promotions and coupons (M11, B1-11 and B2-11)
 
 Standard resource operations:

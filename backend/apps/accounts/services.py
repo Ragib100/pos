@@ -1435,6 +1435,7 @@ SEQUENCE_CODES: dict[str, str] = {
     "receipt": "GR",
     "transfer": "TR",
     "adjustment": "ADJ",
+    "purchase_return": "PR",
 }
 
 

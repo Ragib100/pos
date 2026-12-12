@@ -1282,6 +1282,20 @@ A record of the choices that shape the system, with the reasons, so they are not
 
 ---
 
+## D-094: Goods receipts at landed cost, partial receipts and purchase returns
+**Status:** Accepted (Ragib, B2-10; the landed-cost rule chosen by Ragib). Builds on D-032, D-048, D-049, D-060 and D-089.
+
+**Decision:**
+- **Landed cost:** a goods receipt puts stock in at each line's landed cost per base unit: the line amount (quantity x unit cost), less its share of the receipt's discount, plus its share of supplementary duty, plus its share of VAT **only when the shop cannot claim it back** (every regime except `standard`, D-060). Shares are in proportion to the line amounts; the last line takes what rounding leaves. The cost per base unit is kept to four decimals on the line (`landed_unit_cost`) and to the paisa on the stock movement, so the weighted average (D-048) includes it.
+- **Posting:** a receipt posts on create, in one transaction: number (`receipt`), lines, stock (`purchase` movements; the negative-stock policy is not checked), batches (created on first receipt with their expiry), the supplier ledger (+ total) and the order's received quantities. Repeating `client_request_id` returns the first receipt. Items that keep no stock (services, combos) cannot be received.
+- **Orders:** a draft can be changed (its lines are replaced) and sent; goods are received only against a `sent` or `partially_received` order of the same supplier and branch. Received quantity is kept in the unit ordered, converting from the unit received; the order is `received` when every line has at least what was ordered (more is accepted). Cancelling keeps what was received; a received order cannot be cancelled.
+- **Purchase returns** take quantities and costs per base unit, post `purchase_return` movements under the shop's negative-stock policy and reduce the payable by their value. Against a receipt, at most what that receipt brought in (per item and batch, less earlier returns) can go back. A new number sequence `purchase_return` (prefix `PR`) numbers them. The payable may go below zero (a credit with the supplier).
+- **`supplier_ledger`** is append-only like the other ledgers (rule 5, D-089); `suppliers.payable_balance` changes only through `purchasing.services.post_ledger`, and `purchasing.selectors.ledger_mismatches()` checks the M10 rule that the balance equals the ledger.
+- `supplier_payments` exists for B1-10, and `purchasing.selectors.shift_totals` already counts payments tied to a shift as `drawer_supplier_payments` (D-038).
+- Orders, receipts and returns belong to the session's branch and follow branch scope; suppliers are shop-wide. `purchase_orders.print` returns English data (D-040) with the shop's and branch's letterhead (`accounts.selectors.letterhead`).
+
+---
+
 ## Open items (not yet decided)
 
 Tracked in `REQUIREMENTS.md`, section 11, and in `PLAN.md`, section 3. Still open: the accountant's confirmation of the VAT model (gate G8, before M2: D-026, D-047, D-054, D-060), and the result of the real-printer test in final testing (M14, D-059).
