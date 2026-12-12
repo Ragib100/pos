@@ -1200,6 +1200,20 @@ A record of the choices that shape the system, with the reasons, so they are not
 
 ---
 
+## D-089: The stock side of a sale, its void, and the append-only stock ledger
+**Status:** Accepted (Ragib, B1-03). Builds on D-048, D-085 and D-088.
+
+**Decision:**
+- **`inventory.services.post_sale(who, branch_id, sale_id, lines)`** is what `sales` calls inside the sale's transaction, once per completed sale. Each `SaleLine` carries the caller's `line_ref`, `variant_id`, `base_quantity` (base units, D-039) and optionally a `batch_id`. It returns, per line, the cost per base unit for the `sale_items` snapshot (half up to the paisa) and the movements behind it.
+  - Batch items are taken first-expiring-first-out (no expiry last, then the oldest batch), counting what earlier lines of the same sale took; a chosen `batch_id` is used as given. Stock that no batch covers goes on the last batch used and below zero, where the shop's policy decides (`OUT_OF_STOCK` under `block`, D-025). A batch item never received at the branch cannot be sold (`OUT_OF_STOCK`).
+  - A combo takes `base_quantity x component quantity` of each component; its cost is the sum of theirs. Items without stock (services) take nothing and cost their `cost_price`.
+  - Every row the sale touches is locked in one global order (variant, then batch) before allocating, so parallel sales neither oversell a batch nor deadlock. A sale takes stock once (`Conflict` otherwise).
+- **`reverse_sale(who, branch_id, sale_id)`** is the stock part of a void (rule 6): one opposite movement per movement of the sale, same batch, at the cost it left with (it re-averages like a receipt), `movement_type = sale`, `reference_type = sale_void`. Once only; the policy is not checked.
+- **Append-only ledger:** the app role may only insert and read `stock_movements` (`REVOKE UPDATE, DELETE`), and a trigger refuses updates and deletes from every role, the owner included. The other ledgers of rule 5 get the same protection in the tasks that create them.
+- `post_changes` now returns its movements in the order of the changes passed in.
+
+---
+
 ## Open items (not yet decided)
 
 Tracked in `REQUIREMENTS.md`, section 11, and in `PLAN.md`, section 3. Still open: the accountant's confirmation of the VAT model (gate G8, before M2: D-026, D-047, D-054, D-060), and the result of the real-printer test in final testing (M14, D-059).

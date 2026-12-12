@@ -83,10 +83,9 @@ class StockTestCase(TenantTestCase):
             shop_id=self.shop_a.id,
             base_unit=self.pcs,
             name=sku,
-            product_type="simple",
             track_batches=batches,
             has_expiry=expiry,
-            **product,
+            **{"product_type": "simple", **product},
         )
         return ProductVariant.objects.create(
             shop_id=self.shop_a.id, product=p, sku=sku, sale_price=D("100"), cost_price=D(cost)
