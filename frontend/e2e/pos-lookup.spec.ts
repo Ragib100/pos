@@ -60,6 +60,14 @@ test.beforeEach(async ({ context, baseURL, page }) => {
   await context.clearCookies();
   await context.addCookies([{ name: "NEXT_LOCALE", value: "en", url: baseURL! }]);
   await stub(page, "auth/me", 200, makeMe());
+  // The sales screen checks stock for each added item (F1-03).
+  await page.route("**/api/v1/stock/lookup?**", (route) => {
+    const variantId = new URL(route.request().url()).searchParams.get("variant_id");
+    return route.fulfill({
+      contentType: "application/json",
+      body: JSON.stringify({ variant_id: variantId, quantity_on_hand: "40.000", batches: [] }),
+    });
+  });
 });
 
 test("a scanned pack barcode is added at once in its unit, and the box is ready for the next", async ({

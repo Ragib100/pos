@@ -432,7 +432,8 @@
     "price": "Price",
     "stock": "Stock",
     "scale": "Weight from the scale label",
-    "cartLater": "The bill (cart, totals and payment) is built in the next step of the sales screen."
+    "cartLater": "The bill (cart, totals and payment) is built in the next step of the sales screen.",
+    "checkStock": "Check stock"
   },
   "catalog": {
     "sectionLabel": "Catalog",
@@ -757,5 +758,22 @@
     "action_stock_count": "Completing this count needs a manager.",
     "action_cash_out": "Taking cash out needs a manager.",
     "action_payment_failed": "Completing after a failed payment needs a manager."
+  },
+  "stockHint": {
+    "onHand": "In stock here",
+    "couldNotCheck": "Could not check stock just now.",
+    "notTracked": "This item does not track stock.",
+    "batch": "Batch",
+    "batches": "Batches, first expiring first",
+    "noUsableBatch": "No batch to sell from",
+    "noExpiry": "No expiry",
+    "sellFirst": "Sell first",
+    "expired": "Expired",
+    "daysLeft": "{count, plural, one {# day left} other {# days left}}",
+    "warning_out": "Out of stock here.",
+    "warning_short": "The quantity is more than the stock here.",
+    "warning_expired": "This batch has expired.",
+    "checkTitle": "Check stock",
+    "checkHint": "Scan or search an item to see its stock and batches. Nothing is added to the sale."
   }
 }

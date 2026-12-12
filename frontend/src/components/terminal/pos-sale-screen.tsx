@@ -4,9 +4,15 @@ import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { ProductLookup } from "@/components/catalog/product-lookup";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { displayName, stockState, variantLabel, type PickedVariant } from "@/lib/catalog/lookup";
+import { displayName, variantLabel, type PickedVariant } from "@/lib/catalog/lookup";
 import { useNumberFormat } from "@/lib/number-format";
+import { formatShortcut } from "@/lib/shortcuts/keys";
+import { useShortcut } from "@/lib/shortcuts/shortcut-provider";
+
+import { StockCheckDialog } from "./stock-check-dialog";
+import { StockHint } from "./stock-hint";
 
 /**
  * PG-40 so far: the search and scan box (F1-02). The cart, totals and payment replace the
@@ -17,6 +23,10 @@ export function PosSaleScreen() {
   const locale = useLocale();
   const format = useNumberFormat();
   const [last, setLast] = useState<PickedVariant | null>(null);
+  /** Batch chosen for the last item; empty = the first-expiring one (F1-03). */
+  const [batchId, setBatchId] = useState("");
+  const [checking, setChecking] = useState(false);
+  useShortcut("F4", () => setChecking(true), { description: t("checkStock"), allowInInputs: true });
 
   const unit = last
     ? last.unitId === last.item.unit.id
@@ -29,7 +39,23 @@ export function PosSaleScreen() {
 
   return (
     <div className="mx-auto flex max-w-4xl flex-col gap-4">
-      <ProductLookup onPick={setLast} focusKey="F3" autoFocus size="touch" />
+      <div className="flex items-start gap-2">
+        <ProductLookup
+          className="flex-1"
+          onPick={(picked) => {
+            setLast(picked);
+            setBatchId("");
+          }}
+          focusKey="F3"
+          autoFocus
+          size="touch"
+        />
+        <Button type="button" variant="outline" className="h-14" onClick={() => setChecking(true)}>
+          {t("checkStock")}
+          <kbd className="font-mono text-xs text-muted-foreground">{formatShortcut("F4")}</kbd>
+        </Button>
+      </div>
+      {checking ? <StockCheckDialog onClose={() => setChecking(false)} /> : null}
       <Card data-testid="last-item">
         <CardHeader>
           <CardTitle>{t("lastItem")}</CardTitle>
@@ -60,15 +86,19 @@ export function PosSaleScreen() {
                 </dt>
                 <dd className="tabular">{format.quantity(last.quantity ?? "1")}</dd>
               </div>
-              {stockState(last.item) === "untracked" ? null : (
-                <div>
-                  <dt className="text-muted-foreground">{t("stock")}</dt>
-                  <dd className="tabular">
-                    {format.quantity(last.item.stock_on_hand ?? "0")} {last.item.unit.code}
-                  </dd>
-                </div>
-              )}
             </dl>
+          ) : null}
+          {last ? (
+            <div className="mt-4 border-t pt-3">
+              <StockHint
+                key={last.item.variant_id}
+                item={last.item}
+                unitId={last.unitId}
+                quantity={last.quantity}
+                batchId={batchId}
+                onBatchChange={setBatchId}
+              />
+            </div>
           ) : (
             <p className="text-muted-foreground">{t("nothing")}</p>
           )}

@@ -12,6 +12,7 @@ Next.js (App Router, TypeScript strict) on Node.js 24 LTS with pnpm, Tailwind CS
 - `src/components/catalog/*-page.tsx` catalog back office (F2-02): categories (tree), brands, units, tax rates, custom fields, products list, product form (built from the shop's custom fields, variant editor, barcodes, pack sizes, combo items) and the import wizard; pure logic in `product-form.ts`, `category-tree.ts` and `import-logic.ts`
 - `src/components/inventory/` stock screens (F2-03): levels with low-stock and expiring tabs, one item's batches and movements, opening stock, adjustments with reasons, counts with a count sheet; logic in `inventory-api.ts`, `opening-logic.ts` and `adjustment-logic.ts`
 - `src/components/approvals/approval-dialog.tsx` manager approval (PG-39): `useApproval(action).run(request)` retries a request once with `approval_id` after `APPROVAL_REQUIRED`
+- `src/components/terminal/stock-hint.tsx` stock and batch hint on the sales screen (F1-03): stock here, first-expiring batch by default, warnings; `stock-check-dialog.tsx` quick stock check on F4; logic in `src/lib/terminal/stock-hint.ts`
 - `src/lib/shortcuts` keyboard shortcuts (`useShortcut("F2", ...)`, Ctrl + / lists them); `src/lib/draft` IndexedDB drafts (`useDraft`) and `newClientRequestId()`
 - `src/lib` decimal parsing, number formatting, URL filters, proxy headers
 - `src/i18n`, `messages/` next-intl, `bn` (default) and `en`; the choice is kept in a cookie
