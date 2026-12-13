@@ -169,3 +169,9 @@ def ledger_mismatches() -> list[tuple[UUID, UUID, UUID | None, Decimal, Decimal]
         if ledger != cache:
             out.append((*key, ledger, cache))
     return out
+
+
+def batch_owners(batch_ids: list[UUID]) -> dict[UUID, UUID]:
+    """The variant each batch belongs to (B2-05: a sale line's chosen batch must be its item's).
+    Unknown batches, other shops' included (RLS), are left out."""
+    return dict(StockBatch.objects.filter(id__in=batch_ids).values_list("id", "variant_id"))

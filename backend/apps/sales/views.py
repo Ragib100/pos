@@ -3,10 +3,12 @@ branch and register come from the session (rule 2); RLS keeps every query to the
 
 from collections.abc import Iterator
 from contextlib import contextmanager
+from datetime import datetime, time, timedelta
 from typing import Any
 from uuid import UUID
 
-from django.db.models import Prefetch
+from django.db.models import Prefetch, Q
+from django.db.models.functions import Coalesce
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import serializers, status
 from rest_framework.permissions import BasePermission
@@ -14,12 +16,13 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.accounts.permissions import HasShopContext, RequirePermission
+from apps.accounts.permissions import HasShopContext, RequireAnyPermission, RequirePermission
 from apps.accounts.selectors import (
     allowed_branch_ids,
     discount_limit,
     needs_approval,
     role_allows,
+    shop_timezone,
 )
 from apps.accounts.services import ApprovalRequired
 from apps.core.errors import ApiError
@@ -33,6 +36,7 @@ from apps.core.pagination import (
 )
 from apps.customers.selectors import customer_exists
 from apps.inventory.services import Conflict as StockConflict
+from apps.inventory.services import InvalidInput as StockInvalid
 from apps.inventory.services import OutOfStock
 from apps.sales import bill, services
 from apps.sales import serializers as s
@@ -55,6 +59,9 @@ def _errors() -> Iterator[None]:
         yield
     except services.InvalidInput as exc:
         raise serializers.ValidationError({exc.field: [str(exc)]}) from None
+    except StockInvalid as exc:  # the stock service's own checks, as a fallback (B2-05)
+        field = exc.field if exc.field.startswith("lines") else f"lines.{exc.field}"
+        raise serializers.ValidationError({field: [str(exc)]}) from None
     except (services.Conflict, StockConflict) as exc:
         raise ApiError("CONFLICT", str(exc), status.HTTP_409_CONFLICT) from None
     except services.ShiftRequired as exc:
@@ -253,6 +260,19 @@ def sale_out(sale_id: UUID) -> dict[str, Any]:
     return dict(s.SaleOut(data).data)
 
 
+def visible_sales(request: Request) -> Any:
+    """Sales the member may see (API.md 4.8, D-098): their branches only; without
+    `sale.view_all` their own sales, plus the held bills of their session's branch so any
+    cashier there can recall one."""
+    rows = Sale.objects.filter(branch_id__in=allowed_branch_ids(request.auth.membership_id))
+    if not role_allows(request.auth.membership_id, "sale.view_all"):
+        own = Q(cashier_id=request.user.id)
+        if request.auth.branch_id is not None:
+            own |= Q(status=Sale.Status.HELD, branch_id=request.auth.branch_id)
+        rows = rows.filter(own)
+    return rows
+
+
 def _visible_sale(request: Request, sale_id: UUID) -> Sale:
     """A sale in a branch the member may use (API.md 2: branch scope)."""
     sale = (
@@ -377,7 +397,44 @@ class SalePreviewView(APIView):
 
 @extend_schema(tags=TAGS)
 class SalesView(APIView):
-    permission_classes = [RequirePermission.of("sale.create")]
+    def get_permissions(self) -> list[BasePermission]:
+        if self.request.method == "GET":
+            return [RequireAnyPermission.of("sale.create", "sale.view_all")()]
+        return [RequirePermission.of("sale.create")()]
+
+    @extend_schema(
+        operation_id="sales_list",
+        parameters=[s.SaleQuery, *CURSOR_PARAMS],
+        responses={200: paged(s.SaleSummaryOut)},
+        description="Newest first (by when the bill was started). Held bills have no bill "
+        "number and no sale time yet.",
+    )
+    def get(self, request: Request) -> Response:
+        query = _valid(s.SaleQuery, request.query_params)
+        rows = visible_sales(request).select_related("customer", "cashier")
+        for key in ("status", "bill_no", "branch_id", "cashier_id", "customer_id", "shift_id"):
+            if query.get(key):
+                rows = rows.filter(**{key: query[key]})
+        if query["mine"]:
+            rows = rows.filter(cashier_id=request.user.id)
+        if query.get("q"):
+            q = query["q"].strip()
+            rows = rows.filter(
+                Q(bill_no__icontains=q)
+                | Q(customer__name__icontains=q)
+                | Q(customer__phone__contains=q)
+            )
+        tz = shop_timezone(request.shop_id)
+        day = Coalesce("sold_at", "created_at")
+        rows = rows.annotate(day_at=day)
+        if query.get("date_from"):
+            rows = rows.filter(day_at__gte=datetime.combine(query["date_from"], time.min, tz))
+        if query.get("date_to"):
+            end = datetime.combine(query["date_to"] + timedelta(days=1), time.min, tz)
+            rows = rows.filter(day_at__lt=end)
+        paginator = NewestFirstCursorPagination()
+        page = paginator.paginate_queryset(rows, request, view=self) or []
+        return paginator.get_paginated_response([sale_summary(row) for row in page])
 
     @extend_schema(
         operation_id="sales_create",
@@ -407,7 +464,16 @@ class SalesView(APIView):
 
 @extend_schema(tags=TAGS)
 class SaleView(APIView):
-    permission_classes = [RequirePermission.of("sale.create")]
+    def get_permissions(self) -> list[BasePermission]:
+        if self.request.method == "GET":
+            return [RequireAnyPermission.of("sale.create", "sale.view_all")()]
+        return [RequirePermission.of("sale.create")()]
+
+    @extend_schema(operation_id="sales_get", responses={200: s.SaleOut})
+    def get(self, request: Request, sale_id: UUID) -> Response:
+        if not visible_sales(request).filter(id=sale_id).exists():
+            raise ApiError("NOT_FOUND", "Not found.", status.HTTP_404_NOT_FOUND)
+        return Response(sale_out(sale_id))
 
     @extend_schema(
         operation_id="sales_update_held", request=s.SaleUpdateIn, responses={200: s.SaleOut}

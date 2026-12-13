@@ -1342,6 +1342,18 @@ A record of the choices that shape the system, with the reasons, so they are not
 
 ---
 
+## D-098: Who sees which sales, and the sale flow's last checks
+**Status:** Accepted (Ragib, B2-05). Builds on D-034, D-089, D-090.
+
+**Decision:**
+- **Visibility** (`sales.list`, `sales.get`): only sales of the member's branches. With `sale.view_all` (managers, owners) all of them; otherwise the member's own sales (`cashier_id`), plus the **held bills of the session's branch**, so any cashier there can recall one. `mine=true` narrows to the member's own.
+- **`sales.list`** pages with a cursor, newest first by when the bill was started (`created_at`: held bills have no sale time yet). `date_from` / `date_to` are days in the shop's time zone on the sale time, or the start time for held bills. `q` matches part of the bill number or the customer's name or phone; `bill_no` is exact. Rows are the `sales.list` item of API.md 4.8 (`views.sale_summary`, shared with `customers.sales`).
+- **A chosen `batch_id`** on a sale line must be a batch of that item, and only items with batches take one (`VALIDATION_ERROR`, checked while pricing, before anything is written). Before B2-05 an unknown batch reached the database's same-shop key and failed with a server error. Stock-side validation errors are also mapped to `VALIDATION_ERROR` in the sales views, as a fallback.
+- **NFR-01, the 3-second bill:** a test completes a 10-line bill mixing pieces, a box of 12 with its own price, rice by weight, a batch medicine taken first-expiring-first and a combo, and asserts it takes under 3 seconds and under 150 queries (98 when written). The query budget catches slow regressions long before the time limit would.
+- The rest of "stock deduction and price resolution in sales" (batches, weighted items, combos, unit conversions, group prices) was built in B1-05 and B2-08 (D-090, D-093); B2-05 tests them together in one bill.
+
+---
+
 ## Open items (not yet decided)
 
 Tracked in `REQUIREMENTS.md`, section 11, and in `PLAN.md`, section 3. Still open: the accountant's confirmation of the VAT model (gate G8, before M2: D-026, D-047, D-054, D-060), and the result of the real-printer test in final testing (M14, D-059).

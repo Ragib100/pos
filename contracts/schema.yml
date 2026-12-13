@@ -4358,6 +4358,101 @@ paths:
         '204':
           description: No response body
   /api/v1/sales:
+    get:
+      operationId: sales_list
+      description: Newest first (by when the bill was started). Held bills have no
+        bill number and no sale time yet.
+      parameters:
+      - in: query
+        name: bill_no
+        schema:
+          type: string
+          maxLength: 64
+          minLength: 1
+        description: Exact bill number
+      - in: query
+        name: branch_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: cashier_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: cursor
+        schema:
+          type: string
+        description: The `next` value of the previous page
+      - in: query
+        name: customer_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: date_from
+        schema:
+          type: string
+          format: date
+        description: Sale day, shop time zone
+      - in: query
+        name: date_to
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: limit
+        schema:
+          type: integer
+        description: Rows per page (default 50, at most 200)
+      - in: query
+        name: mine
+        schema:
+          type: boolean
+          default: false
+        description: Only my sales
+      - in: query
+        name: q
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 1
+        description: Part of the bill number or customer name/phone
+      - in: query
+        name: shift_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: status
+        schema:
+          enum:
+          - held
+          - completed
+          - voided
+          - partially_returned
+          - returned
+          type: string
+          minLength: 1
+        description: |-
+          * `held` - held
+          * `completed` - completed
+          * `voided` - voided
+          * `partially_returned` - partially_returned
+          * `returned` - returned
+      tags:
+      - sales
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SaleSummaryOutCursorPage'
+          description: ''
     post:
       operationId: sales_create
       tags:
@@ -4391,6 +4486,27 @@ paths:
                 $ref: '#/components/schemas/SaleOut'
           description: Repeated client_request_id
   /api/v1/sales/{sale_id}:
+    get:
+      operationId: sales_get
+      parameters:
+      - in: path
+        name: sale_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - sales
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SaleOut'
+          description: ''
     put:
       operationId: sales_update_held
       parameters:
