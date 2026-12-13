@@ -254,6 +254,9 @@ class PRIn(serializers.Serializer):
     goods_receipt_id = serializers.UUIDField(required=False, allow_null=True)
     items = PRItemIn(many=True, allow_empty=False)
     reason = serializers.CharField(max_length=500, required=False, allow_blank=True)
+    approval_id = serializers.UUIDField(
+        required=False, allow_null=True, help_text="purchase_return, when your role needs it"
+    )
 
 
 class PRItemOut(serializers.Serializer):
@@ -279,3 +282,27 @@ class PROut(serializers.Serializer):
 
 class PRQuery(DateRangeQuery):
     supplier_id = serializers.UUIDField(required=False)
+
+
+class SupplierPaymentIn(serializers.Serializer):
+    client_request_id = serializers.CharField(max_length=64)
+    amount = serializers.DecimalField(**MONEY, min_value=Decimal("0.01"))
+    payment_method_id = serializers.UUIDField()
+    branch_id = serializers.UUIDField(required=False, allow_null=True, help_text="Default: yours")
+    reference = serializers.CharField(max_length=100, required=False, allow_blank=True)
+    from_drawer = serializers.BooleanField(
+        required=False,
+        default=False,
+        help_text="Cash from your open shift's drawer; counts in its expected cash (D-038)",
+    )
+    approval_id = serializers.UUIDField(
+        required=False,
+        allow_null=True,
+        help_text="supplier_overpay to pay more than owed; supplier_payment if your role needs it",
+    )
+
+
+class SupplierPaymentCreatedOut(serializers.Serializer):
+    id = serializers.UUIDField()
+    amount = serializers.DecimalField(**MONEY)
+    payable_balance_after = serializers.DecimalField(**MONEY)

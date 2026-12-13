@@ -18,6 +18,7 @@ from rest_framework.views import APIView
 
 from apps.accounts.permissions import RequirePermission
 from apps.accounts.selectors import allowed_branch_ids, letterhead, shop_timezone
+from apps.accounts.services import ApprovalRequired
 from apps.core.errors import ApiError
 from apps.core.http import client_ip
 from apps.core.pagination import CURSOR_PARAMS, NewestFirstCursorPagination, paged
@@ -48,6 +49,10 @@ def _errors() -> Iterator[None]:
         raise serializers.ValidationError({exc.field: [str(exc)]}) from None
     except services.Conflict as exc:
         raise ApiError("CONFLICT", str(exc), status.HTTP_409_CONFLICT) from None
+    except services.ShiftRequired as exc:
+        raise ApiError("SHIFT_REQUIRED", str(exc), status.HTTP_409_CONFLICT) from None
+    except ApprovalRequired as exc:
+        raise ApiError("APPROVAL_REQUIRED", str(exc), status.HTTP_403_FORBIDDEN) from None
     except OutOfStock as exc:
         raise ApiError(
             "OUT_OF_STOCK",
@@ -218,6 +223,41 @@ class _ByPaidAt(NewestFirstCursorPagination):
 @extend_schema(tags=TAGS)
 class SupplierPaymentsView(APIView):
     permission_classes = [RequirePermission.of(SUPPLIER)]
+
+    @extend_schema(
+        operation_id="supplier_payments_create",
+        request=s.SupplierPaymentIn,
+        responses={
+            201: s.SupplierPaymentCreatedOut,
+            200: OpenApiResponse(s.SupplierPaymentCreatedOut, "Repeated client_request_id"),
+        },
+    )
+    def post(self, request: Request, supplier_id: UUID) -> Response:
+        supplier = _get(Supplier.objects.all(), supplier_id)
+        data = _valid(s.SupplierPaymentIn, request.data)
+        branch_id = data.get("branch_id") or _branch(request)
+        if branch_id not in allowed_branch_ids(request.auth.membership_id):
+            raise serializers.ValidationError({"branch_id": ["You do not work in this branch."]})
+        with _errors():
+            payment, created = services.create_payment(
+                _who(request),
+                supplier,
+                branch_id=branch_id,
+                client_request_id=data["client_request_id"],
+                amount=data["amount"],
+                payment_method_id=data["payment_method_id"],
+                reference=data.get("reference", ""),
+                from_drawer=data["from_drawer"],
+                approval_id=data.get("approval_id"),
+            )
+        after = (
+            SupplierLedger.objects.filter(supplier_payment=payment)
+            .values_list("balance_after", flat=True)
+            .first()
+        )
+        out = {"id": payment.id, "amount": payment.amount, "payable_balance_after": after}
+        code = status.HTTP_201_CREATED if created else status.HTTP_200_OK
+        return Response(s.SupplierPaymentCreatedOut(out).data, status=code)
 
     @extend_schema(
         operation_id="supplier_payments_list",
@@ -554,8 +594,9 @@ class PurchaseReturnsView(_PerMethod):
     @extend_schema(operation_id="purchase_returns_create", request=s.PRIn, responses={201: s.PROut})
     def post(self, request: Request) -> Response:
         data = _valid(s.PRIn, request.data)
+        approval_id = data.pop("approval_id", None)
         with _errors():
-            pr = services.create_return(_who(request), _branch(request), data)
+            pr = services.create_return(_who(request), _branch(request), data, approval_id)
         return Response(_pr_out(_returns().get(id=pr.id)), status=status.HTTP_201_CREATED)
 
 

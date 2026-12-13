@@ -272,6 +272,9 @@ paths:
           - stock_count
           - cash_out
           - payment_failed
+          - supplier_payment
+          - supplier_overpay
+          - purchase_return
           type: string
           minLength: 1
         description: |-
@@ -284,6 +287,9 @@ paths:
           * `stock_count` - stock_count
           * `cash_out` - cash_out
           * `payment_failed` - payment_failed
+          * `supplier_payment` - supplier_payment
+          * `supplier_overpay` - supplier_overpay
+          * `purchase_return` - purchase_return
         required: true
       tags:
       - approvals
@@ -5390,6 +5396,45 @@ paths:
               schema:
                 $ref: '#/components/schemas/SupplierPaymentOutCursorPage'
           description: ''
+    post:
+      operationId: supplier_payments_create
+      parameters:
+      - in: path
+        name: supplier_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - purchasing
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SupplierPaymentIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SupplierPaymentIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SupplierPaymentIn'
+        required: true
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupplierPaymentCreatedOut'
+          description: ''
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupplierPaymentCreatedOut'
+          description: Repeated client_request_id
   /api/v1/tax-rates:
     get:
       operationId: tax_rates_list
@@ -5932,6 +5977,9 @@ components:
       - stock_count
       - cash_out
       - payment_failed
+      - supplier_payment
+      - supplier_overpay
+      - purchase_return
       type: string
       description: |-
         * `discount_over_limit` - discount_over_limit
@@ -5943,6 +5991,9 @@ components:
         * `stock_count` - stock_count
         * `cash_out` - cash_out
         * `payment_failed` - payment_failed
+        * `supplier_payment` - supplier_payment
+        * `supplier_overpay` - supplier_overpay
+        * `purchase_return` - purchase_return
     ActiveInactiveStatusEnum:
       enum:
       - active
@@ -9058,6 +9109,11 @@ components:
         reason:
           type: string
           maxLength: 500
+        approval_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: purchase_return, when your role needs it
       required:
       - items
       - supplier_id
@@ -11540,6 +11596,60 @@ components:
       required:
       - next
       - results
+    SupplierPaymentCreatedOut:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        payable_balance_after:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+      required:
+      - amount
+      - id
+      - payable_balance_after
+    SupplierPaymentIn:
+      type: object
+      properties:
+        client_request_id:
+          type: string
+          maxLength: 64
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        payment_method_id:
+          type: string
+          format: uuid
+        branch_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: 'Default: yours'
+        reference:
+          type: string
+          maxLength: 100
+        from_drawer:
+          type: boolean
+          default: false
+          description: Cash from your open shift's drawer; counts in its expected
+            cash (D-038)
+        approval_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: supplier_overpay to pay more than owed; supplier_payment if
+            your role needs it
+      required:
+      - amount
+      - client_request_id
+      - payment_method_id
     SupplierPaymentOut:
       type: object
       properties:

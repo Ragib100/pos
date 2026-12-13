@@ -763,6 +763,9 @@
     "action_stock_adjustment": "Posting this stock adjustment needs a manager.",
     "action_stock_count": "Completing this count needs a manager.",
     "action_cash_out": "Taking cash out needs a manager.",
+    "action_supplier_payment": "Paying a supplier needs a manager.",
+    "action_supplier_overpay": "Paying a supplier more than is owed needs a manager.",
+    "action_purchase_return": "Returning goods to a supplier needs a manager.",
     "action_payment_failed": "Completing after a failed payment needs a manager."
   },
   "stockHint": {
