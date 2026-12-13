@@ -319,3 +319,20 @@ class ExpenseQuery(serializers.Serializer):
     expense_category_id = serializers.UUIDField(required=False)
     date_from = serializers.DateField(required=False)
     date_to = serializers.DateField(required=False)
+
+
+class SaleQuery(serializers.Serializer):
+    status = serializers.ChoiceField(
+        choices=["held", "completed", "voided", "partially_returned", "returned"], required=False
+    )
+    bill_no = serializers.CharField(required=False, max_length=64, help_text="Exact bill number")
+    q = serializers.CharField(
+        required=False, max_length=100, help_text="Part of the bill number or customer name/phone"
+    )
+    branch_id = serializers.UUIDField(required=False)
+    cashier_id = serializers.UUIDField(required=False)
+    customer_id = serializers.UUIDField(required=False)
+    shift_id = serializers.UUIDField(required=False)
+    mine = serializers.BooleanField(required=False, default=False, help_text="Only my sales")
+    date_from = serializers.DateField(required=False, help_text="Sale day, shop time zone")
+    date_to = serializers.DateField(required=False)

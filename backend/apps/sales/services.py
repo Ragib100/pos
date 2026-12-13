@@ -17,11 +17,11 @@ from django.utils import timezone
 from apps.accounts.selectors import OpenShift, open_shift, shift_is_open, shop_setting
 from apps.accounts.services import consume_approval, next_number
 from apps.audit.services import record
-from apps.catalog.selectors import SaleVariant, sale_variants, unit_price
+from apps.catalog.selectors import SaleVariant, sale_variants, stock_variants, unit_price
 from apps.customers import services as customers
 from apps.customers.selectors import sale_customer
 from apps.inventory import services as stock
-from apps.inventory.selectors import on_hand_by_variant
+from apps.inventory.selectors import batch_owners, on_hand_by_variant
 from apps.sales import bill
 from apps.sales.models import Expense, ExpenseCategory, Payment, PaymentMethod, Sale, SaleItem
 
@@ -162,6 +162,20 @@ def _service_vat_percent(shop_id: UUID) -> Decimal:
     return Decimal(str(tax.get("default_vat_percent", "15.00")))
 
 
+def _check_batch(
+    index: int, line: LineRequest, owners: dict[UUID, UUID], kinds: dict[UUID, Any]
+) -> None:
+    """A chosen batch must be one of this item's, and only items with batches take one (B2-05).
+    Without one, batch items are sold first-expiring-first-out (B1-03)."""
+    if line.batch_id is None:
+        return
+    kind = kinds.get(line.variant_id)
+    if kind is None or not kind.needs_batch:
+        raise InvalidInput(f"lines[{index}].batch_id", "This item has no batches.")
+    if owners.get(line.batch_id) != line.variant_id:
+        raise InvalidInput(f"lines[{index}].batch_id", "This batch is not of this item.")
+
+
 def _quantity(index: int, quantity: Decimal, allows_decimal: bool) -> None:
     where = f"lines[{index}].quantity"
     if quantity <= 0:
@@ -186,6 +200,9 @@ def price(
     if not lines:
         raise InvalidInput("lines", "Add at least one item.")
     variants = sale_variants([line.variant_id for line in lines], seller.branch_id, group_id)
+    chosen = [line.batch_id for line in lines if line.batch_id is not None]
+    owners = batch_owners(chosen) if chosen else {}
+    kinds = stock_variants({line.variant_id for line in lines}) if chosen else {}
     priced_inputs: list[tuple[LineRequest, SaleVariant, Decimal, Decimal, bool]] = []
     for i, line in enumerate(lines):
         variant = variants.get(line.variant_id)
@@ -195,6 +212,7 @@ def price(
         if unit is None:
             raise InvalidInput(f"lines[{i}].unit_id", "This item is not sold in this unit.")
         _quantity(i, line.quantity, unit.allows_decimal)
+        _check_batch(i, line, owners, kinds)
         if line.unit_price is not None:
             if not seller.can_override_price:
                 raise InvalidInput(f"lines[{i}].unit_price", "Your role may not change prices.")

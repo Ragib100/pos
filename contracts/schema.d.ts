@@ -1811,7 +1811,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** @description Newest first (by when the bill was started). Held bills have no bill number and no sale time yet. */
+        get: operations["sales_list"];
         put?: never;
         post: operations["sales_create"];
         delete?: never;
@@ -1827,7 +1828,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: operations["sales_get"];
         put: operations["sales_update_held"];
         post?: never;
         delete: operations["sales_discard_held"];
@@ -8821,6 +8822,51 @@ export interface operations {
             };
         };
     };
+    sales_list: {
+        parameters: {
+            query?: {
+                /** @description Exact bill number */
+                bill_no?: string;
+                branch_id?: string;
+                cashier_id?: string;
+                /** @description The `next` value of the previous page */
+                cursor?: string;
+                customer_id?: string;
+                /** @description Sale day, shop time zone */
+                date_from?: string;
+                date_to?: string;
+                /** @description Rows per page (default 50, at most 200) */
+                limit?: number;
+                /** @description Only my sales */
+                mine?: boolean;
+                /** @description Part of the bill number or customer name/phone */
+                q?: string;
+                shift_id?: string;
+                /**
+                 * @description * `held` - held
+                 *     * `completed` - completed
+                 *     * `voided` - voided
+                 *     * `partially_returned` - partially_returned
+                 *     * `returned` - returned
+                 */
+                status?: "held" | "completed" | "voided" | "partially_returned" | "returned";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SaleSummaryOutCursorPage"];
+                };
+            };
+        };
+    };
     sales_create: {
         parameters: {
             query?: never;
@@ -8846,6 +8892,27 @@ export interface operations {
                 };
             };
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SaleOut"];
+                };
+            };
+        };
+    };
+    sales_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sale_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
