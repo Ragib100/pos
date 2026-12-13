@@ -6,7 +6,7 @@ from typing import Any
 from uuid import UUID
 
 from django.db.models import Count, DecimalField, F, Q, Sum
-from django.db.models.functions import ExtractHour
+from django.db.models.functions import ExtractHour, TruncDay, TruncMonth, TruncWeek
 
 from apps.sales.models import Expense, Payment, Sale, SaleItem
 
@@ -110,3 +110,82 @@ def day_summary(
             {"method": row["payment_method__code"], "amount": row["amount"]} for row in split
         ],
     }
+
+
+# ---- Sales by period and what sales took (B2-07, `reports.sales`, FR-RP-02, D-066, D-101) ------
+
+TRUNC = {"day": TruncDay, "week": TruncWeek, "month": TruncMonth}
+
+
+def sales_by_period(
+    branch_ids: list[UUID],
+    start: datetime,
+    end: datetime,
+    tz: tzinfo,
+    group_by: str,
+    *,
+    cashier_id: UUID | None = None,
+    payment_method_id: UUID | None = None,
+) -> list[dict[str, Any]]:
+    """Sales completed in [start, end), per business day, week (from Monday) or month in `tz`
+    (D-066). Voided and held bills do not count; returns are 0 until B1-09."""
+    sales = Sale.objects.filter(
+        branch_id__in=branch_ids, status__in=COUNTED, sold_at__gte=start, sold_at__lt=end
+    )
+    if cashier_id is not None:
+        sales = sales.filter(cashier_id=cashier_id)
+    if payment_method_id is not None:
+        sales = sales.filter(
+            payments__payment_method_id=payment_method_id,
+            payments__direction=Payment.Direction.IN,
+        ).distinct()
+    rows = (
+        sales.annotate(period=TRUNC[group_by]("sold_at", tzinfo=tz))
+        .values("period")
+        .annotate(
+            bills=Count("id", distinct=True),
+            sales_total=Sum("grand_total"),
+            discount_total=Sum("discount_total"),
+            tax_total=Sum("tax_total"),
+        )
+        .order_by("period")
+    )
+    return [
+        {
+            "period": row["period"].astimezone(tz).date(),
+            "bills": row["bills"],
+            "sales_total": row["sales_total"],
+            "discount_total": row["discount_total"],
+            "tax_total": row["tax_total"],
+            "returns_total": ZERO,
+            "net_total": row["sales_total"],
+        }
+        for row in rows
+    ]
+
+
+def sold_base_quantities(
+    branch_ids: list[UUID], start: datetime, end: datetime
+) -> dict[UUID, Decimal]:
+    """Base quantity per sold variant whose stock moved in [start, end): lines of bills completed
+    then, less lines of bills voided then (a void puts stock back when it happens)."""
+    out: dict[UUID, Decimal] = {}
+    sold = SaleItem.objects.filter(
+        sale__branch_id__in=branch_ids,
+        sale__sold_at__gte=start,
+        sale__sold_at__lt=end,
+    ).exclude(sale__status=Sale.Status.HELD)
+    voided = SaleItem.objects.filter(
+        sale__branch_id__in=branch_ids,
+        sale__status=Sale.Status.VOIDED,
+        sale__voided_at__gte=start,
+        sale__voided_at__lt=end,
+    )
+    for rows, sign in ((sold, 1), (voided, -1)):
+        for variant_id, quantity in (
+            rows.values("variant_id")
+            .annotate(q=Sum("base_quantity"))
+            .values_list("variant_id", "q")
+        ):
+            out[variant_id] = out.get(variant_id, ZERO) + sign * quantity
+    return out

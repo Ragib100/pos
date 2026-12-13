@@ -4318,6 +4318,102 @@ paths:
               schema:
                 $ref: '#/components/schemas/DashboardOut'
           description: ''
+  /api/v1/reports/sales:
+    get:
+      operationId: reports_sales
+      parameters:
+      - in: query
+        name: branch_id
+        schema:
+          type: string
+          format: uuid
+          nullable: true
+        description: 'Default: all yours'
+      - in: query
+        name: cashier_id
+        schema:
+          type: string
+          format: uuid
+          nullable: true
+      - in: query
+        name: date_from
+        schema:
+          type: string
+          format: date
+        required: true
+      - in: query
+        name: date_to
+        schema:
+          type: string
+          format: date
+        required: true
+      - in: query
+        name: group_by
+        schema:
+          enum:
+          - day
+          - week
+          - month
+          type: string
+          minLength: 1
+        description: |-
+          * `day` - day
+          * `week` - week
+          * `month` - month
+        required: true
+      - in: query
+        name: payment_method_id
+        schema:
+          type: string
+          format: uuid
+          nullable: true
+      tags:
+      - reports
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesReportOut'
+          description: ''
+  /api/v1/reports/stock:
+    get:
+      operationId: reports_stock
+      parameters:
+      - in: query
+        name: as_of
+        schema:
+          type: string
+          format: date
+        description: End of that day; default now
+      - in: query
+        name: branch_id
+        schema:
+          type: string
+          format: uuid
+          nullable: true
+        description: 'Default: all yours'
+      - in: query
+        name: category_id
+        schema:
+          type: string
+          format: uuid
+          nullable: true
+      tags:
+      - reports
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockReportOut'
+          description: ''
   /api/v1/roles:
     get:
       operationId: roles_list
@@ -7782,6 +7878,16 @@ components:
       required:
       - next
       - results
+    ExpiryStatusEnum:
+      enum:
+      - expired
+      - expiring
+      - ok
+      type: string
+      description: |-
+        * `expired` - expired
+        * `expiring` - expiring
+        * `ok` - ok
     FailedPaymentOut:
       type: object
       properties:
@@ -9047,6 +9153,25 @@ components:
       required:
       - amount
       - method
+    MismatchOut:
+      type: object
+      properties:
+        variant:
+          $ref: '#/components/schemas/DashboardVariant'
+        sold:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,11}(?:\.\d{0,3})?$
+          description: Base quantity on the bills
+        stock_out:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,11}(?:\.\d{0,3})?$
+          description: Base quantity the stock ledger moved
+      required:
+      - sold
+      - stock_out
+      - variant
     ModeEnum:
       enum:
       - dry_run
@@ -11650,6 +11775,109 @@ components:
           nullable: true
       required:
       - lines
+    SalesChecks:
+      type: object
+      properties:
+        stock_matches_sales:
+          type: boolean
+          description: The bills and the stock ledger agree for the range (M7, D-101)
+        mismatches:
+          type: array
+          items:
+            $ref: '#/components/schemas/MismatchOut'
+      required:
+      - mismatches
+      - stock_matches_sales
+    SalesReportOut:
+      type: object
+      properties:
+        scope:
+          $ref: '#/components/schemas/ScopeEnum'
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/SalesRow'
+        totals:
+          $ref: '#/components/schemas/SalesTotals'
+        checks:
+          allOf:
+          - $ref: '#/components/schemas/SalesChecks'
+          nullable: true
+          description: Null for own-scope reports
+      required:
+      - checks
+      - rows
+      - scope
+      - totals
+    SalesRow:
+      type: object
+      properties:
+        period:
+          type: string
+          format: date
+          description: The day, the Monday of the week, or the 1st
+        bills:
+          type: integer
+        sales_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        discount_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        tax_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        returns_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        net_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+      required:
+      - bills
+      - discount_total
+      - net_total
+      - period
+      - returns_total
+      - sales_total
+      - tax_total
+    SalesTotals:
+      type: object
+      properties:
+        bills:
+          type: integer
+        sales_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        discount_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        tax_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        returns_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        net_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+      required:
+      - bills
+      - discount_total
+      - net_total
+      - returns_total
+      - sales_total
+      - tax_total
     ScaleBarcode:
       type: object
       description: 'D-046: one weighing-scale EAN-13 format per shop.'
@@ -12194,6 +12422,49 @@ components:
       - default_settings
       - id
       - name
+    StockItem:
+      type: object
+      properties:
+        variant:
+          $ref: '#/components/schemas/DashboardVariant'
+        quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,11}(?:\.\d{0,3})?$
+        avg_cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          nullable: true
+          description: product.cost.view
+        stock_value:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          nullable: true
+          description: product.cost.view
+        expiry_status:
+          nullable: true
+          description: |-
+            Of the earliest batch with stock; null for items without expiry
+
+            * `expired` - expired
+            * `expiring` - expiring
+            * `ok` - ok
+          oneOf:
+          - $ref: '#/components/schemas/ExpiryStatusEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        earliest_expiry:
+          type: string
+          format: date
+          nullable: true
+      required:
+      - avg_cost
+      - earliest_expiry
+      - expiry_status
+      - quantity
+      - stock_value
+      - variant
     StockLookupOut:
       type: object
       properties:
@@ -12223,6 +12494,26 @@ components:
         * `block` - block
         * `warn_allow` - warn_allow
         * `allow` - allow
+    StockReportOut:
+      type: object
+      properties:
+        as_of:
+          type: string
+          format: date
+          nullable: true
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/StockItem'
+        total_value:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          nullable: true
+      required:
+      - as_of
+      - items
+      - total_value
     SupplierIn:
       type: object
       properties:

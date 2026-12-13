@@ -1377,6 +1377,17 @@ A record of the choices that shape the system, with the reasons, so they are not
 
 ---
 
+## D-101: Sales and stock reports, and the sales-stock reconciliation
+**Status:** Accepted (Ragib, B2-07). Builds on D-034, D-066, D-089 and D-100.
+
+**Decision:**
+- **`reports.sales`** groups completed sales (held and voided left out) by business day, by week (starting Monday) or by month, all in the shop's time zone (D-066), for at most a year at a time. A period is given as its first day. `returns_total` is 0 and `net_total` equals `sales_total` until B1-09. Filters: branch (default all of the member's), cashier, and payment method (sales with a payment in that method). Without `sale.view_all` the report covers only the member's own sales (`scope = own`, D-100).
+- **Reconciliation** (M7 exit criterion), in `checks` of `reports.sales` for whole-branch reports: per stocked item, the base quantity on the bills completed in the range (combos as their components by today's definition, services left out), less bills voided in the range, must equal what the stock ledger moved for sales and voids in the range. `stock_matches_sales` is true when they agree; `mismatches` lists the items that don't. Own-scope reports have no checks (one cashier's bills cannot match a branch's stock).
+- **`reports.stock`** lists each item's quantity at the member's branches (or one), now or at the end of `as_of` from the ledger, with today's weighted-average cost and value (`product.cost.view` only), and the expiry status of its earliest batch with stock: `expired`, `expiring` (within the shop's `expiry_warning_days`) or `ok`; null for items without expiry. The value at `as_of` uses today's average cost.
+- The queries live in the owning apps (`sales.selectors.sales_by_period`, `sold_base_quantities`; `inventory.selectors.stock_report`, `sale_movement_quantities`); `reports.selectors.reconcile` compares them (D-034).
+
+---
+
 ## Open items (not yet decided)
 
 Tracked in `REQUIREMENTS.md`, section 11, and in `PLAN.md`, section 3. Still open: the accountant's confirmation of the VAT model (gate G8, before M2: D-026, D-047, D-054, D-060), and the result of the real-printer test in final testing (M14, D-059).

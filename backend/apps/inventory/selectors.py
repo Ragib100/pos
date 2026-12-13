@@ -1,7 +1,7 @@
 """Read queries of the inventory app, for other apps and views."""
 
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 from uuid import UUID
@@ -12,6 +12,7 @@ from apps.catalog.selectors import min_stocks
 from apps.inventory.models import StockBatch, StockLevel, StockMovement
 
 ZERO = Decimal("0")
+CENT = Decimal("0.01")
 
 
 def on_hand_by_variant(branch_id: UUID, variant_ids: list[UUID]) -> dict[UUID, Decimal]:
@@ -198,3 +199,73 @@ def low_stock(branch_ids: list[UUID], limit: int = 20) -> list[LowStock]:
                 rows.append(LowStock(branch_id, variant_id, quantity, minimum))
     rows.sort(key=lambda r: (r.quantity - r.min_stock, str(r.variant_id)))
     return rows[:limit]
+
+
+# ---- Stock report and reconciliation (B2-07, FR-RP-06, D-101) ---------------------------------
+
+
+@dataclass(frozen=True)
+class StockRow:
+    variant_id: UUID
+    quantity: Decimal
+    avg_cost: Decimal  # weighted over the item's batches and branches, today's
+    earliest_expiry: date | None  # of the batches that hold stock today
+
+
+def stock_report(
+    branch_ids: list[UUID], variant_ids: Any = None, as_of_end: datetime | None = None
+) -> list[StockRow]:
+    """Stock per item at these branches: today's, or at `as_of_end` from the ledger (the
+    movements before it, rule 5). The cost is today's average either way."""
+    levels = StockLevel.objects.filter(branch_id__in=branch_ids)
+    if variant_ids is not None:
+        levels = levels.filter(variant_id__in=variant_ids)
+    cost: dict[UUID, list[Decimal]] = {}
+    expiry: dict[UUID, date] = {}
+    today_qty: dict[UUID, Decimal] = {}
+    for level in levels.select_related("batch"):
+        pair = cost.setdefault(level.variant_id, [ZERO, ZERO])
+        if level.quantity_on_hand > 0:
+            pair[0] += level.quantity_on_hand * level.avg_cost
+            pair[1] += level.quantity_on_hand
+            if level.batch is not None and level.batch.expiry_date is not None:
+                known = expiry.get(level.variant_id)
+                if known is None or level.batch.expiry_date < known:
+                    expiry[level.variant_id] = level.batch.expiry_date
+        today_qty[level.variant_id] = today_qty.get(level.variant_id, ZERO) + level.quantity_on_hand
+    quantities = today_qty
+    if as_of_end is not None:
+        moves = StockMovement.objects.filter(branch_id__in=branch_ids, created_at__lt=as_of_end)
+        if variant_ids is not None:
+            moves = moves.filter(variant_id__in=variant_ids)
+        quantities = dict(
+            moves.values("variant_id")
+            .annotate(q=Sum("quantity_delta"))
+            .values_list("variant_id", "q")
+        )
+    rows = []
+    for variant_id in sorted(set(quantities) | set(today_qty), key=str):
+        value, held = cost.get(variant_id, [ZERO, ZERO])
+        average = (value / held).quantize(CENT) if held > 0 else ZERO
+        rows.append(
+            StockRow(variant_id, quantities.get(variant_id, ZERO), average, expiry.get(variant_id))
+        )
+    return rows
+
+
+def sale_movement_quantities(
+    branch_ids: list[UUID], start: datetime, end: datetime
+) -> dict[UUID, Decimal]:
+    """Base quantity per variant that sales took in [start, end), less what voids put back."""
+    rows = (
+        StockMovement.objects.filter(
+            branch_id__in=branch_ids,
+            reference_type__in=("sale", "sale_void"),
+            created_at__gte=start,
+            created_at__lt=end,
+        )
+        .values("variant_id")
+        .annotate(q=Sum("quantity_delta"))
+        .values_list("variant_id", "q")
+    )
+    return {variant_id: -quantity for variant_id, quantity in rows if quantity}
