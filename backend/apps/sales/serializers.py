@@ -336,3 +336,138 @@ class SaleQuery(serializers.Serializer):
     mine = serializers.BooleanField(required=False, default=False, help_text="Only my sales")
     date_from = serializers.DateField(required=False, help_text="Sale day, shop time zone")
     date_to = serializers.DateField(required=False)
+
+
+# Receipts (B1-06) -------------------------------------------------------------------------------
+
+
+class TemplateQuery(serializers.Serializer):
+    branch_id = serializers.UUIDField(required=False, allow_null=True, help_text="Empty: shop")
+
+
+class TemplateIn(serializers.Serializer):
+    branch_id = serializers.UUIDField(required=False, allow_null=True, help_text="Empty: shop")
+    paper_width = serializers.ChoiceField(choices=["58", "80"])
+    language = serializers.ChoiceField(choices=["en"], help_text="English only for now (D-040)")
+    header_text = serializers.CharField(max_length=500, required=False, allow_blank=True)
+    footer_text = serializers.CharField(max_length=500, required=False, allow_blank=True)
+    show_qr = serializers.BooleanField(required=False)
+    layout = serializers.JSONField(required=False)
+
+
+class TemplateOut(serializers.Serializer):
+    level = serializers.ChoiceField(
+        choices=["branch", "shop", "default"], help_text="Where the values come from"
+    )
+    branch_id = serializers.UUIDField(allow_null=True)
+    paper_width = serializers.CharField()
+    language = serializers.CharField()
+    header_text = serializers.CharField()
+    footer_text = serializers.CharField()
+    show_qr = serializers.BooleanField()
+    logo_url = serializers.CharField(allow_null=True)
+    layout = serializers.JSONField()
+
+
+class LogoIn(serializers.Serializer):
+    file = serializers.FileField()
+    branch_id = serializers.UUIDField(required=False, allow_null=True)
+
+
+class LogoOut(serializers.Serializer):
+    logo_url = serializers.CharField()
+
+
+class ReceiptQuery(serializers.Serializer):
+    lang = serializers.ChoiceField(choices=["en"], required=False, default="en")
+
+
+class ReceiptParty(serializers.Serializer):
+    name = serializers.CharField()
+    name_bn = serializers.CharField()
+    bin_number = serializers.CharField()
+    phone = serializers.CharField()
+    email = serializers.CharField()
+    address = serializers.CharField()
+
+
+class ReceiptShop(ReceiptParty):
+    vat_regime = serializers.CharField()
+
+
+class ReceiptTemplateOut(serializers.Serializer):
+    paper_width = serializers.CharField()
+    header_text = serializers.CharField()
+    footer_text = serializers.CharField()
+    show_qr = serializers.BooleanField()
+    logo_url = serializers.CharField(allow_null=True)
+    layout = serializers.JSONField()
+
+
+class ReceiptLine(serializers.Serializer):
+    name = serializers.CharField()
+    name_bn = serializers.CharField()
+    quantity = serializers.DecimalField(**QTY)
+    unit = serializers.CharField()
+    unit_price = serializers.DecimalField(**MONEY)
+    discount = serializers.DecimalField(**MONEY)
+    sd_amount = serializers.DecimalField(**MONEY)
+    tax_rate_percent = serializers.DecimalField(**PERCENT)
+    tax_amount = serializers.DecimalField(**MONEY)
+    line_total = serializers.DecimalField(**MONEY)
+
+
+class ReceiptTotals(serializers.Serializer):
+    subtotal = serializers.DecimalField(**MONEY)
+    discount_total = serializers.DecimalField(**MONEY)
+    sd_total = serializers.DecimalField(**MONEY)
+    tax_total = serializers.DecimalField(**MONEY)
+    service_charge = serializers.DecimalField(**MONEY)
+    grand_total = serializers.DecimalField(**MONEY)
+    paid_total = serializers.DecimalField(**MONEY)
+    due_amount = serializers.DecimalField(**MONEY)
+
+
+class ReceiptTax(serializers.Serializer):
+    rate = serializers.DecimalField(**PERCENT)
+    taxable = serializers.DecimalField(**MONEY)
+    tax = serializers.DecimalField(**MONEY)
+
+
+class ReceiptPayment(serializers.Serializer):
+    method = serializers.CharField()
+    amount = serializers.DecimalField(**MONEY)
+    tendered = serializers.DecimalField(**MONEY, allow_null=True)
+    transaction_ref = serializers.CharField()
+
+
+class ReceiptCustomer(serializers.Serializer):
+    name = serializers.CharField()
+    phone = serializers.CharField()
+
+
+class ReceiptOut(serializers.Serializer):
+    shop = ReceiptShop()
+    branch = ReceiptParty()
+    buyer = BuyerOut(allow_null=True)
+    template = ReceiptTemplateOut()
+    bill_no = serializers.CharField()
+    status = serializers.CharField(help_text="A voided sale prints marked as void")
+    sold_at = serializers.DateTimeField(help_text="In the shop's time zone")
+    cashier_name = serializers.CharField()
+    register_name = serializers.CharField()
+    customer = ReceiptCustomer(allow_null=True)
+    lines = ReceiptLine(many=True)
+    totals = ReceiptTotals()
+    sd_total = serializers.DecimalField(**MONEY)
+    tax_breakdown = ReceiptTax(many=True)
+    payments = ReceiptPayment(many=True)
+    change_given = serializers.DecimalField(**MONEY)
+    qr_payload = serializers.CharField(allow_null=True, help_text="Null when the QR is off")
+    is_duplicate = serializers.BooleanField(help_text="True once the receipt was printed before")
+    print_count = serializers.IntegerField()
+
+
+class PrintedOut(serializers.Serializer):
+    print_count = serializers.IntegerField()
+    is_duplicate = serializers.BooleanField()

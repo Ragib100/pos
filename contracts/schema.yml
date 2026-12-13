@@ -4084,6 +4084,76 @@ paths:
               schema:
                 $ref: '#/components/schemas/PROut'
           description: ''
+  /api/v1/receipt-templates:
+    get:
+      operationId: receipt_templates_get
+      parameters:
+      - in: query
+        name: branch_id
+        schema:
+          type: string
+          format: uuid
+          nullable: true
+        description: 'Empty: shop'
+      tags:
+      - receipts
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TemplateOut'
+          description: ''
+    put:
+      operationId: receipt_templates_put
+      tags:
+      - receipts
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TemplateIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TemplateIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TemplateIn'
+        required: true
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TemplateOut'
+          description: ''
+  /api/v1/receipt-templates/logo:
+    put:
+      operationId: receipt_templates_logo
+      tags:
+      - receipts
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/LogoIn'
+        required: true
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LogoOut'
+          description: ''
   /api/v1/registers:
     get:
       operationId: registers_list
@@ -4590,6 +4660,59 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/SaleOut'
+          description: ''
+  /api/v1/sales/{sale_id}/receipt:
+    get:
+      operationId: receipts_get
+      parameters:
+      - in: query
+        name: lang
+        schema:
+          enum:
+          - en
+          type: string
+          default: en
+          minLength: 1
+        description: '* `en` - en'
+      - in: path
+        name: sale_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - receipts
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReceiptOut'
+          description: ''
+  /api/v1/sales/{sale_id}/receipt/printed:
+    post:
+      operationId: receipts_printed
+      parameters:
+      - in: path
+        name: sale_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - receipts
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PrintedOut'
           description: ''
   /api/v1/sales/{sale_id}/void:
     post:
@@ -8280,6 +8403,16 @@ components:
       required:
       - next
       - results
+    LevelEnum:
+      enum:
+      - branch
+      - shop
+      - default
+      type: string
+      description: |-
+        * `branch` - branch
+        * `shop` - shop
+        * `default` - default
     LevelOut:
       type: object
       properties:
@@ -8362,6 +8495,25 @@ components:
       - memberships
       - needs_context
       - user
+    LogoIn:
+      type: object
+      properties:
+        file:
+          type: string
+          format: uri
+        branch_id:
+          type: string
+          format: uuid
+          nullable: true
+      required:
+      - file
+    LogoOut:
+      type: object
+      properties:
+        logo_url:
+          type: string
+      required:
+      - logo_url
     LookupBatchOut:
       type: object
       properties:
@@ -9353,6 +9505,14 @@ components:
           type: string
           nullable: true
           description: Cursor for more
+    PaperWidthEnum:
+      enum:
+      - '58'
+      - '80'
+      type: string
+      description: |-
+        * `58` - 58
+        * `80` - 80
     PatchedAttributeIn:
       type: object
       properties:
@@ -10195,6 +10355,16 @@ components:
         * `group` - group
         * `branch` - branch
         * `default` - default
+    PrintedOut:
+      type: object
+      properties:
+        print_count:
+          type: integer
+        is_duplicate:
+          type: boolean
+      required:
+      - is_duplicate
+      - print_count
     ProductCreate:
       type: object
       properties:
@@ -10444,6 +10614,298 @@ components:
           maxLength: 500
       required:
       - reason
+    ReceiptCustomer:
+      type: object
+      properties:
+        name:
+          type: string
+        phone:
+          type: string
+      required:
+      - name
+      - phone
+    ReceiptLine:
+      type: object
+      properties:
+        name:
+          type: string
+        name_bn:
+          type: string
+        quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,11}(?:\.\d{0,3})?$
+        unit:
+          type: string
+        unit_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        discount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        sd_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        tax_rate_percent:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,4})?$
+        tax_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        line_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+      required:
+      - discount
+      - line_total
+      - name
+      - name_bn
+      - quantity
+      - sd_amount
+      - tax_amount
+      - tax_rate_percent
+      - unit
+      - unit_price
+    ReceiptOut:
+      type: object
+      properties:
+        shop:
+          $ref: '#/components/schemas/ReceiptShop'
+        branch:
+          $ref: '#/components/schemas/ReceiptParty'
+        buyer:
+          allOf:
+          - $ref: '#/components/schemas/BuyerOut'
+          nullable: true
+        template:
+          $ref: '#/components/schemas/ReceiptTemplateOut'
+        bill_no:
+          type: string
+        status:
+          type: string
+          description: A voided sale prints marked as void
+        sold_at:
+          type: string
+          format: date-time
+          description: In the shop's time zone
+        cashier_name:
+          type: string
+        register_name:
+          type: string
+        customer:
+          allOf:
+          - $ref: '#/components/schemas/ReceiptCustomer'
+          nullable: true
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReceiptLine'
+        totals:
+          $ref: '#/components/schemas/ReceiptTotals'
+        sd_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        tax_breakdown:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReceiptTax'
+        payments:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReceiptPayment'
+        change_given:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        qr_payload:
+          type: string
+          nullable: true
+          description: Null when the QR is off
+        is_duplicate:
+          type: boolean
+          description: True once the receipt was printed before
+        print_count:
+          type: integer
+      required:
+      - bill_no
+      - branch
+      - buyer
+      - cashier_name
+      - change_given
+      - customer
+      - is_duplicate
+      - lines
+      - payments
+      - print_count
+      - qr_payload
+      - register_name
+      - sd_total
+      - shop
+      - sold_at
+      - status
+      - tax_breakdown
+      - template
+      - totals
+    ReceiptParty:
+      type: object
+      properties:
+        name:
+          type: string
+        name_bn:
+          type: string
+        bin_number:
+          type: string
+        phone:
+          type: string
+        email:
+          type: string
+        address:
+          type: string
+      required:
+      - address
+      - bin_number
+      - email
+      - name
+      - name_bn
+      - phone
+    ReceiptPayment:
+      type: object
+      properties:
+        method:
+          type: string
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        tendered:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          nullable: true
+        transaction_ref:
+          type: string
+      required:
+      - amount
+      - method
+      - tendered
+      - transaction_ref
+    ReceiptShop:
+      type: object
+      properties:
+        name:
+          type: string
+        name_bn:
+          type: string
+        bin_number:
+          type: string
+        phone:
+          type: string
+        email:
+          type: string
+        address:
+          type: string
+        vat_regime:
+          type: string
+      required:
+      - address
+      - bin_number
+      - email
+      - name
+      - name_bn
+      - phone
+      - vat_regime
+    ReceiptTax:
+      type: object
+      properties:
+        rate:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,4})?$
+        taxable:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        tax:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+      required:
+      - rate
+      - tax
+      - taxable
+    ReceiptTemplateOut:
+      type: object
+      properties:
+        paper_width:
+          type: string
+        header_text:
+          type: string
+        footer_text:
+          type: string
+        show_qr:
+          type: boolean
+        logo_url:
+          type: string
+          nullable: true
+        layout: {}
+      required:
+      - footer_text
+      - header_text
+      - layout
+      - logo_url
+      - paper_width
+      - show_qr
+    ReceiptTotals:
+      type: object
+      properties:
+        subtotal:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        discount_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        sd_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        tax_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        service_charge:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        grand_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        paid_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        due_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+      required:
+      - discount_total
+      - due_amount
+      - grand_total
+      - paid_total
+      - sd_total
+      - service_charge
+      - subtotal
+      - tax_total
     Ref:
       type: object
       properties:
@@ -11887,6 +12349,75 @@ components:
         * `reduced` - Reduced
         * `zero` - Zero-rated
         * `exempt` - Exempt
+    TemplateIn:
+      type: object
+      properties:
+        branch_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: 'Empty: shop'
+        paper_width:
+          $ref: '#/components/schemas/PaperWidthEnum'
+        language:
+          allOf:
+          - $ref: '#/components/schemas/LanguageEnum'
+          description: |-
+            English only for now (D-040)
+
+            * `en` - en
+        header_text:
+          type: string
+          maxLength: 500
+        footer_text:
+          type: string
+          maxLength: 500
+        show_qr:
+          type: boolean
+        layout: {}
+      required:
+      - language
+      - paper_width
+    TemplateOut:
+      type: object
+      properties:
+        level:
+          allOf:
+          - $ref: '#/components/schemas/LevelEnum'
+          description: |-
+            Where the values come from
+
+            * `branch` - branch
+            * `shop` - shop
+            * `default` - default
+        branch_id:
+          type: string
+          format: uuid
+          nullable: true
+        paper_width:
+          type: string
+        language:
+          type: string
+        header_text:
+          type: string
+        footer_text:
+          type: string
+        show_qr:
+          type: boolean
+        logo_url:
+          type: string
+          nullable: true
+        layout: {}
+      required:
+      - branch_id
+      - footer_text
+      - header_text
+      - language
+      - layout
+      - level
+      - logo_url
+      - paper_width
+      - show_qr
     TemporaryPasswordOut:
       type: object
       properties:

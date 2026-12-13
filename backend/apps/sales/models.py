@@ -322,3 +322,37 @@ class Expense(TenantModel):
             shop_index("branch", "-expense_date", name="expenses_shop_branch_idx"),
             shop_index("shift", name="expenses_shop_shift_idx"),
         ]
+
+
+class ReceiptTemplate(TenantModel):
+    """How receipts look, for the shop (`branch` empty) or one branch (DATA-DICTIONARY 9.3,
+    FR-S-08, D-040, D-099). A branch without its own template uses the shop's."""
+
+    branch = models.ForeignKey(
+        "accounts.Branch", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    paper_width = models.CharField(max_length=2, default="80")
+    language = models.CharField(max_length=4, default="en")
+    header_text = models.TextField(blank=True, default="")
+    footer_text = models.TextField(blank=True, default="")
+    logo_path = models.CharField(max_length=300, blank=True, default="")
+    show_qr = models.BooleanField(default=True)
+    layout = models.JSONField(default=dict, blank=True)
+
+    class Meta:
+        db_table = "receipt_templates"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["shop", "branch"],
+                nulls_distinct=False,
+                name="receipt_templates_one_per_level",
+            ),
+            models.CheckConstraint(
+                condition=Q(paper_width__in=["58", "80"]), name="receipt_templates_width_valid"
+            ),
+            models.CheckConstraint(
+                condition=Q(language__in=["en", "bn", "both"]),
+                name="receipt_templates_language_valid",
+            ),
+        ]
+        indexes = [shop_index("branch", name="receipt_templates_shop_idx")]
