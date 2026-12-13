@@ -14,8 +14,8 @@ from uuid import UUID
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
-from apps.accounts.selectors import shop_setting
-from apps.accounts.services import next_number
+from apps.accounts.selectors import is_owner, needs_approval, open_shift, shop_setting
+from apps.accounts.services import consume_approval, next_number
 from apps.audit.services import record
 from apps.catalog.selectors import StockVariant, stock_variants, unit_factor
 from apps.inventory import services as stock
@@ -28,6 +28,7 @@ from apps.purchasing.models import (
     PurchaseReturnItem,
     Supplier,
     SupplierLedger,
+    SupplierPayment,
 )
 
 CENT = Decimal("0.01")
@@ -463,10 +464,13 @@ def _returnable(receipt: GoodsReceipt) -> dict[tuple[UUID, UUID | None], Decimal
     return left
 
 
-def create_return(who: Who, branch_id: UUID, fields: dict[str, Any]) -> PurchaseReturn:
+def create_return(
+    who: Who, branch_id: UUID, fields: dict[str, Any], approval_id: UUID | None = None
+) -> PurchaseReturn:
     """`purchase_returns.create`: stock goes out (the shop's negative-stock policy applies) and
     the amount owed goes down, in one transaction. Quantities and costs are per base unit."""
     supplier = _active_supplier(fields["supplier_id"])
+    _approve(who, "purchase.manage", "purchase_return", branch_id, approval_id)  # D-097
     items: list[dict[str, Any]] = fields["items"]
     receipt = None
     if fields.get("goods_receipt_id"):
@@ -535,3 +539,102 @@ def create_return(who: Who, branch_id: UUID, fields: dict[str, Any]) -> Purchase
         {"return_no": purchase_return.return_no, "total": str(total)},
     )
     return purchase_return
+
+
+# ---- Supplier payments and approvals (B1-10; FR-PU-05, D-032, D-038, D-097) --------------------
+
+LATER_METHODS = ("credit", "gift_card", "loyalty", "store_credit")  # customer-side methods
+
+
+class ShiftRequired(Exception):
+    """A drawer payment needs the payer's open shift in that branch (`SHIFT_REQUIRED`)."""
+
+
+def payment_method(method_id: UUID) -> Any:
+    """An active payment method a supplier can be paid with. `payment_methods` belongs to
+    `sales`, a sibling app (D-034), so it is read through this table's foreign key, not
+    imported."""
+    model = SupplierPayment._meta.get_field("payment_method").related_model
+    method: Any = model._default_manager.filter(id=method_id, is_active=True).first()
+    if method is None or method.code in LATER_METHODS:
+        raise InvalidInput("payment_method_id", "Pay with cash, card, bank or mobile money.")
+    return method
+
+
+def _approve(who: Who, code: str, action: str, branch_id: UUID, approval_id: UUID | None) -> None:
+    """A manager's approval when the role holds `code` marked as needing one (D-083)."""
+    if needs_approval(who.membership_id, code):
+        consume_approval(approval_id, action, requested_by=who.user_id, branch_id=branch_id)
+
+
+def create_payment(
+    who: Who,
+    supplier: Supplier,
+    *,
+    branch_id: UUID,
+    client_request_id: str,
+    amount: Decimal,
+    payment_method_id: UUID,
+    reference: str = "",
+    from_drawer: bool = False,
+    approval_id: UUID | None = None,
+) -> tuple[SupplierPayment, bool]:
+    """`supplier_payments.create`, idempotent (D-032). Paying more than is owed needs a
+    `supplier_overpay` approval (owners excepted); otherwise a role whose `supplier.manage`
+    needs approval needs a `supplier_payment` one (D-097). From the drawer it is cash, tied to the
+    payer's open shift in that branch, and counts in its expected cash (D-038). Returns
+    (payment, created)."""
+    existing = SupplierPayment.objects.filter(client_request_id=client_request_id).first()
+    if existing is not None:
+        return existing, False
+    if amount <= 0:
+        raise InvalidInput("amount", "The amount must be more than zero.")
+    method = payment_method(payment_method_id)
+    shift_id = None
+    if from_drawer:
+        if method.code != "cash":
+            raise InvalidInput("payment_method_id", "Money from the drawer is cash.")
+        shift = open_shift(who.user_id)
+        if shift is None or shift.branch_id != branch_id:
+            raise ShiftRequired("Open a shift in this branch to pay from its drawer.")
+        shift_id = shift.id
+    supplier = Supplier.objects.select_for_update().get(id=supplier.id)
+    if amount > supplier.payable_balance:
+        if not is_owner(who.membership_id):
+            consume_approval(
+                approval_id,
+                "supplier_overpay",
+                requested_by=who.user_id,
+                branch_id=branch_id,
+                entity_id=supplier.id,
+            )
+    else:
+        _approve(who, "supplier.manage", "supplier_payment", branch_id, approval_id)
+    try:
+        with transaction.atomic():  # the unique key decides a race between two retries
+            payment = SupplierPayment.objects.create(
+                shop_id=who.shop_id,
+                supplier=supplier,
+                branch_id=branch_id,
+                shift_id=shift_id,
+                payment_method_id=method.id,
+                amount=amount,
+                reference=reference.strip(),
+                client_request_id=client_request_id,
+                paid_by_id=who.user_id,
+                paid_at=timezone.now(),
+            )
+    except IntegrityError:
+        again = SupplierPayment.objects.filter(client_request_id=client_request_id).first()
+        if again is None:
+            raise
+        return again, False
+    post_ledger(who, supplier.id, "payment", -amount, supplier_payment_id=payment.id)
+    _audit(
+        who,
+        "supplier_payment.create",
+        "supplier_payment",
+        payment.id,
+        {"supplier_id": str(supplier.id), "amount": str(amount), "from_drawer": from_drawer},
+    )
+    return payment, True

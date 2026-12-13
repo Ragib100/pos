@@ -2257,7 +2257,7 @@ export interface paths {
         };
         get: operations["supplier_payments_list"];
         put?: never;
-        post?: never;
+        post: operations["supplier_payments_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2473,9 +2473,12 @@ export interface components {
          *     * `stock_count` - stock_count
          *     * `cash_out` - cash_out
          *     * `payment_failed` - payment_failed
+         *     * `supplier_payment` - supplier_payment
+         *     * `supplier_overpay` - supplier_overpay
+         *     * `purchase_return` - purchase_return
          * @enum {string}
          */
-        ActionEnum: "discount_over_limit" | "void_sale" | "return" | "return_window" | "credit_limit" | "stock_adjustment" | "stock_count" | "cash_out" | "payment_failed";
+        ActionEnum: "discount_over_limit" | "void_sale" | "return" | "return_window" | "credit_limit" | "stock_adjustment" | "stock_count" | "cash_out" | "payment_failed" | "supplier_payment" | "supplier_overpay" | "purchase_return";
         /**
          * @description * `active` - Active
          *     * `inactive` - Inactive
@@ -3824,6 +3827,11 @@ export interface components {
             goods_receipt_id?: string | null;
             items: components["schemas"]["PRItemIn"][];
             reason?: string;
+            /**
+             * Format: uuid
+             * @description purchase_return, when your role needs it
+             */
+            approval_id?: string | null;
         };
         PRItemIn: {
             /** Format: uuid */
@@ -4861,6 +4869,37 @@ export interface components {
             /** @description Cursor of the next page, or null */
             next: string | null;
         };
+        SupplierPaymentCreatedOut: {
+            /** Format: uuid */
+            id: string;
+            /** Format: decimal */
+            amount: string;
+            /** Format: decimal */
+            payable_balance_after: string;
+        };
+        SupplierPaymentIn: {
+            client_request_id: string;
+            /** Format: decimal */
+            amount: string;
+            /** Format: uuid */
+            payment_method_id: string;
+            /**
+             * Format: uuid
+             * @description Default: yours
+             */
+            branch_id?: string | null;
+            reference?: string;
+            /**
+             * @description Cash from your open shift's drawer; counts in its expected cash (D-038)
+             * @default false
+             */
+            from_drawer: boolean;
+            /**
+             * Format: uuid
+             * @description supplier_overpay to pay more than owed; supplier_payment if your role needs it
+             */
+            approval_id?: string | null;
+        };
         SupplierPaymentOut: {
             /** Format: uuid */
             id: string;
@@ -5407,8 +5446,11 @@ export interface operations {
                  *     * `stock_count` - stock_count
                  *     * `cash_out` - cash_out
                  *     * `payment_failed` - payment_failed
+                 *     * `supplier_payment` - supplier_payment
+                 *     * `supplier_overpay` - supplier_overpay
+                 *     * `purchase_return` - purchase_return
                  */
-                action: "discount_over_limit" | "void_sale" | "return" | "return_window" | "credit_limit" | "stock_adjustment" | "stock_count" | "cash_out" | "payment_failed";
+                action: "discount_over_limit" | "void_sale" | "return" | "return_window" | "credit_limit" | "stock_adjustment" | "stock_count" | "cash_out" | "payment_failed" | "supplier_payment" | "supplier_overpay" | "purchase_return";
             };
             header?: never;
             path?: never;
@@ -9598,6 +9640,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SupplierPaymentOutCursorPage"];
+                };
+            };
+        };
+    };
+    supplier_payments_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                supplier_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupplierPaymentIn"];
+                "application/x-www-form-urlencoded": components["schemas"]["SupplierPaymentIn"];
+                "multipart/form-data": components["schemas"]["SupplierPaymentIn"];
+            };
+        };
+        responses: {
+            /** @description Repeated client_request_id */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierPaymentCreatedOut"];
+                };
+            };
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierPaymentCreatedOut"];
                 };
             };
         };

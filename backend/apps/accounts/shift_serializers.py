@@ -133,6 +133,9 @@ APPROVAL_ACTIONS = [
     "stock_count",
     "cash_out",
     "payment_failed",
+    "supplier_payment",
+    "supplier_overpay",
+    "purchase_return",
 ]
 
 

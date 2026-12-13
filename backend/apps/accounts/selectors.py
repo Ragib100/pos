@@ -124,6 +124,10 @@ def letterhead(shop_id: UUID, branch_id: UUID) -> dict[str, dict[str, str]]:
     }
 
 
+def is_owner(membership_id: UUID) -> bool:
+    return Membership.objects.filter(id=membership_id, role__is_owner=True).exists()
+
+
 def needs_approval(membership_id: UUID, code: str) -> bool:
     """Whether the member's role holds `code` marked as needing a manager's approval (D-083).
     Owners never need one. Needs the membership's shop in the context."""

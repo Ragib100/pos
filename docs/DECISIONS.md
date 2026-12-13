@@ -1327,6 +1327,21 @@ A record of the choices that shape the system, with the reasons, so they are not
 
 ---
 
+## D-097: Supplier payments and purchasing approvals
+**Status:** Accepted (Ragib, B1-10; the approval rules chosen by Ragib). Builds on D-032, D-038, D-083 and D-094.
+
+**Decision:**
+- **`supplier_payments.create`** is idempotent (D-032): a repeated `client_request_id` returns the first payment (200). The payment and its `payment` ledger entry (− amount) are written in one transaction, and the response gives the payable after it. Methods are the shop's active ones except the customer-side `credit`, `gift_card`, `loyalty` and `store_credit`. `branch_id` defaults to the session's and must be one the member works in.
+- **From the drawer:** cash only, tied to the payer's open shift in that branch (`SHIFT_REQUIRED` otherwise); it counts as `drawer_supplier_payments` in that shift's expected cash (D-038).
+- **Approvals** (new actions, approved by holders of the same code without the approval flag, owners always):
+  - `supplier_overpay`: paying a supplier more than the payable balance always needs a manager, except for owners. The approval names the supplier. The payable may then go below zero (a credit with the supplier).
+  - `supplier_payment`: any other payment, when the payer's role holds `supplier.manage` marked as needing approval (the D-083 pattern, like cash out).
+  - `purchase_return`: a purchase return, when the role holds `purchase.manage` marked as needing approval.
+  - The default roles do not mark these codes, so nothing changes until a shop does.
+- `payment_methods` belongs to `sales`, a sibling of `purchasing` (D-034), so purchasing reads it through `supplier_payments.payment_method`'s foreign key instead of importing it.
+
+---
+
 ## Open items (not yet decided)
 
 Tracked in `REQUIREMENTS.md`, section 11, and in `PLAN.md`, section 3. Still open: the accountant's confirmation of the VAT model (gate G8, before M2: D-026, D-047, D-054, D-060), and the result of the real-printer test in final testing (M14, D-059).

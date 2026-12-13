@@ -1107,7 +1107,7 @@ Companion to `ER-DIAGRAM.md`. For each of the **73 tables** it explains **why th
 | branch_id | uuid FK | Branch |
 | requested_by | uuid FK | User asking for approval |
 | approved_by | uuid FK | Manager who entered the PIN |
-| action | text | `discount_over_limit`, `void_sale`, `return`, `return_window`, `credit_limit`, `stock_adjustment`, `stock_count`, `cash_out`, `payment_failed` |
+| action | text | `discount_over_limit`, `void_sale`, `return`, `return_window`, `credit_limit`, `stock_adjustment`, `stock_count`, `cash_out`, `payment_failed`, `supplier_payment`, `supplier_overpay`, `purchase_return` (D-097) |
 | entity_type | text | Kind of record concerned (nullable) |
 | entity_id | uuid | ID of the record concerned (nullable) |
 | note | text | Reason given (nullable) |

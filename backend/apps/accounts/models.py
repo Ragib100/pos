@@ -364,6 +364,9 @@ class Approval(TenantModel):
         STOCK_COUNT = "stock_count", _("Stock count")
         CASH_OUT = "cash_out", _("Cash out of the drawer")
         PAYMENT_FAILED = "payment_failed", _("Mark a payment failed")
+        SUPPLIER_PAYMENT = "supplier_payment", _("Pay a supplier")
+        SUPPLIER_OVERPAY = "supplier_overpay", _("Pay a supplier more than is owed")
+        PURCHASE_RETURN = "purchase_return", _("Return goods to a supplier")
 
     branch = models.ForeignKey(Branch, on_delete=models.PROTECT, related_name="+")
     requested_by = models.ForeignKey(User, on_delete=models.PROTECT, related_name="+")
@@ -390,6 +393,9 @@ class Approval(TenantModel):
                         "stock_count",
                         "cash_out",
                         "payment_failed",
+                        "supplier_payment",
+                        "supplier_overpay",
+                        "purchase_return",
                     ]
                 ),
                 name="approvals_action_valid",

@@ -177,6 +177,9 @@ APPROVAL_CODES: dict[str, str] = {
     "stock_adjustment": "stock.adjust.approve",
     "stock_count": "stock.adjust.approve",
     "cash_out": "cash.move.approve",
+    "supplier_payment": "supplier.manage",
+    "supplier_overpay": "supplier.manage",
+    "purchase_return": "purchase.manage",
 }
 
 
