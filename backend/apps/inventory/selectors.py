@@ -175,3 +175,26 @@ def batch_owners(batch_ids: list[UUID]) -> dict[UUID, UUID]:
     """The variant each batch belongs to (B2-05: a sale line's chosen batch must be its item's).
     Unknown batches, other shops' included (RLS), are left out."""
     return dict(StockBatch.objects.filter(id__in=batch_ids).values_list("id", "variant_id"))
+
+
+@dataclass(frozen=True)
+class LowStock:
+    branch_id: UUID
+    variant_id: UUID
+    quantity: Decimal
+    min_stock: Decimal
+
+
+def low_stock(branch_ids: list[UUID], limit: int = 20) -> list[LowStock]:
+    """Items at or below their branch threshold (FR-I-02), lowest against the threshold first,
+    across the given branches (B1-07, the dashboard)."""
+    rows: list[LowStock] = []
+    for branch_id in branch_ids:
+        thresholds = min_stocks(branch_id)
+        totals = on_hand_by_variant(branch_id, list(thresholds))
+        for variant_id, minimum in thresholds.items():
+            quantity = totals.get(variant_id, ZERO)
+            if quantity <= minimum:
+                rows.append(LowStock(branch_id, variant_id, quantity, minimum))
+    rows.sort(key=lambda r: (r.quantity - r.min_stock, str(r.variant_id)))
+    return rows[:limit]

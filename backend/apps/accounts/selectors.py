@@ -469,3 +469,25 @@ def recently_alerted(notification_type: str, entity_id: UUID, since: datetime) -
     return Notification.objects.filter(
         notification_type=notification_type, entity_id=entity_id, created_at__gte=since
     ).exists()
+
+
+@dataclass(frozen=True)
+class OpenShiftRow:
+    id: UUID
+    branch_id: UUID
+    user_name: str
+    register_name: str
+    opened_at: datetime
+
+
+def open_shifts(branch_ids: list[UUID]) -> list[OpenShiftRow]:
+    """Shifts open now at these branches, oldest first (B1-07, the dashboard)."""
+    rows = (
+        Shift.objects.filter(status=Shift.Status.OPEN, branch_id__in=branch_ids)
+        .select_related("user", "register")
+        .order_by("opened_at")
+    )
+    return [
+        OpenShiftRow(s.id, s.branch_id, s.user.full_name, s.register.name, s.opened_at)
+        for s in rows
+    ]

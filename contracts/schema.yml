@@ -4289,6 +4289,35 @@ paths:
               schema:
                 $ref: '#/components/schemas/DeviceCodeOut'
           description: ''
+  /api/v1/reports/dashboard:
+    get:
+      operationId: reports_dashboard
+      parameters:
+      - in: query
+        name: branch_id
+        schema:
+          type: string
+          format: uuid
+          nullable: true
+        description: 'Default: all yours'
+      - in: query
+        name: date
+        schema:
+          type: string
+          format: date
+        description: 'Default: today, shop time zone'
+      tags:
+      - reports
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DashboardOut'
+          description: ''
   /api/v1/roles:
     get:
       operationId: roles_list
@@ -7413,6 +7442,85 @@ components:
       required:
       - id
       - name
+    DashboardOut:
+      type: object
+      properties:
+        date:
+          type: string
+          format: date
+        scope:
+          allOf:
+          - $ref: '#/components/schemas/ScopeEnum'
+          description: |-
+            own: only your sales (no sale.view_all)
+
+            * `all` - all
+            * `own` - own
+        sales_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        bills_count:
+          type: integer
+        average_bill:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        profit:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          nullable: true
+          description: Null without report.profit
+        sales_by_hour:
+          type: array
+          items:
+            $ref: '#/components/schemas/HourTotal'
+        payment_split:
+          type: array
+          items:
+            $ref: '#/components/schemas/MethodAmount'
+        low_stock:
+          type: array
+          items:
+            $ref: '#/components/schemas/LowStockRow'
+          description: Empty without stock.view
+        open_shifts:
+          type: array
+          items:
+            $ref: '#/components/schemas/OpenShiftOut'
+          description: Empty without shift.view_all
+      required:
+      - average_bill
+      - bills_count
+      - date
+      - low_stock
+      - open_shifts
+      - payment_split
+      - profit
+      - sales_by_hour
+      - sales_total
+      - scope
+    DashboardVariant:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        sku:
+          type: string
+        name:
+          type: string
+        product_name:
+          type: string
+        unit_code:
+          type: string
+      required:
+      - id
+      - name
+      - product_name
+      - sku
+      - unit_code
     DataTypeEnum:
       enum:
       - text
@@ -8206,6 +8314,19 @@ components:
       required:
       - database
       - status
+    HourTotal:
+      type: object
+      properties:
+        hour:
+          type: integer
+          description: 0 to 23, shop time zone
+        total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+      required:
+      - hour
+      - total
     ImageIn:
       type: object
       properties:
@@ -8663,6 +8784,27 @@ components:
       - allows_decimal
       - code
       - id
+    LowStockRow:
+      type: object
+      properties:
+        branch_id:
+          type: string
+          format: uuid
+        variant:
+          $ref: '#/components/schemas/DashboardVariant'
+        quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,11}(?:\.\d{0,3})?$
+        min_stock:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,11}(?:\.\d{0,3})?$
+      required:
+      - branch_id
+      - min_stock
+      - quantity
+      - variant
     LoyaltyAdjustIn:
       type: object
       properties:
@@ -8893,6 +9035,18 @@ components:
       - registers
       - role
       - shop
+    MethodAmount:
+      type: object
+      properties:
+        method:
+          type: string
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+      required:
+      - amount
+      - method
     ModeEnum:
       enum:
       - dry_run
@@ -9039,6 +9193,28 @@ components:
     NullEnum:
       enum:
       - null
+    OpenShiftOut:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        branch_id:
+          type: string
+          format: uuid
+        user:
+          type: string
+        register:
+          type: string
+        opened_at:
+          type: string
+          format: date-time
+      required:
+      - branch_id
+      - id
+      - opened_at
+      - register
+      - user
     OpeningIn:
       type: object
       properties:
@@ -11497,6 +11673,14 @@ components:
       - prefix
       - value_digits
       - value_type
+    ScopeEnum:
+      enum:
+      - all
+      - own
+      type: string
+      description: |-
+        * `all` - all
+        * `own` - own
     SetPinRequest:
       type: object
       properties:
