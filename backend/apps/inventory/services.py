@@ -696,3 +696,195 @@ def reverse_sale(who: Who, branch_id: UUID, sale_id: UUID) -> list[StockMovement
     if not changes:
         return []
     return post_changes(who, branch_id, "sale", VOID_REF, sale_id, changes, check_policy=False)
+
+
+# ---- Customer returns (B2-09): the stock side of `returns.create` (D-096) ---------------------
+
+RETURN_REF = "sale_return"
+GOOD, DAMAGED = "good", "damaged"
+
+
+@dataclass(frozen=True)
+class ReturnLine:
+    """One returned line. `line_ref` is the caller's key (the return item); `base_quantity` is in
+    base units of the sold variant (D-039); `batch_id` is the sale line's batch when it had one;
+    `condition` is `good` (back to sellable stock) or `damaged` (a loss)."""
+
+    line_ref: Any
+    variant_id: UUID
+    base_quantity: Decimal
+    condition: str
+    batch_id: UUID | None = None
+
+
+@dataclass(frozen=True)
+class ReturnedLine:
+    """What one line put back: per base unit of the sold variant, the cost it came back at (the
+    cost it left with, half up to the paisa), and the movements behind it."""
+
+    line_ref: Any
+    unit_cost: Decimal
+    allocations: list[Allocation]
+    damaged: bool
+
+
+def _returnable(sale_id: UUID) -> dict[UUID, list[list[Any]]]:
+    """Per variant, what the sale took and is still returnable: [batch, quantity left, cost] in
+    the order the sale took it, less what the sale's earlier returns put back."""
+    left: dict[UUID, list[list[Any]]] = {}
+    taken = StockMovement.objects.filter(reference_type=SALE_REF, reference_id=sale_id).order_by(
+        "created_at", "id"
+    )
+    for m in taken:
+        rows = left.setdefault(m.variant_id, [])
+        for row in rows:
+            if row[0] == m.batch_id and row[2] == m.unit_cost:
+                row[1] += -m.quantity_delta
+                break
+        else:
+            rows.append([m.batch_id, -m.quantity_delta, m.unit_cost])
+    for m in StockMovement.objects.filter(reference_type=RETURN_REF, reference_id=sale_id):
+        remaining = m.quantity_delta
+        for row in left.get(m.variant_id, []):
+            if row[0] == m.batch_id and row[2] == m.unit_cost and remaining > 0:
+                used = min(row[1], remaining)
+                row[1] -= used
+                remaining -= used
+    return left
+
+
+def post_return(
+    who: Who, branch_id: UUID, sale_id: UUID, lines: list[ReturnLine]
+) -> tuple[dict[Any, ReturnedLine], StockAdjustment | None]:
+    """Put a customer return's stock back, in the return's transaction (FR-R-01, FR-I-01).
+
+    Every item comes back into the batch and at the cost it left the sale with; a combo brings
+    back its components. Good items stay in sellable stock. Damaged items then go straight out
+    again through one posted `Damaged` adjustment, so they never become sellable and their loss
+    shows in the adjustments (M9 exit criterion). Return movements point at the sale
+    (`reference_type = sale_return`), so a batch never gets back more than the sale took from it,
+    across all the sale's returns; returns of one sale are serialized by a lock. Items without
+    stock (services) bring nothing back. Call it once per return (the caller is idempotent,
+    D-032). Raises InvalidInput when a line asks for more than the sale took. Returns (lines,
+    the loss adjustment or None)."""
+    if not connection.in_atomic_block:
+        raise RuntimeError("post_return must run inside the return's transaction.")
+    with connection.cursor() as cursor:  # one return of a sale at a time
+        cursor.execute(
+            "SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", [f"return:{sale_id}"]
+        )
+    sold = stock_variants({line.variant_id for line in lines})
+    combos = combo_components(v.id for v in sold.values() if v.is_combo)
+    parts = stock_variants({c for items in combos.values() for c, _ in items})
+    variants = {**sold, **parts}
+    available = _returnable(sale_id)
+
+    changes: list[StockChange] = []
+    owners: list[int] = []
+    for index, line in enumerate(lines):
+        where = f"lines[{index}]"
+        if line.base_quantity <= 0:
+            raise InvalidInput(f"{where}.base_quantity", "Must be above zero.")
+        if line.condition not in (GOOD, DAMAGED):
+            raise InvalidInput(f"{where}.condition", "Use good or damaged.")
+        variant = variants.get(line.variant_id)
+        if variant is None:
+            raise InvalidInput(f"{where}.variant_id", "Item not found in this shop.")
+        wanted: list[tuple[UUID, Decimal, UUID | None]]
+        if variant.is_combo:
+            wanted = [(c, line.base_quantity * q, None) for c, q in combos.get(variant.id, [])]
+        else:
+            wanted = [(variant.id, line.base_quantity, line.batch_id)]
+        for variant_id, quantity, batch_id in wanted:
+            if not variants[variant_id].track_stock:
+                continue
+            rows = available.get(variant_id, [])
+            if batch_id is not None:  # the sale line's own batch first
+                rows = sorted(rows, key=lambda r: r[0] != batch_id)
+            need = quantity
+            for row in rows:
+                if need <= 0:
+                    break
+                part = min(row[1], need)
+                if part <= 0:
+                    continue
+                row[1] -= part
+                need -= part
+                changes.append(StockChange(variant_id, part, row[0], row[2]))
+                owners.append(index)
+            if need > 0:
+                raise InvalidInput(f"{where}.base_quantity", "More than this sale took.")
+
+    movements = (
+        post_changes(who, branch_id, "return", RETURN_REF, sale_id, changes, check_policy=False)
+        if changes
+        else []
+    )
+    allocations: dict[int, list[Allocation]] = {}
+    for owner, movement in zip(owners, movements, strict=True):
+        allocations.setdefault(owner, []).append(
+            Allocation(
+                movement.variant_id, movement.batch_id, movement.quantity_delta, movement.unit_cost
+            )
+        )
+    out: dict[Any, ReturnedLine] = {}
+    for index, line in enumerate(lines):
+        back = allocations.get(index, [])
+        if back:
+            total = sum((a.quantity * a.unit_cost for a in back), Decimal("0"))
+            cost = (total / line.base_quantity).quantize(CENT, rounding=ROUND_HALF_UP)
+        else:
+            cost = variants[line.variant_id].cost_price
+        out[line.line_ref] = ReturnedLine(line.line_ref, cost, back, line.condition == DAMAGED)
+
+    damaged = [
+        a
+        for i, line in enumerate(lines)
+        if line.condition == DAMAGED
+        for a in allocations.get(i, [])
+    ]
+    adjustment = _damaged_loss(who, branch_id, sale_id, damaged) if damaged else None
+    return out, adjustment
+
+
+def _damaged_loss(
+    who: Who, branch_id: UUID, sale_id: UUID, damaged: list[Allocation]
+) -> StockAdjustment:
+    """One posted `Damaged` adjustment that takes the damaged returned items out again."""
+    reason = StockAdjustmentReason.objects.filter(name="Damaged").first()
+    if reason is None:  # a shop that deleted its default reasons
+        reason = StockAdjustmentReason.objects.create(
+            shop_id=who.shop_id, name="Damaged", name_bn="ক্ষতিগ্রস্ত"
+        )
+    adjustment = StockAdjustment.objects.create(
+        shop_id=who.shop_id,
+        branch_id=branch_id,
+        adjustment_no=next_number(branch_id, "adjustment").text,
+        adjustment_type=StockAdjustment.AdjustmentType.ADJUSTMENT,
+        reason=reason,
+        status=StockAdjustment.Status.POSTED,
+        note=f"Damaged items returned from sale {sale_id}",
+        created_by_id=who.user_id,
+        posted_at=timezone.now(),
+    )
+    StockAdjustmentItem.objects.bulk_create(
+        StockAdjustmentItem(
+            shop_id=who.shop_id,
+            adjustment=adjustment,
+            variant_id=a.variant_id,
+            batch_id=a.batch_id,
+            quantity_delta=-a.quantity,
+        )
+        for a in damaged
+    )
+    post_changes(
+        who,
+        branch_id,
+        StockMovement.MovementType.ADJUSTMENT,
+        "stock_adjustment",
+        adjustment.id,
+        [StockChange(a.variant_id, -a.quantity, a.batch_id) for a in damaged],
+        check_policy=False,
+    )
+    _audit(who, "stock.return_damaged", "stock_adjustment", adjustment.id, {"items": len(damaged)})
+    return adjustment
