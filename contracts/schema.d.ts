@@ -1800,6 +1800,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reports/sales": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["reports_sales"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/stock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["reports_stock"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/roles": {
         parameters: {
             query?: never;
@@ -3209,6 +3241,13 @@ export interface components {
             /** @description Cursor of the next page, or null */
             next: string | null;
         };
+        /**
+         * @description * `expired` - expired
+         *     * `expiring` - expiring
+         *     * `ok` - ok
+         * @enum {string}
+         */
+        ExpiryStatusEnum: "expired" | "expiring" | "ok";
         FailedPaymentOut: {
             /** Format: uuid */
             id: string;
@@ -3767,6 +3806,19 @@ export interface components {
             method: string;
             /** Format: decimal */
             amount: string;
+        };
+        MismatchOut: {
+            variant: components["schemas"]["DashboardVariant"];
+            /**
+             * Format: decimal
+             * @description Base quantity on the bills
+             */
+            sold: string;
+            /**
+             * Format: decimal
+             * @description Base quantity the stock ledger moved
+             */
+            stock_out: string;
         };
         /**
          * @description * `dry_run` - Check only
@@ -4877,6 +4929,49 @@ export interface components {
             /** Format: uuid */
             approval_id?: string | null;
         };
+        SalesChecks: {
+            /** @description The bills and the stock ledger agree for the range (M7, D-101) */
+            stock_matches_sales: boolean;
+            mismatches: components["schemas"]["MismatchOut"][];
+        };
+        SalesReportOut: {
+            scope: components["schemas"]["ScopeEnum"];
+            rows: components["schemas"]["SalesRow"][];
+            totals: components["schemas"]["SalesTotals"];
+            /** @description Null for own-scope reports */
+            checks: components["schemas"]["SalesChecks"] | null;
+        };
+        SalesRow: {
+            /**
+             * Format: date
+             * @description The day, the Monday of the week, or the 1st
+             */
+            period: string;
+            bills: number;
+            /** Format: decimal */
+            sales_total: string;
+            /** Format: decimal */
+            discount_total: string;
+            /** Format: decimal */
+            tax_total: string;
+            /** Format: decimal */
+            returns_total: string;
+            /** Format: decimal */
+            net_total: string;
+        };
+        SalesTotals: {
+            bills: number;
+            /** Format: decimal */
+            sales_total: string;
+            /** Format: decimal */
+            discount_total: string;
+            /** Format: decimal */
+            tax_total: string;
+            /** Format: decimal */
+            returns_total: string;
+            /** Format: decimal */
+            net_total: string;
+        };
         /** @description D-046: one weighing-scale EAN-13 format per shop. */
         ScaleBarcode: {
             /** @description Two digits, not 20 */
@@ -5093,6 +5188,31 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        StockItem: {
+            variant: components["schemas"]["DashboardVariant"];
+            /** Format: decimal */
+            quantity: string;
+            /**
+             * Format: decimal
+             * @description product.cost.view
+             */
+            avg_cost: string | null;
+            /**
+             * Format: decimal
+             * @description product.cost.view
+             */
+            stock_value: string | null;
+            /**
+             * @description Of the earliest batch with stock; null for items without expiry
+             *
+             *     * `expired` - expired
+             *     * `expiring` - expiring
+             *     * `ok` - ok
+             */
+            expiry_status: (components["schemas"]["ExpiryStatusEnum"] | components["schemas"]["NullEnum"]) | null;
+            /** Format: date */
+            earliest_expiry: string | null;
+        };
         StockLookupOut: {
             /** Format: uuid */
             variant_id: string;
@@ -5108,6 +5228,13 @@ export interface components {
          * @enum {string}
          */
         StockPolicyEnum: "block" | "warn_allow" | "allow";
+        StockReportOut: {
+            /** Format: date */
+            as_of: string | null;
+            items: components["schemas"]["StockItem"][];
+            /** Format: decimal */
+            total_value: string | null;
+        };
         SupplierIn: {
             name: string;
             contact_person?: string;
@@ -9121,6 +9248,63 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DashboardOut"];
+                };
+            };
+        };
+    };
+    reports_sales: {
+        parameters: {
+            query: {
+                /** @description Default: all yours */
+                branch_id?: string | null;
+                cashier_id?: string | null;
+                date_from: string;
+                date_to: string;
+                /**
+                 * @description * `day` - day
+                 *     * `week` - week
+                 *     * `month` - month
+                 */
+                group_by: "day" | "week" | "month";
+                payment_method_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReportOut"];
+                };
+            };
+        };
+    };
+    reports_stock: {
+        parameters: {
+            query?: {
+                /** @description End of that day; default now */
+                as_of?: string;
+                /** @description Default: all yours */
+                branch_id?: string | null;
+                category_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockReportOut"];
                 };
             };
         };
