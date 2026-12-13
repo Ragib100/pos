@@ -1366,6 +1366,17 @@ A record of the choices that shape the system, with the reasons, so they are not
 
 ---
 
+## D-100: The dashboard's figures and who sees them
+**Status:** Accepted (Ragib, B1-07). Builds on D-034, D-038, D-082 and D-090.
+
+**Decision:**
+- **`reports.dashboard`** covers one day in the shop's time zone (default today), for one branch or all the member's branches. It counts completed sales (and partially or fully returned ones); held and voided bills do not count. Returns are not taken off until B1-09.
+- **Figures:** `sales_total` (sum of grand totals), `bills_count`, `average_bill` (total / bills, half up to the paisa), `profit` = the lines' amounts without VAT and SD, less their cost (`cost_snapshot x quantity`, rule 7); the service charge and the VAT rounding difference are left out. `sales_by_hour` has all 24 hours (shop time), `payment_split` the money received per method (failed payments left out), `low_stock` the items at or below their branch threshold, lowest against it first (at most 20), and `open_shifts` the shifts open now.
+- **Scope by role** (REQUIREMENTS 3.3, D-082): without `sale.view_all` the figures are the member's own sales (`scope = own`); without `report.profit` `profit` is null (M7 exit criterion: a cashier cannot see profit); without `stock.view` no low stock; without `shift.view_all` no open shifts.
+- Each figure is read by the app that owns the data (`sales.selectors.day_summary`, `inventory.selectors.low_stock`, `accounts.selectors.open_shifts`); `reports` only combines them (D-034).
+
+---
+
 ## Open items (not yet decided)
 
 Tracked in `REQUIREMENTS.md`, section 11, and in `PLAN.md`, section 3. Still open: the accountant's confirmation of the VAT model (gate G8, before M2: D-026, D-047, D-054, D-060), and the result of the real-printer test in final testing (M14, D-059).

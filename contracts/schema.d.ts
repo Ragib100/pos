@@ -1784,6 +1784,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reports/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["reports_dashboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/roles": {
         parameters: {
             query?: never;
@@ -3042,6 +3058,41 @@ export interface components {
             id: string;
             name: string;
         };
+        DashboardOut: {
+            /** Format: date */
+            date: string;
+            /**
+             * @description own: only your sales (no sale.view_all)
+             *
+             *     * `all` - all
+             *     * `own` - own
+             */
+            scope: components["schemas"]["ScopeEnum"];
+            /** Format: decimal */
+            sales_total: string;
+            bills_count: number;
+            /** Format: decimal */
+            average_bill: string;
+            /**
+             * Format: decimal
+             * @description Null without report.profit
+             */
+            profit: string | null;
+            sales_by_hour: components["schemas"]["HourTotal"][];
+            payment_split: components["schemas"]["MethodAmount"][];
+            /** @description Empty without stock.view */
+            low_stock: components["schemas"]["LowStockRow"][];
+            /** @description Empty without shift.view_all */
+            open_shifts: components["schemas"]["OpenShiftOut"][];
+        };
+        DashboardVariant: {
+            /** Format: uuid */
+            id: string;
+            sku: string;
+            name: string;
+            product_name: string;
+            unit_code: string;
+        };
         /**
          * @description * `text` - Text
          *     * `number` - Number
@@ -3382,6 +3433,12 @@ export interface components {
             status: string;
             database: string;
         };
+        HourTotal: {
+            /** @description 0 to 23, shop time zone */
+            hour: number;
+            /** Format: decimal */
+            total: string;
+        };
         ImageIn: {
             /**
              * Format: uri
@@ -3601,6 +3658,15 @@ export interface components {
             code: string;
             allows_decimal: boolean;
         };
+        LowStockRow: {
+            /** Format: uuid */
+            branch_id: string;
+            variant: components["schemas"]["DashboardVariant"];
+            /** Format: decimal */
+            quantity: string;
+            /** Format: decimal */
+            min_stock: string;
+        };
         LoyaltyAdjustIn: {
             points_delta: number;
             reason: string;
@@ -3697,6 +3763,11 @@ export interface components {
             branches: components["schemas"]["_IdName"][];
             registers: components["schemas"]["_RegisterRef"][];
         };
+        MethodAmount: {
+            method: string;
+            /** Format: decimal */
+            amount: string;
+        };
         /**
          * @description * `dry_run` - Check only
          *     * `apply` - Import
@@ -3762,6 +3833,16 @@ export interface components {
         };
         /** @enum {unknown} */
         NullEnum: null;
+        OpenShiftOut: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            branch_id: string;
+            user: string;
+            register: string;
+            /** Format: date-time */
+            opened_at: string;
+        };
         OpeningIn: {
             client_request_id: string;
             /**
@@ -4804,6 +4885,12 @@ export interface components {
             value_type: components["schemas"]["ValueTypeEnum"];
             value_digits: number;
         };
+        /**
+         * @description * `all` - all
+         *     * `own` - own
+         * @enum {string}
+         */
+        ScopeEnum: "all" | "own";
         SetPinRequest: {
             current_password: string;
             /** @description 4 to 6 digits */
@@ -9010,6 +9097,30 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DeviceCodeOut"];
+                };
+            };
+        };
+    };
+    reports_dashboard: {
+        parameters: {
+            query?: {
+                /** @description Default: all yours */
+                branch_id?: string | null;
+                /** @description Default: today, shop time zone */
+                date?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardOut"];
                 };
             };
         };

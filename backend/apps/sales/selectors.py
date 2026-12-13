@@ -1,12 +1,14 @@
 """Read queries of the sales app, for other apps and views."""
 
-from decimal import Decimal
+from datetime import datetime, tzinfo
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 from uuid import UUID
 
-from django.db.models import Count, Q, Sum
+from django.db.models import Count, DecimalField, F, Q, Sum
+from django.db.models.functions import ExtractHour
 
-from apps.sales.models import Expense, Payment, Sale
+from apps.sales.models import Expense, Payment, Sale, SaleItem
 
 ZERO = Decimal("0.00")
 _SOLD = ~Q(status=Sale.Status.HELD)
@@ -55,4 +57,56 @@ def shift_totals(shift_id: UUID) -> dict[str, Any]:
         "pending_payments": payments.filter(
             verification_status=Payment.Verification.PENDING
         ).count(),
+    }
+
+
+# ---- The day's figures (B1-07, `reports.dashboard`, FR-RP-01, D-100) ---------------------------
+
+COUNTED = (Sale.Status.COMPLETED, Sale.Status.PARTIALLY_RETURNED, Sale.Status.RETURNED)
+CENT = Decimal("0.01")
+
+
+def day_summary(
+    branch_ids: list[UUID],
+    start: datetime,
+    end: datetime,
+    tz: tzinfo,
+    cashier_id: UUID | None = None,
+) -> dict[str, Any]:
+    """Sales completed in [start, end) at these branches (optionally one cashier's): the total,
+    the bills, the profit, the total per hour of the day (in `tz`) and the money per payment
+    method. Voided and held bills do not count; returns are not taken off yet (B1-09)."""
+    sales = Sale.objects.filter(
+        branch_id__in=branch_ids, status__in=COUNTED, sold_at__gte=start, sold_at__lt=end
+    )
+    if cashier_id is not None:
+        sales = sales.filter(cashier_id=cashier_id)
+    totals = sales.aggregate(total=Sum("grand_total"), bills=Count("id"))
+    hours = {
+        row["hour"]: row["total"]
+        for row in sales.annotate(hour=ExtractHour("sold_at", tzinfo=tz))
+        .values("hour")
+        .annotate(total=Sum("grand_total"))
+    }
+    split = (
+        Payment.objects.filter(sale__in=sales, direction=Payment.Direction.IN)
+        .exclude(verification_status=Payment.Verification.FAILED)
+        .values("payment_method__code")
+        .annotate(amount=Sum("amount"))
+        .order_by("payment_method__code")
+    )
+    margin = SaleItem.objects.filter(sale__in=sales).aggregate(
+        revenue=Sum(F("line_total") - F("tax_amount") - F("sd_amount")),
+        cost=Sum(F("cost_snapshot") * F("quantity"), output_field=DecimalField()),
+    )
+    revenue = margin["revenue"] or ZERO
+    cost = (margin["cost"] or ZERO).quantize(CENT, rounding=ROUND_HALF_UP)
+    return {
+        "sales_total": totals["total"] or ZERO,
+        "bills_count": totals["bills"],
+        "profit": revenue - cost,
+        "sales_by_hour": [{"hour": h, "total": hours.get(h, ZERO)} for h in range(24)],
+        "payment_split": [
+            {"method": row["payment_method__code"], "amount": row["amount"]} for row in split
+        ],
     }

@@ -293,6 +293,8 @@ Built in M6 by B1-06 (D-099): `receipt_templates.get` and `put` also return `lev
 | `reports.sales` | GET `/reports/sales` | `report.sales` | query: `group_by*` ({day, week, month}), `date_from*`, `date_to*`, `branch_id`, `cashier_id`, `payment_method_id` | `{rows [ {period, bills, sales_total, discount_total, tax_total, returns_total, net_total} ], totals}` | |
 | `reports.stock` | GET `/reports/stock` | `report.stock` | query: `branch_id`, `category_id`, `as_of` | `{items [ {variant, quantity, avg_cost, stock_value, expiry_status} ], total_value}` (cost and value need `product.cost.view`) | |
 
+Built in M7 by B1-07 (D-100): `reports.dashboard` also returns `scope` ({all, own}); `profit` is null without `report.profit`; `low_stock` rows are `{branch_id, variant, quantity, min_stock}` (empty without `stock.view`); `open_shifts` rows are `{id, branch_id, user, register, opened_at}` (empty without `shift.view_all`); `sales_by_hour` has all 24 hours in the shop's time zone.
+
 ### 4.11 Customers, credit and loyalty (M8, B1-08 and B2-08; `customer_groups` operations in B1-02)
 
 Standard resource operations:
