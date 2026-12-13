@@ -1315,6 +1315,18 @@ A record of the choices that shape the system, with the reasons, so they are not
 
 ---
 
+## D-096: The stock side of a customer return
+**Status:** Accepted (Ragib, B2-09). Builds on D-039, D-048, D-089.
+
+**Decision:**
+- **`inventory.services.post_return(who, branch_id, sale_id, lines)`** is what `returns.create` (B1-09) calls inside the return's transaction, once per return. Each `ReturnLine` carries the caller's `line_ref`, the sold `variant_id`, `base_quantity` (base units, D-039), `condition` (`good` or `damaged`) and the sale line's `batch_id` when it had one. It returns, per line, the cost per base unit the items came back at (half up to the paisa) and the movements, plus the loss adjustment when any item was damaged.
+- **Where items go:** every item comes back into the batch and at the cost it left the sale with (the sale line's batch first, then the batches in the order the sale took them), so the weighted average is restored rather than reset. A combo brings back its components (by today's combo definition); items without stock bring nothing back. The return may be made at another branch; stock comes back where the return is made.
+- **Damaged items** come back and go straight out again in one posted adjustment with the reason `Damaged` (created if the shop deleted it), numbered like other adjustments. They never become sellable stock, and the loss shows in the adjustments (M9 exit criterion).
+- **Limits:** return movements use `reference_type = sale_return` with the **sale's** id, so all returns of a sale are found from the sale. A batch never gets back more than the sale took from it, across all returns of the sale (`VALIDATION_ERROR` otherwise). Returns of one sale are serialized by a transaction-scoped advisory lock, so parallel returns cannot both pass the limit. `post_return` has no once-only check of its own: `returns.create` is idempotent (D-032).
+- No API operation: B1-09 publishes `returns.*`.
+
+---
+
 ## Open items (not yet decided)
 
 Tracked in `REQUIREMENTS.md`, section 11, and in `PLAN.md`, section 3. Still open: the accountant's confirmation of the VAT model (gate G8, before M2: D-026, D-047, D-054, D-060), and the result of the real-printer test in final testing (M14, D-059).

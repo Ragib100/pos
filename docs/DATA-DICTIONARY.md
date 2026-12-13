@@ -398,7 +398,7 @@ Companion to `ER-DIAGRAM.md`. For each of the **73 tables** it explains **why th
 | movement_type | text | `sale`, `return`, `purchase`, `purchase_return`, `adjustment`, `transfer_out`, `transfer_in`, `count_correction`, `opening` |
 | quantity_delta | numeric | Signed change (negative = stock out) |
 | unit_cost | numeric | Cost per unit at the time |
-| reference_type | text | Source document type, e.g. `sale`, `sale_void` (a void putting stock back, D-089), `stock_adjustment`, `stock_count`, `goods_receipt` |
+| reference_type | text | Source document type, e.g. `sale`, `sale_void` (a void putting stock back, D-089), `sale_return` (a customer return; `reference_id` is the sale's id, D-096), `stock_adjustment`, `stock_count`, `goods_receipt`, `purchase_return` |
 | reference_id | uuid | Source document ID |
 | created_by | uuid FK | User who caused the movement |
 | created_at | timestamptz | When it happened |
