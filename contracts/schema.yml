@@ -1995,6 +1995,251 @@ paths:
                 items:
                   $ref: '#/components/schemas/CustomerLookupOut'
           description: ''
+  /api/v1/expense-categories:
+    get:
+      operationId: expense_categories_list
+      parameters:
+      - in: query
+        name: page
+        schema:
+          type: integer
+        description: Page number, from 1
+      - in: query
+        name: page_size
+        schema:
+          type: integer
+        description: Rows per page (default 50, at most 200)
+      tags:
+      - expenses
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExpenseCategoryOutPage'
+          description: ''
+    post:
+      operationId: expense_categories_create
+      tags:
+      - expenses
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExpenseCategoryIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ExpenseCategoryIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ExpenseCategoryIn'
+        required: true
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExpenseCategoryOut'
+          description: ''
+  /api/v1/expense-categories/{category_id}:
+    patch:
+      operationId: expense_categories_update
+      parameters:
+      - in: path
+        name: category_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - expenses
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedExpenseCategoryPatch'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedExpenseCategoryPatch'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedExpenseCategoryPatch'
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExpenseCategoryOut'
+          description: ''
+    delete:
+      operationId: expense_categories_delete
+      parameters:
+      - in: path
+        name: category_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - expenses
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/expenses:
+    get:
+      operationId: expenses_list
+      parameters:
+      - in: query
+        name: branch_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: cursor
+        schema:
+          type: string
+        description: The `next` value of the previous page
+      - in: query
+        name: date_from
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: date_to
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: expense_category_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: limit
+        schema:
+          type: integer
+        description: Rows per page (default 50, at most 200)
+      tags:
+      - expenses
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExpenseOutCursorPage'
+          description: ''
+    post:
+      operationId: expenses_create
+      tags:
+      - expenses
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExpenseIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ExpenseIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ExpenseIn'
+        required: true
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExpenseOut'
+          description: ''
+  /api/v1/expenses/{expense_id}:
+    get:
+      operationId: expenses_get
+      parameters:
+      - in: path
+        name: expense_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - expenses
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExpenseOut'
+          description: ''
+    patch:
+      operationId: expenses_update
+      parameters:
+      - in: path
+        name: expense_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - expenses
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedExpensePatch'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedExpensePatch'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedExpensePatch'
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExpenseOut'
+          description: ''
+    delete:
+      operationId: expenses_delete
+      parameters:
+      - in: path
+        name: expense_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - expenses
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '204':
+          description: No response body
   /api/v1/gift-cards:
     get:
       operationId: gift_cards_list
@@ -2285,6 +2530,28 @@ paths:
               schema:
                 $ref: '#/components/schemas/HealthReady'
           description: ''
+  /api/v1/jobs/{job_id}:
+    get:
+      operationId: jobs_get
+      parameters:
+      - in: path
+        name: job_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - jobs
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobOut'
+          description: ''
   /api/v1/labels:
     get:
       operationId: labels_data
@@ -2564,6 +2831,102 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/notifications:
+    get:
+      operationId: notifications_list
+      parameters:
+      - in: query
+        name: cursor
+        schema:
+          type: string
+        description: The `next` value of the previous page
+      - in: query
+        name: is_read
+        schema:
+          type: boolean
+          nullable: true
+      - in: query
+        name: limit
+        schema:
+          type: integer
+        description: Rows per page (default 50, at most 200)
+      - in: query
+        name: notification_type
+        schema:
+          enum:
+          - low_stock
+          - expiry
+          - due_overdue
+          - shift_difference
+          - system
+          type: string
+          minLength: 1
+        description: |-
+          * `low_stock` - low_stock
+          * `expiry` - expiry
+          * `due_overdue` - due_overdue
+          * `shift_difference` - shift_difference
+          * `system` - system
+      tags:
+      - notifications
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationOutCursorPage'
+          description: ''
+  /api/v1/notifications/{notification_id}/read:
+    post:
+      operationId: notifications_read
+      parameters:
+      - in: path
+        name: notification_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - notifications
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReadOut'
+          description: ''
+  /api/v1/notifications/read-all:
+    post:
+      operationId: notifications_read_all
+      tags:
+      - notifications
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/notifications/unread-count:
+    get:
+      operationId: notifications_unread_count
+      tags:
+      - notifications
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnreadCountOut'
+          description: ''
   /api/v1/payment-methods:
     get:
       operationId: payment_methods_list
@@ -6887,6 +7250,140 @@ components:
       required:
       - next
       - results
+    ExpenseCategoryIn:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 100
+        name_bn:
+          type: string
+          maxLength: 100
+      required:
+      - name
+    ExpenseCategoryOut:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        name_bn:
+          type: string
+      required:
+      - id
+      - name
+      - name_bn
+    ExpenseCategoryOutPage:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExpenseCategoryOut'
+        count:
+          type: integer
+        next:
+          type: integer
+          nullable: true
+          description: Next page number, or null
+      required:
+      - count
+      - next
+      - results
+    ExpenseIn:
+      type: object
+      properties:
+        branch_id:
+          type: string
+          format: uuid
+        expense_category_id:
+          type: string
+          format: uuid
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        expense_date:
+          type: string
+          format: date
+        payment_method_id:
+          type: string
+          format: uuid
+        from_drawer:
+          type: boolean
+          default: false
+          description: Cash from your open shift's drawer; counts in its expected
+            cash (D-038)
+        note:
+          type: string
+          maxLength: 1000
+      required:
+      - amount
+      - branch_id
+      - expense_category_id
+      - expense_date
+      - payment_method_id
+    ExpenseOut:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        branch:
+          $ref: '#/components/schemas/Ref'
+        category:
+          $ref: '#/components/schemas/Ref'
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        expense_date:
+          type: string
+          format: date
+        payment_method:
+          type: string
+          description: The method's code
+        from_drawer:
+          type: boolean
+        shift_id:
+          type: string
+          format: uuid
+          nullable: true
+        note:
+          type: string
+        created_by:
+          $ref: '#/components/schemas/Ref'
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - amount
+      - branch
+      - category
+      - created_at
+      - created_by
+      - expense_date
+      - from_drawer
+      - id
+      - note
+      - payment_method
+      - shift_id
+    ExpenseOutCursorPage:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExpenseOut'
+        next:
+          type: string
+          nullable: true
+          description: Cursor of the next page, or null
+      required:
+      - next
+      - results
     FailedPaymentOut:
       type: object
       properties:
@@ -7483,6 +7980,42 @@ components:
       required:
       - errors
       - rows_total
+    JobOut:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          type: string
+          description: shop_export or product_import
+        status:
+          type: string
+          description: queued, running, done or failed
+        progress:
+          type: integer
+        result_url:
+          type: string
+          nullable: true
+          description: Short-lived signed URL
+        errors:
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        finished_at:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - created_at
+      - errors
+      - finished_at
+      - id
+      - progress
+      - result_url
+      - status
+      - type
     LabelOut:
       type: object
       properties:
@@ -8128,6 +8661,62 @@ components:
       required:
       - next
       - results
+    NotificationOut:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        notification_type:
+          type: string
+        title:
+          type: string
+        message:
+          type: string
+        branch_id:
+          type: string
+          format: uuid
+          nullable: true
+        entity_type:
+          type: string
+        entity_id:
+          type: string
+          format: uuid
+          nullable: true
+        is_read:
+          type: boolean
+        read_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - branch_id
+      - created_at
+      - entity_id
+      - entity_type
+      - id
+      - is_read
+      - message
+      - notification_type
+      - read_at
+      - title
+    NotificationOutCursorPage:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/NotificationOut'
+        next:
+          type: string
+          nullable: true
+          description: Cursor of the next page, or null
+      required:
+      - next
+      - results
     NullEnum:
       enum:
       - null
@@ -8713,6 +9302,39 @@ components:
           pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
         status:
           $ref: '#/components/schemas/ActiveInactiveStatusEnum'
+    PatchedExpenseCategoryPatch:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 100
+        name_bn:
+          type: string
+          maxLength: 100
+    PatchedExpensePatch:
+      type: object
+      properties:
+        branch_id:
+          type: string
+          format: uuid
+        expense_category_id:
+          type: string
+          format: uuid
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        expense_date:
+          type: string
+          format: date
+        payment_method_id:
+          type: string
+          format: uuid
+        from_drawer:
+          type: boolean
+        note:
+          type: string
+          maxLength: 1000
     PatchedGiftCardPatch:
       type: object
       properties:
@@ -8908,6 +9530,16 @@ components:
           maximum: 60
           minimum: 1
           description: How long a manager's approval stays usable (D-083)
+        due_alert_days:
+          type: integer
+          maximum: 365
+          minimum: 1
+          description: Days before an unpaid customer due raises an alert
+        cash_difference_alert:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          description: A shift closing further off than this many taka raises an alert
     PatchedShopTypeUpdate:
       type: object
       properties:
@@ -9578,6 +10210,18 @@ components:
       - id
       - name
       - sku
+    ReadOut:
+      type: object
+      properties:
+        is_read:
+          type: boolean
+        read_at:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - is_read
+      - read_at
     ReasonIn:
       type: object
       properties:
@@ -10681,6 +11325,16 @@ components:
           maximum: 60
           minimum: 1
           description: How long a manager's approval stays usable (D-083)
+        due_alert_days:
+          type: integer
+          maximum: 365
+          minimum: 1
+          description: Days before an unpaid customer due raises an alert
+        cash_difference_alert:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          description: A shift closing further off than this many taka raises an alert
       required:
       - approval_minutes
       - digits
@@ -11107,6 +11761,13 @@ components:
       required:
       - code
       - id
+    UnreadCountOut:
+      type: object
+      properties:
+        count:
+          type: integer
+      required:
+      - count
     UserOut:
       type: object
       properties:

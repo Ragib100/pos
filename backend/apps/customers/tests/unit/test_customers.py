@@ -165,3 +165,32 @@ class AnonymizeTests(CustomerTestCase):
     def test_another_shop_sees_no_customers(self) -> None:
         self.use_shops(self.shop_b)
         self.assertOnlyShops("customers")
+
+
+@tag("unit")
+class OverdueAlertTests(CustomerTestCase):
+    def setUp(self) -> None:
+        super().setUp()
+        from apps.accounts.models import Membership, Role
+
+        role = Role.objects.create(shop_id=self.shop_a.id, name="Owner", is_owner=True)
+        Membership.objects.create(shop_id=self.shop_a.id, user=self.user, role=role)
+        services.post_balance(self.who, self.rahim.id, DUE, "credit_sale", D("250"))
+
+    def test_alert_once_a_week_after_the_set_days(self) -> None:
+        from unittest.mock import patch
+
+        from apps.accounts.models import Notification
+        from apps.customers.tasks import alert_overdue_dues
+
+        today = shop_today(self.shop_a.id)
+        self.assertEqual(alert_overdue_dues(self.shop_a.id), 0)  # owed today: not overdue
+        with patch("apps.customers.tasks.shop_today", return_value=today + timedelta(days=31)):
+            self.assertEqual(alert_overdue_dues(self.shop_a.id), 1)
+            self.assertEqual(alert_overdue_dues(self.shop_a.id), 0)  # not again this week
+        alert = Notification.objects.get()
+        self.assertEqual(
+            (alert.notification_type, alert.entity_id, alert.user_id),
+            ("due_overdue", self.rahim.id, self.user.id),
+        )
+        self.assertIn("250", alert.title)

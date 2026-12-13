@@ -36,7 +36,14 @@ from apps.inventory.services import Conflict as StockConflict
 from apps.inventory.services import OutOfStock
 from apps.sales import bill, services
 from apps.sales import serializers as s
-from apps.sales.models import Payment, PaymentMethod, Sale, SaleItem
+from apps.sales.models import (
+    Expense,
+    ExpenseCategory,
+    Payment,
+    PaymentMethod,
+    Sale,
+    SaleItem,
+)
 
 TAGS = ["sales"]
 UNPROCESSABLE = status.HTTP_422_UNPROCESSABLE_ENTITY
@@ -522,3 +529,167 @@ class CustomerSalesView(APIView):
         paginator = _BySoldAt()
         page = paginator.paginate_queryset(rows, request, view=self) or []
         return paginator.get_paginated_response([sale_summary(row) for row in page])
+
+
+# ---- Expenses (API.md 4.15, B1-12) ---------------------------------------------------------------
+
+
+def _spender(request: Request) -> services.Spender:
+    return services.Spender(
+        request.user.id, request.shop_id, request.auth.branch_id, client_ip(request)
+    )
+
+
+def _allowed_branch(request: Request, branch_id: UUID) -> None:
+    if branch_id not in allowed_branch_ids(request.auth.membership_id):
+        raise serializers.ValidationError({"branch_id": ["You do not work in this branch."]})
+
+
+@extend_schema(tags=["expenses"])
+class ExpenseCategoriesView(APIView):
+    permission_classes = [RequirePermission.of("expense.manage")]
+
+    @extend_schema(
+        operation_id="expense_categories_list",
+        parameters=PAGE_PARAMS,
+        responses={200: paged(s.ExpenseCategoryOut, cursor=False)},
+    )
+    def get(self, request: Request) -> Response:
+        paginator = SmallListPagination()
+        rows = ExpenseCategory.objects.order_by("name", "id")
+        page = paginator.paginate_queryset(rows, request, view=self) or []
+        return paginator.get_paginated_response(s.ExpenseCategoryOut(page, many=True).data)
+
+    @extend_schema(
+        operation_id="expense_categories_create",
+        request=s.ExpenseCategoryIn,
+        responses={201: s.ExpenseCategoryOut},
+    )
+    def post(self, request: Request) -> Response:
+        data = _valid(s.ExpenseCategoryIn, request.data)
+        with _errors():
+            category = services.save_expense_category(request.shop_id, None, data)
+        return Response(s.ExpenseCategoryOut(category).data, status=status.HTTP_201_CREATED)
+
+
+@extend_schema(tags=["expenses"])
+class ExpenseCategoryView(APIView):
+    permission_classes = [RequirePermission.of("expense.manage")]
+
+    def _category(self, category_id: UUID) -> ExpenseCategory:
+        category = ExpenseCategory.objects.filter(id=category_id).first()
+        if category is None:
+            raise ApiError("NOT_FOUND", "Not found.", status.HTTP_404_NOT_FOUND)
+        return category
+
+    @extend_schema(
+        operation_id="expense_categories_update",
+        request=s.ExpenseCategoryPatch,
+        responses={200: s.ExpenseCategoryOut},
+    )
+    def patch(self, request: Request, category_id: UUID) -> Response:
+        category = self._category(category_id)
+        data = _valid(s.ExpenseCategoryPatch, request.data)
+        with _errors():
+            category = services.save_expense_category(request.shop_id, category, data)
+        return Response(s.ExpenseCategoryOut(category).data)
+
+    @extend_schema(operation_id="expense_categories_delete", responses={204: None})
+    def delete(self, request: Request, category_id: UUID) -> Response:
+        with _errors():
+            services.delete_expense_category(self._category(category_id))
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+def _expenses(request: Request) -> Any:
+    return Expense.objects.filter(
+        branch_id__in=allowed_branch_ids(request.auth.membership_id)
+    ).select_related("branch", "expense_category", "payment_method", "created_by")
+
+
+def _expense_out(e: Expense) -> dict[str, Any]:
+    data = {
+        "id": e.id,
+        "branch": _ref(e.branch),
+        "category": _ref(e.expense_category),
+        "amount": e.amount,
+        "expense_date": e.expense_date,
+        "payment_method": e.payment_method.code,
+        "from_drawer": e.shift_id is not None,
+        "shift_id": e.shift_id,
+        "note": e.note,
+        "created_by": _ref(e.created_by, "full_name"),
+        "created_at": e.created_at,
+    }
+    return dict(s.ExpenseOut(data).data)
+
+
+class _ByExpenseDate(NewestFirstCursorPagination):
+    ordering = ("-expense_date", "-created_at", "-id")
+
+
+@extend_schema(tags=["expenses"])
+class ExpensesView(APIView):
+    permission_classes = [RequirePermission.of("expense.manage")]
+
+    @extend_schema(
+        operation_id="expenses_list",
+        parameters=[s.ExpenseQuery, *CURSOR_PARAMS],
+        responses={200: paged(s.ExpenseOut)},
+    )
+    def get(self, request: Request) -> Response:
+        query = _valid(s.ExpenseQuery, request.query_params)
+        rows = _expenses(request)
+        for key in ("branch_id", "expense_category_id"):
+            if query.get(key):
+                rows = rows.filter(**{key: query[key]})
+        if query.get("date_from"):
+            rows = rows.filter(expense_date__gte=query["date_from"])
+        if query.get("date_to"):
+            rows = rows.filter(expense_date__lte=query["date_to"])
+        paginator = _ByExpenseDate()
+        page = paginator.paginate_queryset(rows, request, view=self) or []
+        return paginator.get_paginated_response([_expense_out(e) for e in page])
+
+    @extend_schema(
+        operation_id="expenses_create", request=s.ExpenseIn, responses={201: s.ExpenseOut}
+    )
+    def post(self, request: Request) -> Response:
+        data = _valid(s.ExpenseIn, request.data)
+        _allowed_branch(request, data["branch_id"])
+        with _errors():
+            expense = services.create_expense(_spender(request), data)
+        return Response(_expense_out(_expenses(request).get(id=expense.id)), status=201)
+
+
+@extend_schema(tags=["expenses"])
+class ExpenseView(APIView):
+    permission_classes = [RequirePermission.of("expense.manage")]
+
+    def _expense(self, request: Request, expense_id: UUID) -> Expense:
+        expense = _expenses(request).filter(id=expense_id).first()
+        if expense is None:
+            raise ApiError("NOT_FOUND", "Not found.", status.HTTP_404_NOT_FOUND)
+        return expense
+
+    @extend_schema(operation_id="expenses_get", responses={200: s.ExpenseOut})
+    def get(self, request: Request, expense_id: UUID) -> Response:
+        return Response(_expense_out(self._expense(request, expense_id)))
+
+    @extend_schema(
+        operation_id="expenses_update", request=s.ExpensePatch, responses={200: s.ExpenseOut}
+    )
+    def patch(self, request: Request, expense_id: UUID) -> Response:
+        expense = self._expense(request, expense_id)
+        data = _valid(s.ExpensePatch, request.data)
+        if "branch_id" in data:
+            _allowed_branch(request, data["branch_id"])
+        with _errors():
+            services.update_expense(_spender(request), expense, data)
+        return Response(_expense_out(self._expense(request, expense_id)))
+
+    @extend_schema(operation_id="expenses_delete", responses={204: None})
+    def delete(self, request: Request, expense_id: UUID) -> Response:
+        with _errors():
+            services.delete_expense(_spender(request), self._expense(request, expense_id))
+        return Response(status=status.HTTP_204_NO_CONTENT)

@@ -1,6 +1,8 @@
 # Development database (D-044, D-078). Use the Makefile: `make env`, `make up`, `make migrate`, `make run`.
 # Docker runs only PostgreSQL; Django runs on your machine with uv (`make run`).
 # Values come from backend/.env (make env creates it from backend/.env.example).
+#   redis    Redis 7, the broker for Celery background jobs (B1-12, D-035); `make worker` runs
+#            the worker and its schedule on your machine.
 #   db       PostgreSQL 17. On first start, postgres/init-roles.sh creates the migration role,
 #            the limited app role and pos_auth (CLAUDE.md rule 3, D-031).
 #   backend  optional: Django in a container (profile "backend", `make up-backend`), for anyone
@@ -29,6 +31,16 @@ services:
       test: ["CMD-SHELL", "pg_isready -U postgres -d $${POSTGRES_DB}"]
       interval: 5s
       timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
       retries: 10
 
   backend:

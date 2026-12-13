@@ -2,7 +2,7 @@
 
 from decimal import Decimal
 
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, tag
 
 from apps.sales.bill import BillError, Discount, LineIn, Tax, compute, round_bill_vat
 
@@ -16,6 +16,7 @@ def line(price: str, qty: str = "1", tax: Tax = EXCL_15, discount: Discount | No
     return LineIn(D(price), D(qty), tax, discount)
 
 
+@tag("unit")
 class RoundingTests(SimpleTestCase):
     def test_half_up_to_a_whole_taka(self) -> None:
         for raw, rounded in (
@@ -28,6 +29,7 @@ class RoundingTests(SimpleTestCase):
             self.assertEqual(round_bill_vat(D(raw)), D(rounded), raw)
 
 
+@tag("unit")
 class ExclusiveTests(SimpleTestCase):
     def test_worked_example_exclusive(self) -> None:
         """D-090 example 1: two VAT-exclusive lines; the bill's VAT is rounded once and the
@@ -55,6 +57,7 @@ class ExclusiveTests(SimpleTestCase):
         )
 
 
+@tag("unit")
 class InclusiveTests(SimpleTestCase):
     def test_worked_example_inclusive(self) -> None:
         """D-090 example 2: MRP goods. The customer pays the shelf price; the VAT inside it is
@@ -79,6 +82,7 @@ class InclusiveTests(SimpleTestCase):
         self.assertEqual((bill.tax_total, bill.grand_total), (D("15.00"), D("112.06")))
 
 
+@tag("unit")
 class DiscountTests(SimpleTestCase):
     def test_discounts_reduce_the_vat_base(self) -> None:
         bill = compute([line("200.00", discount=Discount("percent", D("10")))])
@@ -124,6 +128,7 @@ class DiscountTests(SimpleTestCase):
             compute([line("10.00")], bill_discount=Discount("percent", D("101")))
 
 
+@tag("unit")
 class RegimeAndServiceTests(SimpleTestCase):
     def test_no_vat_for_turnover_tax_and_exempt_shops(self) -> None:
         bill = compute([line("100.00"), line("100.00", tax=INCL_15)], charge_vat=False)

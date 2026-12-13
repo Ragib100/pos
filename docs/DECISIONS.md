@@ -1296,6 +1296,25 @@ A record of the choices that shape the system, with the reasons, so they are not
 
 ---
 
+## D-095: Celery jobs, staff alerts and expenses
+**Status:** Accepted (Ragib, B1-12). Builds on D-034, D-035, D-036, D-038, D-054 and D-076.
+
+**Decision:**
+- **Celery with Redis** (`config/celery.py`): Redis is the broker, no task results are stored (a job writes its state to `background_jobs`), tasks are acknowledged late. Locally `make up` starts Redis next to PostgreSQL and `make worker` runs the worker with its schedule (beat); on Render a background worker and Render Key Value (D-076). `CELERY_TASK_ALWAYS_EAGER=true` runs tasks inside the caller (a machine without Redis); the test runner always does.
+- **Tasks set the shop context themselves:** `apps.core.tasks.for_each_shop` runs work once per active shop, each in its own transaction with only that shop visible, and logs and skips a shop that fails.
+- **Alerts** are `notifications` rows, one per recipient, written through `accounts.services.notify` by the app that owns the data (D-034). Recipients (`accounts.selectors.alert_recipients`): active members who hold `notification.view` and the code that guards the data, owners always, limited to the branch when the alert is about one.
+  - **Overdue dues** (`customers.tasks.due_overdue_alerts`, daily 09:00 Dhaka): a customer whose oldest unpaid due is at least the new shop setting `due_alert_days` (default 30) old; code `customer.view`; the same customer at most once a week.
+  - **Shift cash difference** (`accounts.tasks.shift_difference_alert`): queued when a shift closes (after the close is saved), when the difference is larger than the new shop setting `cash_difference_alert` (taka, default 0, so any difference); code `shift.view_all`, the shift's branch. If Redis is down the close still succeeds and only the alert is lost (ARCHITECTURE failure row 10).
+  - The expiry and low-stock jobs belong to `inventory` (B2-12) and use the same helpers.
+- **`background_jobs`** (accounts) and `jobs.get`: `accounts.services.create_job`, `job_progress`, `finish_job(result_path)` and `fail_job(errors)` are what `shop.export` and large imports use; the result is a storage path under the shop's id, returned as a signed URL (D-036).
+- **Session clean-up** (`accounts.tasks.purge_old_sessions`, daily): `auth_sessions` rows that expired or were revoked more than 90 days ago are deleted (D-054).
+- **Expenses** (`sales`): categories have unique names and cannot be deleted while used. An expense `from_drawer` must be cash and is tied to the recorder's open shift in that branch (`SHIFT_REQUIRED` otherwise); it counts as `drawer_expenses` in that shift's expected cash and is never also a cash movement (D-038). Once that shift is closed the expense cannot be changed or deleted (its Z-report is frozen). Creating, changing and deleting expenses is audited.
+- The two new settings are optional in the settings schema, so clients that send the whole set keep working.
+- **CI runs Redis** next to PostgreSQL. Tests run tasks inline, except `accounts/tests/integration/test_celery_broker.py`, which sends a job through Redis on its own queue to a worker started in the test and checks its result; it skips itself without Redis, except where `REQUIRE_REDIS` is set (CI). A unit test checks that every task in the beat schedule is registered under that name.
+- **Every test class is tagged** `unit` or `integration` (D-030), checked by `core/tests/unit/test_test_tags.py`: CI runs the two tags separately, so an untagged class never ran there (the bill tests of B1-05 were missed this way until B1-12).
+
+---
+
 ## Open items (not yet decided)
 
 Tracked in `REQUIREMENTS.md`, section 11, and in `PLAN.md`, section 3. Still open: the accountant's confirmation of the VAT model (gate G8, before M2: D-026, D-047, D-054, D-060), and the result of the real-printer test in final testing (M14, D-059).

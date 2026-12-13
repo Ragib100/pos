@@ -162,6 +162,8 @@ BASE_SETTINGS: dict[str, Any] = {
     "vat_regime": "standard",
     "turnover_tax_percent": "4.00",
     "approval_minutes": 5,  # how long a manager's approval stays usable (D-083)
+    "due_alert_days": 30,  # a customer due older than this raises an alert (B1-12, D-095)
+    "cash_difference_alert": "0.00",  # a shift closing further off than this raises an alert
 }
 
 # Which permission code lets a role approve each approval action (D-083). Owners approve all.

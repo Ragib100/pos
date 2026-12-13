@@ -66,6 +66,16 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
+      # The Celery broker (B1-12, D-095), for the test that sends a job through it to a worker.
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
     env:
       APP_ENV: ci
       DJANGO_SETTINGS_MODULE: config.settings
@@ -83,6 +93,10 @@ jobs:
       DB_APP_PASSWORD: ci-app
       # Required by settings.py when DEBUG is off (D-056). Not a real secret.
       PROXY_SECRET: ci-not-secret
+      # Celery: tests run tasks inline, except the broker test, which needs Redis and must not
+      # skip itself here.
+      REDIS_URL: redis://localhost:6379/0
+      REQUIRE_REDIS: "true"
     steps:
       - uses: actions/checkout@v4
 

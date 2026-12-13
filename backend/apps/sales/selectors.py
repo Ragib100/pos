@@ -6,7 +6,7 @@ from uuid import UUID
 
 from django.db.models import Count, Q, Sum
 
-from apps.sales.models import Payment, Sale
+from apps.sales.models import Expense, Payment, Sale
 
 ZERO = Decimal("0.00")
 _SOLD = ~Q(status=Sale.Status.HELD)
@@ -40,7 +40,9 @@ def shift_totals(shift_id: UUID) -> dict[str, Any]:
     failed = payments.filter(verification_status=Payment.Verification.FAILED).aggregate(
         s=Sum("amount")
     )
+    drawer = Expense.objects.filter(shift_id=shift_id).aggregate(s=Sum("amount"))["s"]
     return {
+        "drawer_expenses": drawer or ZERO,
         "sales_count": sales["sales_count"],
         "sales_total": sales["sales_total"] or ZERO,
         "voids_count": sales["voids_count"],

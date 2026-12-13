@@ -16,6 +16,7 @@ from apps.accounts.models import (
     Branch,
     Membership,
     MembershipBranch,
+    Notification,
     Register,
     RolePermission,
     Shift,
@@ -432,3 +433,33 @@ def shop_type_attributes(shop_type_code: str) -> list[dict[str, Any]]:
     `shop_types` is a global table: no context needed."""
     shop_type = ShopType.objects.filter(code=shop_type_code).first()
     return list(shop_type.default_attributes) if shop_type is not None else []
+
+
+# ---- Alerts (B1-12, FR-N-01, D-095) ---------------------------------------------------------
+
+
+def alert_recipients(code: str, branch_id: UUID | None = None) -> list[UUID]:
+    """User ids who get an alert about data guarded by `code`: active members holding
+    `notification.view` and `code` (owners hold every code), allowed in the branch when the alert
+    is about one. Needs the shop in the context."""
+
+    def holders(c: str) -> QuerySet[RolePermission, UUID]:
+        return RolePermission.objects.filter(permission__code=c).values_list("role_id", flat=True)
+
+    members = Membership.objects.filter(
+        status=Membership.Status.ACTIVE, user__status="active"
+    ).filter(
+        Q(role__is_owner=True)
+        | (Q(role_id__in=holders("notification.view")) & Q(role_id__in=holders(code)))
+    )
+    if branch_id is not None:
+        members = members.filter(Q(all_branches=True) | Q(membership_branches__branch_id=branch_id))
+    return list(members.values_list("user_id", flat=True).distinct())
+
+
+def recently_alerted(notification_type: str, entity_id: UUID, since: datetime) -> bool:
+    """Whether an alert of this type about this record was raised since `since` (so a daily job
+    does not repeat itself every day)."""
+    return Notification.objects.filter(
+        notification_type=notification_type, entity_id=entity_id, created_at__gte=since
+    ).exists()

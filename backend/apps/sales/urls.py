@@ -14,4 +14,12 @@ urlpatterns = [
     path(
         "customers/<uuid:customer_id>/sales", v.CustomerSalesView.as_view(), name="customer-sales"
     ),
+    path("expense-categories", v.ExpenseCategoriesView.as_view(), name="expense-categories"),
+    path(
+        "expense-categories/<uuid:category_id>",
+        v.ExpenseCategoryView.as_view(),
+        name="expense-category",
+    ),
+    path("expenses", v.ExpensesView.as_view(), name="expenses"),
+    path("expenses/<uuid:expense_id>", v.ExpenseView.as_view(), name="expense"),
 ]
