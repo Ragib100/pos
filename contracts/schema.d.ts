@@ -840,6 +840,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/expense-categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["expense_categories_list"];
+        put?: never;
+        post: operations["expense_categories_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/expense-categories/{category_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["expense_categories_delete"];
+        options?: never;
+        head?: never;
+        patch: operations["expense_categories_update"];
+        trace?: never;
+    };
+    "/api/v1/expenses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["expenses_list"];
+        put?: never;
+        post: operations["expenses_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/expenses/{expense_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["expenses_get"];
+        put?: never;
+        post?: never;
+        delete: operations["expenses_delete"];
+        options?: never;
+        head?: never;
+        patch: operations["expenses_update"];
+        trace?: never;
+    };
     "/api/v1/gift-cards": {
         parameters: {
             query?: never;
@@ -946,6 +1010,22 @@ export interface paths {
         };
         /** The API can serve requests (database reachable) */
         get: operations["health_ready"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/jobs/{job_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["jobs_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1080,6 +1160,70 @@ export interface paths {
          *     a method without a code needs only a shop context.
          */
         post: operations["members_unlock_pin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["notifications_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications/{notification_id}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["notifications_read"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications/read-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["notifications_read_all"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications/unread-count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["notifications_unread_count"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2888,6 +3032,64 @@ export interface components {
             /** @description Cursor of the next page, or null */
             next: string | null;
         };
+        ExpenseCategoryIn: {
+            name: string;
+            name_bn?: string;
+        };
+        ExpenseCategoryOut: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            name_bn: string;
+        };
+        ExpenseCategoryOutPage: {
+            results: components["schemas"]["ExpenseCategoryOut"][];
+            count: number;
+            /** @description Next page number, or null */
+            next: number | null;
+        };
+        ExpenseIn: {
+            /** Format: uuid */
+            branch_id: string;
+            /** Format: uuid */
+            expense_category_id: string;
+            /** Format: decimal */
+            amount: string;
+            /** Format: date */
+            expense_date: string;
+            /** Format: uuid */
+            payment_method_id: string;
+            /**
+             * @description Cash from your open shift's drawer; counts in its expected cash (D-038)
+             * @default false
+             */
+            from_drawer: boolean;
+            note?: string;
+        };
+        ExpenseOut: {
+            /** Format: uuid */
+            id: string;
+            branch: components["schemas"]["Ref"];
+            category: components["schemas"]["Ref"];
+            /** Format: decimal */
+            amount: string;
+            /** Format: date */
+            expense_date: string;
+            /** @description The method's code */
+            payment_method: string;
+            from_drawer: boolean;
+            /** Format: uuid */
+            shift_id: string | null;
+            note: string;
+            created_by: components["schemas"]["Ref"];
+            /** Format: date-time */
+            created_at: string;
+        };
+        ExpenseOutCursorPage: {
+            results: components["schemas"]["ExpenseOut"][];
+            /** @description Cursor of the next page, or null */
+            next: string | null;
+        };
         FailedPaymentOut: {
             /** Format: uuid */
             id: string;
@@ -3146,6 +3348,22 @@ export interface components {
             /** @description apply only */
             rows_updated?: number;
             errors: components["schemas"]["ImportErrorOut"][];
+        };
+        JobOut: {
+            /** Format: uuid */
+            id: string;
+            /** @description shop_export or product_import */
+            type: string;
+            /** @description queued, running, done or failed */
+            status: string;
+            progress: number;
+            /** @description Short-lived signed URL */
+            result_url: string | null;
+            errors: unknown;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            finished_at: string | null;
         };
         LabelOut: {
             /** Format: uuid */
@@ -3436,6 +3654,28 @@ export interface components {
             /** @description Cursor of the next page, or null */
             next: string | null;
         };
+        NotificationOut: {
+            /** Format: uuid */
+            id: string;
+            notification_type: string;
+            title: string;
+            message: string;
+            /** Format: uuid */
+            branch_id: string | null;
+            entity_type: string;
+            /** Format: uuid */
+            entity_id: string | null;
+            is_read: boolean;
+            /** Format: date-time */
+            read_at: string | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        NotificationOutCursorPage: {
+            results: components["schemas"]["NotificationOut"][];
+            /** @description Cursor of the next page, or null */
+            next: string | null;
+        };
         /** @enum {unknown} */
         NullEnum: null;
         OpeningIn: {
@@ -3690,6 +3930,24 @@ export interface components {
             credit_limit?: string;
             status?: components["schemas"]["ActiveInactiveStatusEnum"];
         };
+        PatchedExpenseCategoryPatch: {
+            name?: string;
+            name_bn?: string;
+        };
+        PatchedExpensePatch: {
+            /** Format: uuid */
+            branch_id?: string;
+            /** Format: uuid */
+            expense_category_id?: string;
+            /** Format: decimal */
+            amount?: string;
+            /** Format: date */
+            expense_date?: string;
+            /** Format: uuid */
+            payment_method_id?: string;
+            from_drawer?: boolean;
+            note?: string;
+        };
         PatchedGiftCardPatch: {
             status?: components["schemas"]["GiftCardPatchStatusEnum"];
             /** Format: date */
@@ -3783,6 +4041,13 @@ export interface components {
             turnover_tax_percent?: string;
             /** @description How long a manager's approval stays usable (D-083) */
             approval_minutes?: number;
+            /** @description Days before an unpaid customer due raises an alert */
+            due_alert_days?: number;
+            /**
+             * Format: decimal
+             * @description A shift closing further off than this many taka raises an alert
+             */
+            cash_difference_alert?: string;
         };
         PatchedShopTypeUpdate: {
             name?: string;
@@ -4070,6 +4335,11 @@ export interface components {
             id: string;
             sku: string;
             name: string;
+        };
+        ReadOut: {
+            is_read: boolean;
+            /** Format: date-time */
+            read_at: string | null;
         };
         ReasonIn: {
             name: string;
@@ -4502,6 +4772,13 @@ export interface components {
             turnover_tax_percent: string;
             /** @description How long a manager's approval stays usable (D-083) */
             approval_minutes: number;
+            /** @description Days before an unpaid customer due raises an alert */
+            due_alert_days?: number;
+            /**
+             * Format: decimal
+             * @description A shift closing further off than this many taka raises an alert
+             */
+            cash_difference_alert?: string;
         };
         ShopTypeOut: {
             /** Format: uuid */
@@ -4678,6 +4955,9 @@ export interface components {
             /** Format: uuid */
             id: string;
             code: string;
+        };
+        UnreadCountOut: {
+            count: number;
         };
         UserOut: {
             /** Format: uuid */
@@ -6553,6 +6833,223 @@ export interface operations {
             };
         };
     };
+    expense_categories_list: {
+        parameters: {
+            query?: {
+                /** @description Page number, from 1 */
+                page?: number;
+                /** @description Rows per page (default 50, at most 200) */
+                page_size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpenseCategoryOutPage"];
+                };
+            };
+        };
+    };
+    expense_categories_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExpenseCategoryIn"];
+                "application/x-www-form-urlencoded": components["schemas"]["ExpenseCategoryIn"];
+                "multipart/form-data": components["schemas"]["ExpenseCategoryIn"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpenseCategoryOut"];
+                };
+            };
+        };
+    };
+    expense_categories_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                category_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    expense_categories_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                category_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedExpenseCategoryPatch"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedExpenseCategoryPatch"];
+                "multipart/form-data": components["schemas"]["PatchedExpenseCategoryPatch"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpenseCategoryOut"];
+                };
+            };
+        };
+    };
+    expenses_list: {
+        parameters: {
+            query?: {
+                branch_id?: string;
+                /** @description The `next` value of the previous page */
+                cursor?: string;
+                date_from?: string;
+                date_to?: string;
+                expense_category_id?: string;
+                /** @description Rows per page (default 50, at most 200) */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpenseOutCursorPage"];
+                };
+            };
+        };
+    };
+    expenses_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExpenseIn"];
+                "application/x-www-form-urlencoded": components["schemas"]["ExpenseIn"];
+                "multipart/form-data": components["schemas"]["ExpenseIn"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpenseOut"];
+                };
+            };
+        };
+    };
+    expenses_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                expense_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpenseOut"];
+                };
+            };
+        };
+    };
+    expenses_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                expense_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    expenses_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                expense_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedExpensePatch"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedExpensePatch"];
+                "multipart/form-data": components["schemas"]["PatchedExpensePatch"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpenseOut"];
+                };
+            };
+        };
+    };
     gift_cards_list: {
         parameters: {
             query?: {
@@ -6810,6 +7307,27 @@ export interface operations {
             };
         };
     };
+    jobs_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobOut"];
+                };
+            };
+        };
+    };
     labels_data: {
         parameters: {
             query: {
@@ -7023,6 +7541,97 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    notifications_list: {
+        parameters: {
+            query?: {
+                /** @description The `next` value of the previous page */
+                cursor?: string;
+                is_read?: boolean | null;
+                /** @description Rows per page (default 50, at most 200) */
+                limit?: number;
+                /**
+                 * @description * `low_stock` - low_stock
+                 *     * `expiry` - expiry
+                 *     * `due_overdue` - due_overdue
+                 *     * `shift_difference` - shift_difference
+                 *     * `system` - system
+                 */
+                notification_type?: "low_stock" | "expiry" | "due_overdue" | "shift_difference" | "system";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationOutCursorPage"];
+                };
+            };
+        };
+    };
+    notifications_read: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                notification_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadOut"];
+                };
+            };
+        };
+    };
+    notifications_read_all: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    notifications_unread_count: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnreadCountOut"];
+                };
             };
         };
     };

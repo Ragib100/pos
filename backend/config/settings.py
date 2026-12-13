@@ -8,6 +8,7 @@ VM can set them directly. Secrets are never committed (D-061).
 import os
 from pathlib import Path
 
+from celery.schedules import crontab
 from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -297,4 +298,28 @@ STORAGES = {
         }
     ),
     "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+}
+
+
+# ---- Background jobs (Celery, D-035, B1-12) -----------------------------------------------------
+# Redis is the broker; results are not kept (jobs write their state to `background_jobs`).
+# CELERY_TASK_ALWAYS_EAGER runs tasks in the caller, for tests and for a machine without Redis.
+CELERY_BROKER_URL = env("REDIS_URL", "redis://localhost:6379/0")
+CELERY_TASK_ALWAYS_EAGER = env_bool("CELERY_TASK_ALWAYS_EAGER", False)
+CELERY_TASK_EAGER_PROPAGATES = True
+CELERY_TASK_IGNORE_RESULT = True
+CELERY_TASK_ACKS_LATE = True
+CELERY_WORKER_PREFETCH_MULTIPLIER = 1
+CELERY_TIMEZONE = "UTC"
+CELERY_BEAT_SCHEDULE = {
+    # Overdue customer dues, once a day in the morning (Asia/Dhaka 09:00 = 03:00 UTC).
+    "due-overdue-alerts": {
+        "task": "apps.customers.tasks.due_overdue_alerts",
+        "schedule": crontab(hour=3, minute=0),
+    },
+    # Sessions ended more than 90 days ago are deleted (D-054).
+    "purge-old-sessions": {
+        "task": "apps.accounts.tasks.purge_old_sessions",
+        "schedule": crontab(hour=21, minute=30),  # 03:30 in Dhaka
+    },
 }

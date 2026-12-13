@@ -257,3 +257,65 @@ class SaleSummaryOut(serializers.Serializer):
     customer = Ref(allow_null=True)
     cashier = Ref()
     sold_at = serializers.DateTimeField(allow_null=True)
+
+
+# Expenses (B1-12) -------------------------------------------------------------------------------
+
+
+class ExpenseCategoryIn(serializers.Serializer):
+    name = serializers.CharField(max_length=100)
+    name_bn = serializers.CharField(max_length=100, required=False, allow_blank=True)
+
+
+class ExpenseCategoryPatch(ExpenseCategoryIn):
+    name = serializers.CharField(max_length=100, required=False)
+
+
+class ExpenseCategoryOut(serializers.Serializer):
+    id = serializers.UUIDField()
+    name = serializers.CharField()
+    name_bn = serializers.CharField()
+
+
+class ExpenseIn(serializers.Serializer):
+    branch_id = serializers.UUIDField()
+    expense_category_id = serializers.UUIDField()
+    amount = serializers.DecimalField(**MONEY, min_value=Decimal("0.01"))
+    expense_date = serializers.DateField()
+    payment_method_id = serializers.UUIDField()
+    from_drawer = serializers.BooleanField(
+        required=False,
+        default=False,
+        help_text="Cash from your open shift's drawer; counts in its expected cash (D-038)",
+    )
+    note = serializers.CharField(max_length=1000, required=False, allow_blank=True)
+
+
+class ExpensePatch(ExpenseIn):
+    branch_id = serializers.UUIDField(required=False)
+    expense_category_id = serializers.UUIDField(required=False)
+    amount = serializers.DecimalField(**MONEY, min_value=Decimal("0.01"), required=False)
+    expense_date = serializers.DateField(required=False)
+    payment_method_id = serializers.UUIDField(required=False)
+    from_drawer = serializers.BooleanField(required=False)
+
+
+class ExpenseOut(serializers.Serializer):
+    id = serializers.UUIDField()
+    branch = Ref()
+    category = Ref()
+    amount = serializers.DecimalField(**MONEY)
+    expense_date = serializers.DateField()
+    payment_method = serializers.CharField(help_text="The method's code")
+    from_drawer = serializers.BooleanField()
+    shift_id = serializers.UUIDField(allow_null=True)
+    note = serializers.CharField()
+    created_by = Ref()
+    created_at = serializers.DateTimeField()
+
+
+class ExpenseQuery(serializers.Serializer):
+    branch_id = serializers.UUIDField(required=False)
+    expense_category_id = serializers.UUIDField(required=False)
+    date_from = serializers.DateField(required=False)
+    date_to = serializers.DateField(required=False)

@@ -273,3 +273,52 @@ class Payment(TenantModel):
             shop_index("shift", name="payments_shop_shift_idx"),
             shop_index("sale", name="payments_shop_sale_idx"),
         ]
+
+
+class ExpenseCategory(TenantModel):
+    """Groups expenses (rent, electricity, salary) for profit and loss (DATA-DICTIONARY 7.3)."""
+
+    name = models.CharField(max_length=100)
+    name_bn = models.CharField(max_length=100, blank=True, default="")
+
+    class Meta:
+        db_table = "expense_categories"
+        constraints = [
+            models.UniqueConstraint(fields=["shop", "name"], name="expense_categories_name_unique"),
+            _shop_id_unique("expense_categories"),
+        ]
+        indexes = [shop_index("name", name="expense_cats_shop_name_idx")]
+
+    def __str__(self) -> str:
+        return self.name
+
+
+class Expense(TenantModel):
+    """An operating cost of a branch (FR-SH-04, DATA-DICTIONARY 7.4). Paid from the drawer it
+    carries the shift and counts in the expected cash; it is never also a cash movement (D-038)."""
+
+    branch = models.ForeignKey("accounts.Branch", on_delete=models.PROTECT, related_name="+")
+    expense_category = models.ForeignKey(
+        ExpenseCategory, on_delete=models.PROTECT, related_name="+"
+    )
+    shift = models.ForeignKey(
+        "accounts.Shift", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    payment_method = models.ForeignKey(PaymentMethod, on_delete=models.PROTECT, related_name="+")
+    amount = models.DecimalField(max_digits=14, decimal_places=2)
+    expense_date = models.DateField()
+    note = models.TextField(blank=True, default="")
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+"
+    )
+
+    class Meta:
+        db_table = "expenses"
+        constraints = [
+            _shop_id_unique("expenses"),
+            models.CheckConstraint(condition=Q(amount__gt=0), name="expenses_amount_positive"),
+        ]
+        indexes = [
+            shop_index("branch", "-expense_date", name="expenses_shop_branch_idx"),
+            shop_index("shift", name="expenses_shop_shift_idx"),
+        ]

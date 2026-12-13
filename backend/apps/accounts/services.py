@@ -1,6 +1,7 @@
 """Write operations of the accounts app. Other apps call these, never its models directly."""
 
 import hashlib
+import logging
 import re
 import secrets
 from collections.abc import Callable
@@ -23,10 +24,12 @@ from apps.accounts import shifts
 from apps.accounts.models import (
     Approval,
     AuthSession,
+    BackgroundJob,
     Branch,
     CashMovement,
     Membership,
     MembershipBranch,
+    Notification,
     NumberSequence,
     Permission,
     Register,
@@ -41,6 +44,7 @@ from apps.accounts.models import (
 from apps.accounts.presets import BASE_SETTINGS, DEFAULT_ROLES, MODULES
 from apps.accounts.selectors import (
     DeviceRegister,
+    alert_recipients,
     allowed_branches,
     approvers,
     pin_member,
@@ -53,6 +57,9 @@ from apps.core.tenancy import set_shop_context, shop_context
 
 # A password hash checked when the login name is unknown, so both cases take the same time.
 _DUMMY_PASSWORD_HASH = make_password(secrets.token_urlsafe(16))
+
+
+log = logging.getLogger(__name__)
 
 
 class InvalidCredentials(Exception):
@@ -1362,6 +1369,8 @@ def close_shift(
         shift.id,
         new={"expected_cash": str(expected), "counted_cash": str(counted_cash)},
     )
+    shop_id, shift_id = shift.shop_id, shift.id
+    transaction.on_commit(lambda: _queue_shift_alert(shop_id, shift_id))
     return shift, report
 
 
@@ -1490,3 +1499,134 @@ def next_number(
     sequence.last_value += 1
     sequence.save(update_fields=["last_value", "updated_at"])
     return DocumentNumber(sequence.last_value, f"{sequence.prefix}{sequence.last_value}")
+
+
+# ---- Notifications and background jobs (B1-12; FR-N-01, D-035, D-095) -------------------------
+
+
+def notify(
+    shop_id: UUID,
+    user_ids: list[UUID],
+    notification_type: str,
+    title: str,
+    message: str = "",
+    *,
+    branch_id: UUID | None = None,
+    entity_type: str = "",
+    entity_id: UUID | None = None,
+) -> int:
+    """Give each user an in-app alert. Jobs in the app that owns the data call this (D-034).
+    Needs the shop in the context. Returns how many were written."""
+    rows = [
+        Notification(
+            shop_id=shop_id,
+            user_id=user_id,
+            branch_id=branch_id,
+            notification_type=notification_type,
+            title=title[:200],
+            message=message,
+            entity_type=entity_type,
+            entity_id=entity_id,
+        )
+        for user_id in dict.fromkeys(user_ids)
+    ]
+    Notification.objects.bulk_create(rows)
+    return len(rows)
+
+
+def mark_read(notification: Notification) -> Notification:
+    if not notification.is_read:
+        notification.is_read = True
+        notification.read_at = timezone.now()
+        notification.save(update_fields=["is_read", "read_at", "updated_at"])
+    return notification
+
+
+def mark_all_read(user_id: UUID) -> int:
+    return Notification.objects.filter(user_id=user_id, is_read=False).update(
+        is_read=True, read_at=timezone.now(), updated_at=timezone.now()
+    )
+
+
+def create_job(
+    shop_id: UUID, user_id: UUID, job_type: str, params: dict[str, Any]
+) -> BackgroundJob:
+    """A queued job (D-035); the caller then starts its Celery task with the job's id."""
+    return BackgroundJob.objects.create(
+        shop_id=shop_id, job_type=job_type, params=params, requested_by_id=user_id
+    )
+
+
+def job_progress(job_id: UUID, percent: int) -> None:
+    BackgroundJob.objects.filter(id=job_id).update(
+        status=BackgroundJob.Status.RUNNING,
+        progress=max(0, min(percent, 100)),
+        updated_at=timezone.now(),
+    )
+
+
+def finish_job(job_id: UUID, result_path: str = "") -> None:
+    """Done; `result_path` is a storage path starting with the shop id (D-036)."""
+    BackgroundJob.objects.filter(id=job_id).update(
+        status=BackgroundJob.Status.DONE,
+        progress=100,
+        result_path=result_path,
+        finished_at=timezone.now(),
+        updated_at=timezone.now(),
+    )
+
+
+def fail_job(job_id: UUID, errors: list[Any]) -> None:
+    BackgroundJob.objects.filter(id=job_id).update(
+        status=BackgroundJob.Status.FAILED,
+        errors=errors,
+        finished_at=timezone.now(),
+        updated_at=timezone.now(),
+    )
+
+
+SESSION_KEEP_DAYS = 90  # D-054
+
+
+def purge_old_sessions(now: datetime | None = None) -> int:
+    """Delete `auth_sessions` rows that expired or were revoked more than 90 days ago (D-054).
+    Returns how many went."""
+    cutoff = (now or timezone.now()) - timedelta(days=SESSION_KEEP_DAYS)
+    deleted, _ = AuthSession.objects.filter(
+        Q(expires_at__lt=cutoff) | Q(revoked_at__lt=cutoff)
+    ).delete()
+    return deleted
+
+
+def _queue_shift_alert(shop_id: UUID, shift_id: UUID) -> None:
+    """Start the alert job once the close is saved. If Redis is down the close still stands;
+    only the alert is lost (ARCHITECTURE failure row 10)."""
+    from apps.accounts.tasks import shift_difference_alert as job  # tasks import this module
+
+    try:
+        job.delay(str(shop_id), str(shift_id))
+    except Exception:
+        log.exception("Could not queue the shift difference alert for %s", shift_id)
+
+
+def shift_difference_alert(shift_id: UUID) -> int:
+    """After a shift closes: alert the branch's managers when the counted cash is further off
+    than the shop's `cash_difference_alert` (D-095). Needs the shop in the context."""
+    shift = Shift.objects.select_related("user", "register").filter(id=shift_id).first()
+    if shift is None or shift.cash_difference is None:
+        return 0
+    limit = Decimal(str(shop_settings(Shop.objects.get(id=shift.shop_id))["cash_difference_alert"]))
+    if abs(shift.cash_difference) <= limit:
+        return 0
+    word = "short" if shift.cash_difference < 0 else "over"
+    return notify(
+        shift.shop_id,
+        alert_recipients("shift.view_all", shift.branch_id),
+        Notification.Type.SHIFT_DIFFERENCE,
+        f"Cash {word} by {abs(shift.cash_difference)} on {shift.register.name}",
+        f"{shift.user.full_name}'s shift closed with {shift.counted_cash} counted against "
+        f"{shift.expected_cash} expected.",
+        branch_id=shift.branch_id,
+        entity_type="shift",
+        entity_id=shift.id,
+    )

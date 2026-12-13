@@ -34,3 +34,6 @@ frontend/test-results/
 
 # Claude Code local settings
 .claude/settings.local.json
+
+# Celery beat keeps its schedule state here (make worker)
+celerybeat-schedule*

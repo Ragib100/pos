@@ -544,3 +544,89 @@ class NumberSequence(TenantModel):
             ),
         ]
         indexes = [shop_index("branch", "sequence_type", name="number_sequences_shop_idx")]
+
+
+class Notification(TenantModel):
+    """An in-app alert for one staff member (FR-N-01, DATA-DICTIONARY 9.6). Raised by background
+    jobs in the app that owns the data, written through `accounts.services.notify` (D-034)."""
+
+    class Type(models.TextChoices):
+        LOW_STOCK = "low_stock", _("Low stock")
+        EXPIRY = "expiry", _("Expiry")
+        DUE_OVERDUE = "due_overdue", _("Overdue due")
+        SHIFT_DIFFERENCE = "shift_difference", _("Shift cash difference")
+        SYSTEM = "system", _("System")
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="+")
+    branch = models.ForeignKey(
+        Branch, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    notification_type = models.CharField(max_length=20, choices=Type.choices)
+    title = models.CharField(max_length=200)
+    message = models.TextField(blank=True, default="")
+    entity_type = models.CharField(max_length=50, blank=True, default="")
+    entity_id = models.UUIDField(null=True, blank=True)
+    is_read = models.BooleanField(default=False)
+    read_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "notifications"
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(
+                    notification_type__in=[
+                        "low_stock",
+                        "expiry",
+                        "due_overdue",
+                        "shift_difference",
+                        "system",
+                    ]
+                ),
+                name="notifications_type_valid",
+            ),
+        ]
+        indexes = [
+            shop_index("user", "is_read", "-created_at", name="notifications_shop_user_idx"),
+            shop_index("notification_type", "entity_id", name="notifications_shop_entity_idx"),
+        ]
+
+
+class BackgroundJob(TenantModel):
+    """Long-running work run by Celery, polled with `jobs.get` (D-035, DATA-DICTIONARY 9.8)."""
+
+    class JobType(models.TextChoices):
+        SHOP_EXPORT = "shop_export", _("Shop export")
+        PRODUCT_IMPORT = "product_import", _("Product import")
+
+    class Status(models.TextChoices):
+        QUEUED = "queued", _("Queued")
+        RUNNING = "running", _("Running")
+        DONE = "done", _("Done")
+        FAILED = "failed", _("Failed")
+
+    job_type = models.CharField(max_length=20, choices=JobType.choices)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.QUEUED)
+    progress = models.IntegerField(default=0)
+    params = models.JSONField(default=dict, blank=True)
+    result_path = models.CharField(max_length=300, blank=True, default="")
+    errors = models.JSONField(null=True, blank=True)
+    requested_by = models.ForeignKey(User, on_delete=models.PROTECT, related_name="+")
+    finished_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "background_jobs"
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(job_type__in=["shop_export", "product_import"]),
+                name="background_jobs_type_valid",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(status__in=["queued", "running", "done", "failed"]),
+                name="background_jobs_status_valid",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(progress__gte=0, progress__lte=100),
+                name="background_jobs_progress_range",
+            ),
+        ]
+        indexes = [shop_index("-created_at", name="background_jobs_shop_idx")]

@@ -3,6 +3,7 @@ name = "pos-backend"
 version = "0.1.0"
 requires-python = ">=3.14"
 dependencies = [
+    "celery[redis]>=5.5",
     "django>=5.2,<5.3",
     "django-filter>=26.2",
     "django-storages[s3]>=1.14",
@@ -35,6 +36,15 @@ select = ["E", "F", "I", "B", "UP", "DJ"]
 plugins = ["mypy_django_plugin.main", "mypy_drf_plugin.main"]
 strict = true
 files = ["apps/*/services.py", "apps/*/selectors.py", "apps/catalog/importing.py"]
+
+# Celery ships no type hints; its task decorator is the only untyped thing we use.
+[[tool.mypy.overrides]]
+module = ["celery", "celery.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = ["apps.*.tasks"]
+disallow_untyped_decorators = false
 
 [tool.django-stubs]
 django_settings_module = "config.settings"

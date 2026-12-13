@@ -53,6 +53,12 @@ def migrator_connection() -> psycopg.Connection[Any]:
 
 
 class PosTestRunner(DiscoverRunner):
+    def setup_test_environment(self, **kwargs: Any) -> None:
+        super().setup_test_environment(**kwargs)
+        from config.celery import app
+
+        app.conf.task_always_eager = True  # tasks run in the test, no Redis needed
+
     def setup_databases(self, **kwargs: Any) -> Any:
         with _default_as_migrator():
             old_config = super().setup_databases(**kwargs)

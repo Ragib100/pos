@@ -1,7 +1,7 @@
 from django.db import transaction
 from django.urls import path
 
-from . import admin_views, platform_views, shift_views, views
+from . import admin_views, notification_views, platform_views, shift_views, views
 
 urlpatterns = [
     # Outside the request transaction: a wrong password must stay counted (D-043).
@@ -137,4 +137,21 @@ urlpatterns = [
         platform_views.PlatformUnlockUserView.as_view(),
         name="platform-users-unlock",
     ),
+    path("notifications", notification_views.NotificationsView.as_view(), name="notifications"),
+    path(
+        "notifications/unread-count",
+        notification_views.UnreadCountView.as_view(),
+        name="notifications-unread-count",
+    ),
+    path(
+        "notifications/read-all",
+        notification_views.ReadAllView.as_view(),
+        name="notifications-read-all",
+    ),
+    path(
+        "notifications/<uuid:notification_id>/read",
+        notification_views.ReadView.as_view(),
+        name="notification-read",
+    ),
+    path("jobs/<uuid:job_id>", notification_views.JobView.as_view(), name="job"),
 ]

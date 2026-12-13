@@ -11,6 +11,7 @@ from typing import Any
 from uuid import UUID
 
 from django.db import IntegrityError, transaction
+from django.db.models import ProtectedError
 from django.utils import timezone
 
 from apps.accounts.selectors import OpenShift, open_shift, shift_is_open, shop_setting
@@ -22,7 +23,7 @@ from apps.customers.selectors import sale_customer
 from apps.inventory import services as stock
 from apps.inventory.selectors import on_hand_by_variant
 from apps.sales import bill
-from apps.sales.models import Payment, PaymentMethod, Sale, SaleItem
+from apps.sales.models import Expense, ExpenseCategory, Payment, PaymentMethod, Sale, SaleItem
 
 QTY_STEP = Decimal("0.001")
 VAT_REGIMES = ("standard", "reduced_no_credit")  # shops that charge VAT on bills (D-060)
@@ -691,3 +692,128 @@ def save_payment_method(
         setattr(method, key, value)
     method.save()
     return method
+
+
+# ---- Expenses (B1-12; FR-SH-04, D-038) ---------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Spender:
+    """Who records an expense (from the session)."""
+
+    user_id: UUID
+    shop_id: UUID
+    branch_id: UUID | None = None
+    ip_address: str = ""
+
+
+def _audit_spender(who: Spender, action: str, entity_id: UUID, new: Any) -> None:
+    record(
+        action,
+        "expense",
+        entity_id,
+        actor_user_id=who.user_id,
+        shop_id=who.shop_id,
+        branch_id=who.branch_id,
+        new_data=new,
+        ip_address=who.ip_address,
+    )
+
+
+def save_expense_category(
+    shop_id: UUID, category: ExpenseCategory | None, fields: dict[str, Any]
+) -> ExpenseCategory:
+    """`expense_categories.create` / `update`; names are unique in the shop."""
+    category = category or ExpenseCategory(shop_id=shop_id)
+    for key, value in fields.items():
+        setattr(category, key, value)
+    try:
+        with transaction.atomic():
+            category.save()
+    except IntegrityError:
+        raise InvalidInput("name", "A category with this name exists.") from None
+    return category
+
+
+def delete_expense_category(category: ExpenseCategory) -> None:
+    try:
+        with transaction.atomic():
+            category.delete()
+    except IntegrityError, ProtectedError:
+        raise Conflict("Expenses use this category.") from None
+
+
+def _drawer_shift(who: Spender, branch_id: UUID, method: PaymentMethod) -> UUID:
+    """A drawer expense is cash from the spender's open shift in that branch (D-038)."""
+    if method.code != "cash":
+        raise InvalidInput("payment_method_id", "Money from the drawer is cash.")
+    shift = open_shift(who.user_id)
+    if shift is None or shift.branch_id != branch_id:
+        raise ShiftRequired("Open a shift in this branch to pay from its drawer.")
+    return shift.id
+
+
+def _expense_fields(who: Spender, expense: Expense, fields: dict[str, Any]) -> None:
+    if (
+        "expense_category_id" in fields
+        and not ExpenseCategory.objects.filter(id=fields["expense_category_id"]).exists()
+    ):
+        raise InvalidInput("expense_category_id", "No such category.")
+    method_id = fields.get("payment_method_id", expense.payment_method_id)
+    method = PaymentMethod.objects.filter(id=method_id, is_active=True).first()
+    if method is None:
+        raise InvalidInput("payment_method_id", "This payment method is not active.")
+    from_drawer = fields.pop("from_drawer", expense.shift_id is not None)
+    for key, value in fields.items():
+        setattr(expense, key, value)
+    if from_drawer and expense.shift_id is None:
+        expense.shift_id = _drawer_shift(who, expense.branch_id, method)
+    elif from_drawer and method.code != "cash":
+        raise InvalidInput("payment_method_id", "Money from the drawer is cash.")
+    elif not from_drawer:
+        expense.shift_id = None
+
+
+def _not_in_a_closed_shift(expense: Expense) -> None:
+    if expense.shift_id is not None and not shift_is_open(expense.shift_id):
+        raise Conflict("This expense was paid from a closed shift's drawer.")
+
+
+def create_expense(who: Spender, fields: dict[str, Any]) -> Expense:
+    """`expenses.create` (FR-SH-04)."""
+    expense = Expense(shop_id=who.shop_id, created_by_id=who.user_id, branch_id=fields["branch_id"])
+    _expense_fields(who, expense, fields)
+    expense.save()
+    _audit_spender(who, "expense.create", expense.id, _expense_data(expense))
+    return expense
+
+
+def update_expense(who: Spender, expense: Expense, fields: dict[str, Any]) -> Expense:
+    """`expenses.update`. A drawer expense of a closed shift is frozen with its Z-report."""
+    expense = Expense.objects.select_for_update().get(id=expense.id)
+    _not_in_a_closed_shift(expense)
+    if "branch_id" in fields and fields["branch_id"] != expense.branch_id:
+        if expense.shift_id is not None:
+            raise InvalidInput("branch_id", "A drawer expense stays in its branch.")
+    _expense_fields(who, expense, fields)
+    expense.save()
+    _audit_spender(who, "expense.update", expense.id, _expense_data(expense))
+    return expense
+
+
+def delete_expense(who: Spender, expense: Expense) -> None:
+    expense = Expense.objects.select_for_update().get(id=expense.id)
+    _not_in_a_closed_shift(expense)
+    data = _expense_data(expense)
+    expense.delete()
+    _audit_spender(who, "expense.delete", UUID(data["id"]), data)
+
+
+def _expense_data(expense: Expense) -> dict[str, Any]:
+    return {
+        "id": str(expense.id),
+        "amount": str(expense.amount),
+        "expense_date": str(expense.expense_date),
+        "category_id": str(expense.expense_category_id),
+        "from_drawer": expense.shift_id is not None,
+    }

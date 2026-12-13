@@ -213,6 +213,20 @@ class ShopSettings(serializers.Serializer):
     approval_minutes = serializers.IntegerField(
         min_value=1, max_value=60, help_text="How long a manager's approval stays usable (D-083)"
     )
+    # Added in B1-12; optional in the schema so older clients that send the whole set still work.
+    due_alert_days = serializers.IntegerField(
+        min_value=1,
+        max_value=365,
+        required=False,
+        help_text="Days before an unpaid customer due raises an alert",
+    )
+    cash_difference_alert = _Money(
+        max_digits=14,
+        decimal_places=2,
+        min_value=Decimal("0"),
+        required=False,
+        help_text="A shift closing further off than this many taka raises an alert",
+    )
 
 
 class Modules(serializers.Serializer):
