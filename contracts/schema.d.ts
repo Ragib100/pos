@@ -1688,6 +1688,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/receipt-templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["receipt_templates_get"];
+        put: operations["receipt_templates_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/receipt-templates/logo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["receipt_templates_logo"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/registers": {
         parameters: {
             query?: never;
@@ -1847,6 +1879,38 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["sales_complete"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales/{sale_id}/receipt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["receipts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales/{sale_id}/receipt/printed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["receipts_printed"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3416,6 +3480,13 @@ export interface components {
             /** @description Cursor of the next page, or null */
             next: string | null;
         };
+        /**
+         * @description * `branch` - branch
+         *     * `shop` - shop
+         *     * `default` - default
+         * @enum {string}
+         */
+        LevelEnum: "branch" | "shop" | "default";
         LevelOut: {
             variant: components["schemas"]["VariantRef"];
             batch: components["schemas"]["BatchRef"] | null;
@@ -3450,6 +3521,15 @@ export interface components {
             needs_context: boolean;
             /** @description Native clients only */
             token?: string;
+        };
+        LogoIn: {
+            /** Format: uri */
+            file: string;
+            /** Format: uuid */
+            branch_id?: string | null;
+        };
+        LogoOut: {
+            logo_url: string;
         };
         LookupBatchOut: {
             /** Format: uuid */
@@ -3887,6 +3967,12 @@ export interface components {
             /** @description Cursor for more */
             next: string | null;
         };
+        /**
+         * @description * `58` - 58
+         *     * `80` - 80
+         * @enum {string}
+         */
+        PaperWidthEnum: "58" | "80";
         PatchedAttributeIn: {
             key?: string;
             label?: string;
@@ -4264,6 +4350,10 @@ export interface components {
          * @enum {string}
          */
         PriceSourceEnum: "group" | "branch" | "default";
+        PrintedOut: {
+            print_count: number;
+            is_duplicate: boolean;
+        };
         ProductCreate: {
             /** Format: uuid */
             category_id?: string | null;
@@ -4368,6 +4458,118 @@ export interface components {
         };
         ReasonRequest: {
             reason: string;
+        };
+        ReceiptCustomer: {
+            name: string;
+            phone: string;
+        };
+        ReceiptLine: {
+            name: string;
+            name_bn: string;
+            /** Format: decimal */
+            quantity: string;
+            unit: string;
+            /** Format: decimal */
+            unit_price: string;
+            /** Format: decimal */
+            discount: string;
+            /** Format: decimal */
+            sd_amount: string;
+            /** Format: decimal */
+            tax_rate_percent: string;
+            /** Format: decimal */
+            tax_amount: string;
+            /** Format: decimal */
+            line_total: string;
+        };
+        ReceiptOut: {
+            shop: components["schemas"]["ReceiptShop"];
+            branch: components["schemas"]["ReceiptParty"];
+            buyer: components["schemas"]["BuyerOut"] | null;
+            template: components["schemas"]["ReceiptTemplateOut"];
+            bill_no: string;
+            /** @description A voided sale prints marked as void */
+            status: string;
+            /**
+             * Format: date-time
+             * @description In the shop's time zone
+             */
+            sold_at: string;
+            cashier_name: string;
+            register_name: string;
+            customer: components["schemas"]["ReceiptCustomer"] | null;
+            lines: components["schemas"]["ReceiptLine"][];
+            totals: components["schemas"]["ReceiptTotals"];
+            /** Format: decimal */
+            sd_total: string;
+            tax_breakdown: components["schemas"]["ReceiptTax"][];
+            payments: components["schemas"]["ReceiptPayment"][];
+            /** Format: decimal */
+            change_given: string;
+            /** @description Null when the QR is off */
+            qr_payload: string | null;
+            /** @description True once the receipt was printed before */
+            is_duplicate: boolean;
+            print_count: number;
+        };
+        ReceiptParty: {
+            name: string;
+            name_bn: string;
+            bin_number: string;
+            phone: string;
+            email: string;
+            address: string;
+        };
+        ReceiptPayment: {
+            method: string;
+            /** Format: decimal */
+            amount: string;
+            /** Format: decimal */
+            tendered: string | null;
+            transaction_ref: string;
+        };
+        ReceiptShop: {
+            name: string;
+            name_bn: string;
+            bin_number: string;
+            phone: string;
+            email: string;
+            address: string;
+            vat_regime: string;
+        };
+        ReceiptTax: {
+            /** Format: decimal */
+            rate: string;
+            /** Format: decimal */
+            taxable: string;
+            /** Format: decimal */
+            tax: string;
+        };
+        ReceiptTemplateOut: {
+            paper_width: string;
+            header_text: string;
+            footer_text: string;
+            show_qr: boolean;
+            logo_url: string | null;
+            layout: unknown;
+        };
+        ReceiptTotals: {
+            /** Format: decimal */
+            subtotal: string;
+            /** Format: decimal */
+            discount_total: string;
+            /** Format: decimal */
+            sd_total: string;
+            /** Format: decimal */
+            tax_total: string;
+            /** Format: decimal */
+            service_charge: string;
+            /** Format: decimal */
+            grand_total: string;
+            /** Format: decimal */
+            paid_total: string;
+            /** Format: decimal */
+            due_amount: string;
         };
         Ref: {
             /** Format: uuid */
@@ -4953,6 +5155,43 @@ export interface components {
          * @enum {string}
          */
         TaxTypeEnum: "standard" | "reduced" | "zero" | "exempt";
+        TemplateIn: {
+            /**
+             * Format: uuid
+             * @description Empty: shop
+             */
+            branch_id?: string | null;
+            paper_width: components["schemas"]["PaperWidthEnum"];
+            /**
+             * @description English only for now (D-040)
+             *
+             *     * `en` - en
+             */
+            language: components["schemas"]["LanguageEnum"];
+            header_text?: string;
+            footer_text?: string;
+            show_qr?: boolean;
+            layout?: unknown;
+        };
+        TemplateOut: {
+            /**
+             * @description Where the values come from
+             *
+             *     * `branch` - branch
+             *     * `shop` - shop
+             *     * `default` - default
+             */
+            level: components["schemas"]["LevelEnum"];
+            /** Format: uuid */
+            branch_id: string | null;
+            paper_width: string;
+            language: string;
+            header_text: string;
+            footer_text: string;
+            show_qr: boolean;
+            logo_url: string | null;
+            layout: unknown;
+        };
         TemporaryPasswordOut: {
             /** @description Shown once */
             temporary_password: string;
@@ -8602,6 +8841,76 @@ export interface operations {
             };
         };
     };
+    receipt_templates_get: {
+        parameters: {
+            query?: {
+                /** @description Empty: shop */
+                branch_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateOut"];
+                };
+            };
+        };
+    };
+    receipt_templates_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TemplateIn"];
+                "application/x-www-form-urlencoded": components["schemas"]["TemplateIn"];
+                "multipart/form-data": components["schemas"]["TemplateIn"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateOut"];
+                };
+            };
+        };
+    };
+    receipt_templates_logo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["LogoIn"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LogoOut"];
+                };
+            };
+        };
+    };
     registers_list: {
         parameters: {
             query?: {
@@ -8992,6 +9301,51 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SaleOut"];
+                };
+            };
+        };
+    };
+    receipts_get: {
+        parameters: {
+            query?: {
+                /** @description * `en` - en */
+                lang?: "en";
+            };
+            header?: never;
+            path: {
+                sale_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReceiptOut"];
+                };
+            };
+        };
+    };
+    receipts_printed: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sale_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrintedOut"];
                 };
             };
         };

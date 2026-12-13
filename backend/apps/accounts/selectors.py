@@ -112,6 +112,7 @@ def letterhead(shop_id: UUID, branch_id: UUID) -> dict[str, dict[str, str]]:
             "name_bn": shop.name_bn,
             "bin_number": shop.bin_number,
             "phone": shop.phone,
+            "email": shop.email,
             "address": "",
         },
         "branch": {
@@ -119,6 +120,7 @@ def letterhead(shop_id: UUID, branch_id: UUID) -> dict[str, dict[str, str]]:
             "name_bn": "",
             "bin_number": branch.bin_number or shop.bin_number,
             "phone": branch.phone or shop.phone,
+            "email": shop.email,
             "address": branch.address,
         },
     }

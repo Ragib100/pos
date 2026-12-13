@@ -22,4 +22,16 @@ urlpatterns = [
     ),
     path("expenses", v.ExpensesView.as_view(), name="expenses"),
     path("expenses/<uuid:expense_id>", v.ExpenseView.as_view(), name="expense"),
+    path("sales/<uuid:sale_id>/receipt", v.ReceiptView.as_view(), name="sale-receipt"),
+    path(
+        "sales/<uuid:sale_id>/receipt/printed",
+        v.ReceiptPrintedView.as_view(),
+        name="sale-receipt-printed",
+    ),
+    path("receipt-templates", v.ReceiptTemplatesView.as_view(), name="receipt-templates"),
+    path(
+        "receipt-templates/logo",
+        v.ReceiptTemplateLogoView.as_view(),
+        name="receipt-templates-logo",
+    ),
 ]

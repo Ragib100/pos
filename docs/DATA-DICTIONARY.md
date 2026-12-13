@@ -1116,7 +1116,7 @@ Companion to `ER-DIAGRAM.md`. For each of the **73 tables** it explains **why th
 | created_at | timestamptz | Approval time |
 
 ## 9.3 `receipt_templates`
-**Why:** Controls how receipts look (paper width, language, header/footer, logo, QR) per shop or branch.
+**Why:** Controls how receipts look (paper width, language, header/footer, logo, QR) per shop or branch. One row for the shop (no branch) and at most one per branch; a branch without its own uses the shop's (D-099).
 
 | Column | Type | Description |
 |---|---|---|

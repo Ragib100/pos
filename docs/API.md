@@ -283,6 +283,8 @@ Built in M5 (B1-05, D-090): payments must add up to the grand total exactly, and
 | `receipt_templates.logo` | PUT `/receipt-templates/logo` | `shop.settings.update` | multipart: `file*` (png or jpg), `branch_id` | `{logo_url}` | |
 | `labels.data` | GET `/labels` | `catalog.view` | query: `variant_ids*` (comma list, at most 200), `copies` (1 to 100, default 1; at most 1000 labels in all) | `[ {variant_id, name, name_bn, sku, barcode, barcode_format, price} ]` in the order asked, each repeated by `copies`. `barcode` is the base unit's oldest barcode or null; `barcode_format` is `ean13` or `code128`; `price` is the session branch's price (D-091) | `VALIDATION_ERROR` (unknown variant) |
 
+Built in M6 by B1-06 (D-099): `receipt_templates.get` and `put` also return `level` ({branch, shop, default}) and `branch_id`; a branch without its own template uses the shop's. `receipts.get` also returns `status`, `register_name`, the lines' `sd_amount`, `tax_rate_percent` and `tax_amount`, and `totals {subtotal, discount_total, sd_total, tax_total, service_charge, grand_total, paid_total, due_amount}`; `sold_at` is in the shop's time zone; a held bill answers `CONFLICT`. `receipts.printed` returns `{print_count, is_duplicate}`. The QR text format is in D-099.
+
 ### 4.10 Reports, version 1 (M7, B1-07 and B2-07)
 
 | ID | Method and path | Perm | Input | Output | Errors |

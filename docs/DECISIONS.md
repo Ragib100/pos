@@ -1354,6 +1354,18 @@ A record of the choices that shape the system, with the reasons, so they are not
 
 ---
 
+## D-099: Receipt data, reprints and receipt templates
+**Status:** Accepted (Ragib, B1-06). Builds on D-026, D-036, D-040, D-060 and D-098.
+
+**Decision:**
+- **Templates** (`receipt_templates`, owned by `sales`): one for the shop (no branch) and at most one per branch. A branch without its own uses the shop's; with neither, built-in defaults apply (80 mm, English, no header or footer, QR on). `receipt_templates.get` says which level the values come from (`branch`, `shop` or `default`). Saving a branch's template for the first time starts from what applied before, so it copies the shop's values. `language` accepts only `en` (D-040). Changes are audited.
+- **Logo:** PNG or JPEG up to 2 MB under `<shop id>/receipts/` (D-036), returned as a signed URL; the old file is removed once the change is saved.
+- **`receipts.get`** returns everything a receipt prints, in English: the shop's name, BIN, phone, email and VAT regime, the branch's name, address and phone, the buyer's Mushak 6.3 fields when given, the template, the bill number, the sale time **in the shop's time zone**, the cashier and register, the customer, the lines with SD and VAT, the totals, a tax breakdown per VAT rate (taxable amount and VAT, summed from the lines' recorded amounts; the bill's `tax_total` is the rounded one, D-026), the money received and the change. A voided sale prints with its `voided` status. Held bills have no receipt (`CONFLICT`). Who may print a sale follows `sales.get` (D-098).
+- **QR code** (when the template's `show_qr` is on): plain text `BIN:<shop BIN>;BILL:<bill no>;DATE:<YYYY-MM-DD HH:MM, shop time>;TOTAL:<grand total>;VAT:<VAT>`. No URL, because nothing about a sale is public. To be replaced if the NBR prescribes a format.
+- **Reprints:** `receipts.printed` adds one to `print_count` (an atomic update). The first print is the original; every later copy is a duplicate (`is_duplicate`, FR-S-11) and writes an audit row (`sale.reprint`).
+
+---
+
 ## Open items (not yet decided)
 
 Tracked in `REQUIREMENTS.md`, section 11, and in `PLAN.md`, section 3. Still open: the accountant's confirmation of the VAT model (gate G8, before M2: D-026, D-047, D-054, D-060), and the result of the real-printer test in final testing (M14, D-059).

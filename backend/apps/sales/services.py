@@ -10,20 +10,32 @@ from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
+from django.conf import settings
 from django.db import IntegrityError, transaction
-from django.db.models import ProtectedError
+from django.db.models import F, ProtectedError
 from django.utils import timezone
 
 from apps.accounts.selectors import OpenShift, open_shift, shift_is_open, shop_setting
 from apps.accounts.services import consume_approval, next_number
 from apps.audit.services import record
 from apps.catalog.selectors import SaleVariant, sale_variants, stock_variants, unit_price
+from apps.catalog.services import image_kind
+from apps.core import files
+from apps.core.models import uuid7
 from apps.customers import services as customers
 from apps.customers.selectors import sale_customer
 from apps.inventory import services as stock
 from apps.inventory.selectors import batch_owners, on_hand_by_variant
 from apps.sales import bill
-from apps.sales.models import Expense, ExpenseCategory, Payment, PaymentMethod, Sale, SaleItem
+from apps.sales.models import (
+    Expense,
+    ExpenseCategory,
+    Payment,
+    PaymentMethod,
+    ReceiptTemplate,
+    Sale,
+    SaleItem,
+)
 
 QTY_STEP = Decimal("0.001")
 VAT_REGIMES = ("standard", "reduced_no_credit")  # shops that charge VAT on bills (D-060)
@@ -835,3 +847,98 @@ def _expense_data(expense: Expense) -> dict[str, Any]:
         "category_id": str(expense.expense_category_id),
         "from_drawer": expense.shift_id is not None,
     }
+
+
+# ---- Receipts (B1-06; FR-S-08 to 11, D-036, D-040, D-099) --------------------------------------
+
+TEMPLATE_DEFAULTS: dict[str, Any] = {
+    "paper_width": "80",
+    "language": "en",
+    "header_text": "",
+    "footer_text": "",
+    "logo_path": "",
+    "show_qr": True,
+    "layout": {},
+}
+
+
+def _level(branch_id: UUID | None) -> Any:
+    rows = ReceiptTemplate.objects
+    return rows.filter(branch_id=branch_id) if branch_id else rows.filter(branch__isnull=True)
+
+
+def effective_template(branch_id: UUID | None) -> tuple[dict[str, Any], str]:
+    """The template that applies: the branch's own, else the shop's, else the built-in
+    defaults. Returns (values, level) with level `branch`, `shop` or `default`."""
+    for key, level in ((branch_id, "branch"), (None, "shop")):
+        if level == "branch" and key is None:
+            continue
+        template = _level(key).first()
+        if template is not None:
+            return {name: getattr(template, name) for name in TEMPLATE_DEFAULTS}, level
+    return dict(TEMPLATE_DEFAULTS), "default"
+
+
+def _template_row(shop_id: UUID, branch_id: UUID | None) -> ReceiptTemplate:
+    row: ReceiptTemplate | None = _level(branch_id).select_for_update().first()
+    if row is None:  # start from what applied before, so a new branch override copies the shop's
+        values, _ = effective_template(branch_id)
+        row = ReceiptTemplate(shop_id=shop_id, branch_id=branch_id, **values)
+    return row
+
+
+def put_template(who: Spender, branch_id: UUID | None, fields: dict[str, Any]) -> ReceiptTemplate:
+    """`receipt_templates.put`: the shop's template, or one branch's (FR-S-08). Audited."""
+    if fields.get("language", "en") != "en":
+        raise InvalidInput("language", "Receipts print in English for now (D-040).")
+    row = _template_row(who.shop_id, branch_id)
+    for key, value in fields.items():
+        setattr(row, key, value)
+    row.save()
+    record(
+        "receipt_template.update",
+        "receipt_template",
+        row.id,
+        actor_user_id=who.user_id,
+        shop_id=who.shop_id,
+        branch_id=branch_id,
+        new_data={k: v for k, v in fields.items() if k != "layout"},
+        ip_address=who.ip_address,
+    )
+    return row
+
+
+def set_template_logo(who: Spender, branch_id: UUID | None, content: bytes) -> str:
+    """`receipt_templates.logo`: a PNG or JPEG of up to 2 MB under the shop's folder (D-036);
+    the old file is removed once the change is saved. Returns the storage path."""
+    if len(content) > settings.UPLOAD_MAX_BYTES:
+        raise InvalidInput("file", "The picture is larger than 2 MB.")
+    kind = image_kind(content)
+    if kind is None:
+        raise InvalidInput("file", "Upload a PNG or JPEG picture.")
+    row = _template_row(who.shop_id, branch_id)
+    old = row.logo_path if row.pk else ""
+    row.logo_path = files.save(f"{who.shop_id}/receipts/{uuid7()}.{kind}", content)
+    row.save()
+    if old and old != row.logo_path:
+        transaction.on_commit(lambda: files.delete(old))
+    return row.logo_path
+
+
+def mark_printed(who: Spender, sale_id: UUID) -> int:
+    """`receipts.printed`: count a print. The first is the original; every later one is a
+    duplicate copy (FR-S-11), and reprints are audited. Returns the new count."""
+    Sale.objects.filter(id=sale_id).update(print_count=F("print_count") + 1)
+    count = Sale.objects.filter(id=sale_id).values_list("print_count", flat=True).get()
+    if count > 1:
+        record(
+            "sale.reprint",
+            "sale",
+            sale_id,
+            actor_user_id=who.user_id,
+            shop_id=who.shop_id,
+            branch_id=who.branch_id,
+            new_data={"print_count": count},
+            ip_address=who.ip_address,
+        )
+    return count

@@ -4,13 +4,17 @@ branch and register come from the session (rule 2); RLS keeps every query to the
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import datetime, time, timedelta
+from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
+from django.conf import settings
 from django.db.models import Prefetch, Q
 from django.db.models.functions import Coalesce
+from django.utils import timezone
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import serializers, status
+from rest_framework.parsers import MultiPartParser
 from rest_framework.permissions import BasePermission
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -20,11 +24,14 @@ from apps.accounts.permissions import HasShopContext, RequireAnyPermission, Requ
 from apps.accounts.selectors import (
     allowed_branch_ids,
     discount_limit,
+    letterhead,
     needs_approval,
     role_allows,
+    shop_setting,
     shop_timezone,
 )
 from apps.accounts.services import ApprovalRequired
+from apps.core import files
 from apps.core.errors import ApiError
 from apps.core.http import client_ip
 from apps.core.pagination import (
@@ -759,3 +766,215 @@ class ExpenseView(APIView):
         with _errors():
             services.delete_expense(_spender(request), self._expense(request, expense_id))
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+# ---- Receipts and their templates (API.md 4.9, B1-06; FR-S-08 to 11, D-040, D-099) -------------
+
+
+def _template_out(values: dict[str, Any], level: str, branch_id: UUID | None) -> dict[str, Any]:
+    data = {
+        **{k: v for k, v in values.items() if k != "logo_path"},
+        "level": level,
+        "branch_id": branch_id if level == "branch" else None,
+        "logo_url": files.signed_url(values["logo_path"]),
+    }
+    return dict(s.TemplateOut(data).data)
+
+
+def _template_branch(request: Request, branch_id: UUID | None) -> UUID | None:
+    if branch_id is not None and branch_id not in allowed_branch_ids(request.auth.membership_id):
+        raise serializers.ValidationError({"branch_id": ["No such branch."]})
+    return branch_id
+
+
+@extend_schema(tags=["receipts"])
+class ReceiptTemplatesView(APIView):
+    permission_classes = [RequirePermission.of("shop.settings.update")]
+
+    @extend_schema(
+        operation_id="receipt_templates_get",
+        parameters=[s.TemplateQuery],
+        responses={200: s.TemplateOut},
+    )
+    def get(self, request: Request) -> Response:
+        branch_id = _template_branch(
+            request, _valid(s.TemplateQuery, request.query_params).get("branch_id")
+        )
+        values, level = services.effective_template(branch_id)
+        return Response(_template_out(values, level, branch_id))
+
+    @extend_schema(
+        operation_id="receipt_templates_put", request=s.TemplateIn, responses={200: s.TemplateOut}
+    )
+    def put(self, request: Request) -> Response:
+        data = _valid(s.TemplateIn, request.data)
+        branch_id = _template_branch(request, data.pop("branch_id", None))
+        with _errors():
+            services.put_template(_spender(request), branch_id, data)
+        values, level = services.effective_template(branch_id)
+        return Response(_template_out(values, level, branch_id))
+
+
+@extend_schema(tags=["receipts"])
+class ReceiptTemplateLogoView(APIView):
+    permission_classes = [RequirePermission.of("shop.settings.update")]
+    parser_classes = [MultiPartParser]
+
+    @extend_schema(
+        operation_id="receipt_templates_logo",
+        request={"multipart/form-data": s.LogoIn},
+        responses={200: s.LogoOut},
+    )
+    def put(self, request: Request) -> Response:
+        data = _valid(s.LogoIn, request.data)
+        branch_id = _template_branch(request, data.get("branch_id"))
+        upload = data["file"]
+        if upload.size > settings.UPLOAD_MAX_BYTES:
+            raise serializers.ValidationError({"file": ["The picture is larger than 2 MB."]})
+        with _errors():
+            path = services.set_template_logo(_spender(request), branch_id, upload.read())
+        return Response({"logo_url": files.signed_url(path)})
+
+
+def qr_payload(bin_number: str, sale: Sale, sold_at: datetime) -> str:
+    """What the receipt's QR code holds (D-099): the seller's BIN, the bill number, its time and
+    the amounts, as plain `KEY:value` pairs any phone can read. No URL: nothing is public."""
+    return (
+        f"BIN:{bin_number};BILL:{sale.bill_no};DATE:{sold_at:%Y-%m-%d %H:%M};"
+        f"TOTAL:{sale.grand_total};VAT:{sale.tax_total}"
+    )
+
+
+def receipt_out(sale_id: UUID, shop_id: UUID) -> dict[str, Any]:
+    """`receipts.get` (FR-S-09): everything a receipt prints, in English (D-040)."""
+    sale = (
+        Sale.objects.select_related("cashier", "customer", "register")
+        .prefetch_related(
+            Prefetch("items", SaleItem.objects.select_related("unit").order_by("line_no")),
+            Prefetch(
+                "payments",
+                Payment.objects.select_related("payment_method")
+                .filter(direction=Payment.Direction.IN)
+                .order_by("paid_at", "id"),
+            ),
+        )
+        .get(id=sale_id)
+    )
+    head = letterhead(shop_id, sale.branch_id)
+    values, _ = services.effective_template(sale.branch_id)
+    tz = shop_timezone(shop_id)
+    assert sale.sold_at is not None  # held bills have no receipt
+    sold_at = sale.sold_at.astimezone(tz)
+    items = list(sale.items.all())
+    rates: dict[Decimal, list[Decimal]] = {}
+    for item in items:
+        pair = rates.setdefault(item.tax_rate_percent, [Decimal("0.00"), Decimal("0.00")])
+        pair[0] += item.line_total - item.tax_amount
+        pair[1] += item.tax_amount
+    buyer = None
+    if sale.buyer_name or sale.buyer_address or sale.buyer_bin:
+        buyer = {"name": sale.buyer_name, "address": sale.buyer_address, "bin": sale.buyer_bin}
+    data = {
+        "shop": {**head["shop"], "vat_regime": shop_setting(shop_id, "vat_regime")},
+        "branch": head["branch"],
+        "buyer": buyer,
+        "template": {
+            **{
+                k: values[k]
+                for k in ("paper_width", "header_text", "footer_text", "show_qr", "layout")
+            },
+            "logo_url": files.signed_url(values["logo_path"]),
+        },
+        "bill_no": sale.bill_no,
+        "status": sale.status,
+        "sold_at": sold_at,
+        "cashier_name": sale.cashier.full_name,
+        "register_name": sale.register.name,
+        "customer": (
+            None
+            if sale.customer is None
+            else {"name": sale.customer.name, "phone": sale.customer.phone}
+        ),
+        "lines": [
+            {
+                "name": i.name_snapshot,
+                "name_bn": i.name_bn_snapshot,
+                "quantity": i.quantity,
+                "unit": i.unit.code,
+                "unit_price": i.unit_price,
+                "discount": i.discount_amount,
+                "sd_amount": i.sd_amount,
+                "tax_rate_percent": i.tax_rate_percent,
+                "tax_amount": i.tax_amount,
+                "line_total": i.line_total,
+            }
+            for i in items
+        ],
+        "totals": {
+            "subtotal": sale.subtotal,
+            "discount_total": sale.discount_total,
+            "sd_total": sale.sd_total,
+            "tax_total": sale.tax_total,
+            "service_charge": sale.service_charge,
+            "grand_total": sale.grand_total,
+            "paid_total": sale.paid_total,
+            "due_amount": sale.due_amount,
+        },
+        "sd_total": sale.sd_total,
+        "tax_breakdown": [
+            {"rate": rate, "taxable": pair[0], "tax": pair[1]}
+            for rate, pair in sorted(rates.items())
+        ],
+        "payments": [
+            {
+                "method": p.payment_method.code,
+                "amount": p.amount,
+                "tendered": p.tendered,
+                "transaction_ref": p.transaction_ref,
+            }
+            for p in sale.payments.all()
+        ],
+        "change_given": sale.change_given,
+        "qr_payload": qr_payload(head["shop"]["bin_number"], sale, sold_at)
+        if values["show_qr"]
+        else None,
+        "is_duplicate": sale.print_count > 0,
+        "print_count": sale.print_count,
+    }
+    with timezone.override(tz):  # times print in the shop's time zone, not the server's
+        return dict(s.ReceiptOut(data).data)
+
+
+def _printable_sale(request: Request, sale_id: UUID) -> Sale:
+    sale = visible_sales(request).filter(id=sale_id).only("id", "status").first()
+    if sale is None:
+        raise ApiError("NOT_FOUND", "Not found.", status.HTTP_404_NOT_FOUND)
+    if sale.status == Sale.Status.HELD:
+        raise ApiError("CONFLICT", "A held bill has no receipt yet.", status.HTTP_409_CONFLICT)
+    return sale
+
+
+@extend_schema(tags=["receipts"])
+class ReceiptView(APIView):
+    def get_permissions(self) -> list[BasePermission]:
+        return [RequireAnyPermission.of("sale.create", "sale.view_all")()]
+
+    @extend_schema(
+        operation_id="receipts_get", parameters=[s.ReceiptQuery], responses={200: s.ReceiptOut}
+    )
+    def get(self, request: Request, sale_id: UUID) -> Response:
+        _valid(s.ReceiptQuery, request.query_params)
+        _printable_sale(request, sale_id)
+        return Response(receipt_out(sale_id, request.shop_id))
+
+
+@extend_schema(tags=["receipts"])
+class ReceiptPrintedView(APIView):
+    def get_permissions(self) -> list[BasePermission]:
+        return [RequireAnyPermission.of("sale.create", "sale.view_all")()]
+
+    @extend_schema(operation_id="receipts_printed", request=None, responses={200: s.PrintedOut})
+    def post(self, request: Request, sale_id: UUID) -> Response:
+        _printable_sale(request, sale_id)
+        count = services.mark_printed(_spender(request), sale_id)
+        return Response({"print_count": count, "is_duplicate": count > 1})
