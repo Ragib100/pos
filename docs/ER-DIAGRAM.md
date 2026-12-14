@@ -447,7 +447,7 @@ erDiagram
 - `sales` stores **held bills too** (`status = held`, FR-S-06). Held bills do not touch stock until completed.
 - `UNIQUE (shop_id, branch_id, bill_no)`. Bill numbers come from `number_sequences` (4.10), one sequence per register to avoid contention.
 - A completed sale is **immutable**. Corrections happen via void or return. Never edit lines. A **void is allowed only while the sale's shift is open**, needs manager approval and a reason, and writes reversing entries (stock movements and payments) without deleting anything. After the shift closes, use a return.
-- Invariant: `SUM(payments.amount where direction='in') = paid_total` and `paid_total + due_amount >= grand_total`.
+- Invariant: `SUM(payments.amount where direction='in') = paid_total + due_amount = grand_total` on completion, where `due_amount` is the sum of the `credit` payments (D-102).
 - Credit (`credit` method) creates a customer ledger entry (4.5).
 - Split payment = several `payments` rows for one sale (FR-P-02). Change returned = `tendered - amount` on the cash row (FR-P-03).
 - Return window is a shop setting (`settings.return_days`, FR-R-03), validated by the app against `sales.sold_at`.

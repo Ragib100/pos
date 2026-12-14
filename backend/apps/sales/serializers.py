@@ -71,10 +71,13 @@ class PaymentIn(serializers.Serializer):
         required=False, default=False, help_text="Card or MFS: the cashier checked the slip"
     )
     gift_card_code = serializers.CharField(
-        max_length=64, required=False, allow_blank=True, help_text="Gift cards come with B1-08"
+        max_length=64, required=False, allow_blank=True, help_text="With the gift_card method"
     )
-    points = serializers.DecimalField(
-        **MONEY, required=False, allow_null=True, help_text="Loyalty comes with B1-08"
+    points = serializers.IntegerField(
+        min_value=1,
+        required=False,
+        allow_null=True,
+        help_text="With the loyalty method: the points used; amount must be what they are worth",
     )
 
 
@@ -102,7 +105,12 @@ class SaleCreateIn(_BillIn):
     payments = PaymentIn(many=True, required=False)
     note = serializers.CharField(max_length=500, required=False, allow_blank=True)
     approval_id = serializers.UUIDField(
-        required=False, allow_null=True, help_text="When a discount is over the role's limit"
+        required=False,
+        allow_null=True,
+        help_text=(
+            "When a discount is over the role's limit, or else when credit is over the "
+            "customer's limit (credit_limit)"
+        ),
     )
 
     def validate(self, data: dict) -> dict:
@@ -118,7 +126,11 @@ class SaleUpdateIn(_BillIn):
 
 class SaleCompleteIn(serializers.Serializer):
     payments = PaymentIn(many=True)
-    approval_id = serializers.UUIDField(required=False, allow_null=True)
+    approval_id = serializers.UUIDField(
+        required=False,
+        allow_null=True,
+        help_text="When credit is over the customer's limit (credit_limit)",
+    )
 
 
 class VoidIn(serializers.Serializer):

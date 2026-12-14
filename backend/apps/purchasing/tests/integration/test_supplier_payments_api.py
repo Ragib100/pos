@@ -111,10 +111,8 @@ class SupplierPaymentTests(PaymentApiTestCase):
         self.assertEqual(self.error_code(response), "SHIFT_REQUIRED")
 
     def test_customer_side_methods_are_refused(self) -> None:
-        credit = self.owner.post(
-            "/api/v1/payment-methods", {"code": "credit", "name": "Due"}, format="json"
-        ).data
-        response = self.pay(payment_method_id=credit["id"])
+        credit = PaymentMethod.objects.get(shop_id=self.shop_a.id, code="credit")  # B1-08 default
+        response = self.pay(payment_method_id=str(credit.id))
         self.assertEqual(self.error_code(response), "VALIDATION_ERROR")
 
     def test_owner_may_overpay(self) -> None:

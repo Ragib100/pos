@@ -15,7 +15,13 @@ from django.db import IntegrityError, transaction
 from django.db.models import F, ProtectedError
 from django.utils import timezone
 
-from apps.accounts.selectors import OpenShift, open_shift, shift_is_open, shop_setting
+from apps.accounts.selectors import (
+    OpenShift,
+    module_enabled,
+    open_shift,
+    shift_is_open,
+    shop_setting,
+)
 from apps.accounts.services import consume_approval, next_number
 from apps.audit.services import record
 from apps.catalog.selectors import SaleVariant, sale_variants, stock_variants, unit_price
@@ -39,7 +45,7 @@ from apps.sales.models import (
 
 QTY_STEP = Decimal("0.001")
 VAT_REGIMES = ("standard", "reduced_no_credit")  # shops that charge VAT on bills (D-060)
-LATER_METHODS = ("credit", "gift_card", "loyalty", "store_credit")  # B1-08
+CUSTOMER_METHODS = ("credit", "loyalty", "store_credit")  # need the bill's customer (B1-08)
 POINTLESS_METHODS = ("gift_card", "loyalty", "store_credit")  # earn no points (D-050)
 
 
@@ -76,6 +82,17 @@ class NotVoidable(Exception):
     """`SALE_NOT_VOIDABLE`: not completed, or its shift is closed (rule 6)."""
 
 
+class CreditLimitExceeded(Exception):
+    """`CREDIT_LIMIT_EXCEEDED`: the credit would take the customer's due over their limit and no
+    manager's `credit_limit` approval came with the call (FR-P-05)."""
+
+    def __init__(self, credit_limit: Decimal, due_balance: Decimal, amount: Decimal) -> None:
+        super().__init__("This credit is over the customer's credit limit.")
+        self.credit_limit = credit_limit
+        self.due_balance = due_balance
+        self.amount = amount
+
+
 @dataclass(frozen=True)
 class Seller:
     """Who sells, where, and what their role allows (from the session, never the client)."""
@@ -88,6 +105,7 @@ class Seller:
     can_override_price: bool = False
     discount_limit: Decimal | None = Decimal("0")  # None: no limit (owner)
     void_needs_approval: bool = True
+    credit_needs_approval: bool = True  # credit over the customer's limit (customer.credit)
     ip_address: str = ""
 
     @property
@@ -118,6 +136,8 @@ class PaymentRequest:
     tendered: Decimal | None = None
     transaction_ref: str = ""
     confirmed: bool = False
+    gift_card_code: str = ""  # with the gift_card method
+    points: int | None = None  # with the loyalty method
 
 
 @dataclass(frozen=True)
@@ -321,7 +341,8 @@ def _shift_here(seller: Seller) -> OpenShift:
     return shift
 
 
-def _approve_discount(seller: Seller, priced: Priced, approval_id: UUID | None) -> None:
+def _approve_discount(seller: Seller, priced: Priced, approval_id: UUID | None) -> bool:
+    """Use the approval for a discount over the role's limit. Returns whether it was used."""
     if priced.over_limit(seller.discount_limit):
         consume_approval(
             approval_id,
@@ -329,6 +350,8 @@ def _approve_discount(seller: Seller, priced: Priced, approval_id: UUID | None) 
             requested_by=seller.user_id,
             branch_id=seller.branch_id,
         )
+        return True
+    return False
 
 
 def _write_lines(sale: Sale, priced: Priced) -> list[SaleItem]:
@@ -373,11 +396,94 @@ def _set_totals(sale: Sale, priced: Priced) -> None:
     sale.grand_total = t.grand_total
 
 
-def _take_payments(
-    seller: Seller, sale: Sale, shift_id: UUID, payments: list[PaymentRequest]
+def _check_payment(sale: Sale, where: str, method: PaymentMethod, p: PaymentRequest) -> None:
+    """What each method needs besides the amount (B1-08)."""
+    if p.gift_card_code.strip() and method.code != "gift_card":
+        raise InvalidInput(f"{where}.gift_card_code", "Only a gift card payment has a code.")
+    if p.points is not None and method.code != "loyalty":
+        raise InvalidInput(f"{where}.points", "Only a loyalty payment uses points.")
+    if method.code in CUSTOMER_METHODS and sale.customer_id is None:
+        raise InvalidInput(f"{where}.payment_method_id", "Add the customer to the bill first.")
+    if method.code == "credit" and not module_enabled(sale.shop_id, "credit_sales"):
+        raise InvalidInput(
+            f"{where}.payment_method_id", "Credit sales are switched off for this shop."
+        )
+    if method.code == "gift_card" and not p.gift_card_code.strip():
+        raise InvalidInput(f"{where}.gift_card_code", "Enter the gift card code.")
+    if method.code == "loyalty" and p.points is None:
+        raise InvalidInput(f"{where}.points", "Enter the points to use.")
+
+
+def _charge_credit(seller: Seller, sale: Sale, amount: Decimal, approval_id: UUID | None) -> None:
+    """Add the credit to the customer's due. Over the limit it needs a manager's `credit_limit`
+    approval, unless the role holds `customer.credit` freely (then it is only audited)."""
+    assert sale.customer_id is not None
+    customer_id = sale.customer_id
+
+    def over_limit(credit_limit: Decimal, due_balance: Decimal) -> None:
+        if seller.credit_needs_approval:
+            if approval_id is None:
+                raise CreditLimitExceeded(credit_limit, due_balance, amount)
+            consume_approval(
+                approval_id,
+                "credit_limit",
+                requested_by=seller.user_id,
+                branch_id=sale.branch_id,
+                entity_id=customer_id,
+            )
+        _audit(
+            seller,
+            "sale.credit_over_limit",
+            "customer",
+            customer_id,
+            {
+                "sale_id": str(sale.id),
+                "amount": str(amount),
+                "credit_limit": str(credit_limit),
+                "due_balance": str(due_balance),
+                "approval_id": str(approval_id) if approval_id else None,
+            },
+        )
+
+    customers.charge_credit(seller.customer_who, customer_id, sale.id, amount, over_limit)
+
+
+def _post_to_customer(
+    seller: Seller,
+    sale: Sale,
+    taken: list[tuple[int, PaymentMethod, PaymentRequest]],
+    credit_approval_id: UUID | None,
 ) -> None:
-    """Check and write the payments (FR-P-02, D-042). They must add up to the bill exactly;
-    cash change comes from `tendered`."""
+    """Write the ledgers behind credit, store credit, points and gift card payments, in the
+    sale's transaction (D-039, D-050)."""
+    who = seller.customer_who
+    credit = sum((p.amount for _, m, p in taken if m.code == "credit"), Decimal("0.00"))
+    if credit > 0:
+        _charge_credit(seller, sale, credit, credit_approval_id)
+    for i, method, p in taken:
+        try:
+            if method.code == "store_credit":
+                assert sale.customer_id is not None
+                customers.spend_store_credit(who, sale.customer_id, sale.id, p.amount)
+            elif method.code == "loyalty":
+                assert sale.customer_id is not None and p.points is not None
+                customers.redeem_points(who, sale.customer_id, sale.id, p.points, p.amount)
+            elif method.code == "gift_card":
+                customers.redeem_gift_card(who, p.gift_card_code, p.amount, sale.id)
+        except customers.InvalidInput as e:
+            raise InvalidInput(f"payments[{i}].{e.field}", str(e)) from None
+
+
+def _take_payments(
+    seller: Seller,
+    sale: Sale,
+    shift_id: UUID,
+    payments: list[PaymentRequest],
+    credit_approval_id: UUID | None = None,
+) -> None:
+    """Check and write the payments (FR-P-02, FR-P-05, FR-P-06, D-042). They must add up to the
+    bill exactly; cash change comes from `tendered`. A credit payment is a payment row in the
+    `credit` method and the sale's `due_amount`; `paid_total` is what was paid otherwise."""
     methods = {
         m.id: m
         for m in PaymentMethod.objects.filter(
@@ -385,18 +491,16 @@ def _take_payments(
         )
     }
     rows, paid, change = [], Decimal("0.00"), Decimal("0.00")
+    taken: list[tuple[int, PaymentMethod, PaymentRequest]] = []
     now = timezone.now()
     for i, p in enumerate(payments):
         where = f"payments[{i}]"
         method = methods.get(p.payment_method_id)
         if method is None:
             raise InvalidInput(f"{where}.payment_method_id", "This payment method is not active.")
-        if method.code in LATER_METHODS:
-            raise InvalidInput(
-                f"{where}.payment_method_id", "This payment method is not available yet."
-            )
         if p.amount <= 0:
             raise InvalidInput(f"{where}.amount", "The amount must be more than zero.")
+        _check_payment(sale, where, method, p)
         verification = Payment.Verification.NONE
         if method.requires_reference:
             if not p.transaction_ref.strip():
@@ -411,6 +515,7 @@ def _take_payments(
                 raise InvalidInput(f"{where}.tendered", "Less than the amount.")
             change += p.tendered - p.amount
         paid += p.amount
+        taken.append((i, method, p))
         rows.append(
             Payment(
                 shop_id=sale.shop_id,
@@ -433,18 +538,26 @@ def _take_payments(
             "payments",
             "The payments are more than the bill. Enter the cash handed over as tendered.",
         )
+    _post_to_customer(seller, sale, taken, credit_approval_id)
     Payment.objects.bulk_create(rows)
-    sale.paid_total = paid
+    credit = sum((p.amount for _, m, p in taken if m.code == "credit"), Decimal("0.00"))
+    sale.paid_total = paid - credit
     sale.change_given = change
-    sale.due_amount = Decimal("0.00")
+    sale.due_amount = credit
 
 
-def _complete(seller: Seller, sale: Sale, shift: OpenShift, payments: list[PaymentRequest]) -> None:
+def _complete(
+    seller: Seller,
+    sale: Sale,
+    shift: OpenShift,
+    payments: list[PaymentRequest],
+    credit_approval_id: UUID | None = None,
+) -> None:
     """Number the bill, take the payments and the stock, and snapshot costs (D-049, B1-03)."""
     sale.shift_id = shift.id
     sale.register_id = shift.register_id
     sale.cashier_id = seller.user_id
-    _take_payments(seller, sale, shift.id, payments)
+    _take_payments(seller, sale, shift.id, payments, credit_approval_id)
     items = list(sale.items.order_by("line_no"))
     costs = stock.post_sale(
         seller.who,
@@ -498,7 +611,7 @@ def create_sale(
     priced = price(
         seller, lines, bill_discount=bill_discount, customer_id=customer_id, coupon_code=coupon_code
     )
-    _approve_discount(seller, priced, approval_id)
+    discount_approved = _approve_discount(seller, priced, approval_id)
     buyer = buyer or Buyer()
     try:
         with transaction.atomic():  # the unique key decides a race between two retries
@@ -524,8 +637,8 @@ def create_sale(
             raise
         return again, False
     _write_lines(sale, priced)
-    if status == Sale.Status.COMPLETED:
-        _complete(seller, sale, shift, payments or [])
+    if status == Sale.Status.COMPLETED:  # the approval is single-use: the discount comes first
+        _complete(seller, sale, shift, payments or [], None if discount_approved else approval_id)
     return sale, True
 
 
@@ -566,8 +679,14 @@ def update_held(
     return sale
 
 
-def complete_held(seller: Seller, sale_id: UUID, payments: list[PaymentRequest]) -> Sale:
-    """`sales.complete`: safe to retry. A completed bill comes back unchanged (D-032)."""
+def complete_held(
+    seller: Seller,
+    sale_id: UUID,
+    payments: list[PaymentRequest],
+    approval_id: UUID | None = None,
+) -> Sale:
+    """`sales.complete`: safe to retry. A completed bill comes back unchanged (D-032).
+    `approval_id` is a manager's `credit_limit` approval for credit over the limit."""
     sale = _locked(sale_id)
     if sale.status == Sale.Status.COMPLETED:
         return sale
@@ -575,7 +694,7 @@ def complete_held(seller: Seller, sale_id: UUID, payments: list[PaymentRequest])
         raise Conflict("This bill is not held.")
     if sale.branch_id != seller.branch_id:
         raise Conflict("This bill is held at another branch.")
-    _complete(seller, sale, _shift_here(seller), payments)
+    _complete(seller, sale, _shift_here(seller), payments, approval_id)
     return sale
 
 
@@ -608,6 +727,13 @@ def void_sale(seller: Seller, sale_id: UUID, reason: str, approval_id: UUID | No
             branch_id=sale.branch_id,
             entity_id=sale.id,
         )
+    try:  # credit and store credit back first: a due already paid off cannot be undone here
+        customers.reverse_sale_balances(seller.customer_who, sale.id)
+    except customers.InvalidInput:
+        raise NotVoidable(
+            "The customer has already paid off part of this credit. Use a return."
+        ) from None
+    customers.refund_sale_gift_cards(seller.customer_who, sale.id)
     stock.reverse_sale(seller.who, sale.branch_id, sale.id)
     customers.reverse_sale_points(seller.customer_who, sale.id)
     now = timezone.now()
@@ -641,7 +767,8 @@ def fail_payment(
     seller: Seller, payment_id: UUID, reason: str, approval_id: UUID | None
 ) -> Payment:
     """`payments.update`: a confirmed card or MFS payment found bad later (D-042). The sale is
-    unchanged; the amount is a loss on the payment's shift (customer due comes with B1-08)."""
+    unchanged. With a customer on the sale the amount becomes their due (`failed_payment`);
+    otherwise it is a loss on the payment's shift."""
     payment = Payment.objects.select_for_update().filter(id=payment_id).first()
     if payment is None:
         raise Conflict("This payment does not exist.")
@@ -663,6 +790,9 @@ def fail_payment(
     payment.failed_at = timezone.now()
     payment.failure_reason = reason
     payment.save()
+    sale = payment.sale
+    if sale is not None and sale.customer_id is not None:
+        customers.failed_payment_due(seller.customer_who, sale.customer_id, sale.id, payment.amount)
     _audit(
         seller,
         "payment.failed",
@@ -694,12 +824,16 @@ DEFAULT_METHODS = [
     ("bkash", "bKash", "বিকাশ", True),
     ("nagad", "Nagad", "নগদ", True),
     ("rocket", "Rocket", "রকেট", True),
+    ("credit", "Credit", "বাকি", False),  # B1-08: the four below need no transaction ID
+    ("gift_card", "Gift card", "গিফট কার্ড", False),
+    ("loyalty", "Loyalty points", "লয়্যালটি পয়েন্ট", False),
+    ("store_credit", "Store credit", "স্টোর ক্রেডিট", False),
 ]
 
 
 def add_default_payment_methods(shop_id: UUID, shop_type_code: str, preset: dict[str, Any]) -> None:
-    """The sales app's shop-created step (settings.SHOP_CREATED_STEPS): cash, card and the MFS
-    methods. Credit and the other methods come with B1-08. Safe to run twice."""
+    """The sales app's shop-created step (settings.SHOP_CREATED_STEPS): cash, card, the MFS
+    methods, and credit, gift card, loyalty and store credit (B1-08). Safe to run twice."""
     for code, name, name_bn, needs_ref in DEFAULT_METHODS:
         PaymentMethod.objects.get_or_create(
             shop_id=shop_id,
@@ -712,6 +846,12 @@ def save_payment_method(
     seller_shop_id: UUID, method: PaymentMethod | None, fields: dict[str, Any]
 ) -> PaymentMethod:
     """`payment_methods.create` / `update`. One row per code."""
+    code = fields.get("code", method.code if method else "")
+    needs_ref = fields.get("requires_reference", method.requires_reference if method else False)
+    if needs_ref and code in (*CUSTOMER_METHODS, "gift_card"):
+        raise InvalidInput(
+            "requires_reference", "Only card and MFS payments have a transaction ID."
+        )
     if method is None:
         if PaymentMethod.objects.filter(code=fields["code"]).exists():
             raise InvalidInput("code", "This method already exists.")

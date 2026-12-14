@@ -84,6 +84,17 @@ def _errors() -> Iterator[None]:
         raise ApiError("COUPON_INVALID", str(exc), UNPROCESSABLE) from None
     except services.NotVoidable as exc:
         raise ApiError("SALE_NOT_VOIDABLE", str(exc), UNPROCESSABLE) from None
+    except services.CreditLimitExceeded as exc:
+        raise ApiError(
+            "CREDIT_LIMIT_EXCEEDED",
+            str(exc),
+            UNPROCESSABLE,
+            {
+                "credit_limit": str(exc.credit_limit),
+                "due_balance": str(exc.due_balance),
+                "amount": str(exc.amount),
+            },
+        ) from None
     except OutOfStock as exc:
         raise ApiError(
             "OUT_OF_STOCK",
@@ -116,6 +127,8 @@ def _seller(request: Request) -> services.Seller:
         discount_limit=discount_limit(member),
         void_needs_approval=not role_allows(member, "sale.void")
         or needs_approval(member, "sale.void"),
+        credit_needs_approval=not role_allows(member, "customer.credit")
+        or needs_approval(member, "customer.credit"),
         ip_address=client_ip(request),
     )
 
@@ -140,11 +153,7 @@ def _lines(data: list[dict[str, Any]]) -> list[services.LineRequest]:
 
 def _payments(data: list[dict[str, Any]]) -> list[services.PaymentRequest]:
     out = []
-    for i, p in enumerate(data):
-        if p.get("gift_card_code") or p.get("points"):
-            raise serializers.ValidationError(
-                {f"payments[{i}]": ["Gift cards and loyalty points are not available yet."]}
-            )
+    for p in data:
         out.append(
             services.PaymentRequest(
                 payment_method_id=p["payment_method_id"],
@@ -152,6 +161,8 @@ def _payments(data: list[dict[str, Any]]) -> list[services.PaymentRequest]:
                 tendered=p.get("tendered"),
                 transaction_ref=p.get("transaction_ref", ""),
                 confirmed=p.get("confirmed", False),
+                gift_card_code=p.get("gift_card_code", ""),
+                points=p.get("points"),
             )
         )
     return out
@@ -518,7 +529,9 @@ class SaleCompleteView(APIView):
         _visible_sale(request, sale_id)
         data = _valid(s.SaleCompleteIn, request.data)
         with _errors():
-            sale = services.complete_held(_seller(request), sale_id, _payments(data["payments"]))
+            sale = services.complete_held(
+                _seller(request), sale_id, _payments(data["payments"]), data.get("approval_id")
+            )
         return Response(sale_out(sale.id))
 
 

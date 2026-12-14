@@ -1798,6 +1798,48 @@ paths:
               schema:
                 $ref: '#/components/schemas/DueCollectionOutCursorPage'
           description: ''
+    post:
+      operationId: due_collections_create
+      description: |-
+        A customer pays off due at the counter, on the cashier's open shift on this register
+        (D-038): a cash collection counts in the shift's expected cash.
+      parameters:
+      - in: path
+        name: customer_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - customers
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DueCollectionIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/DueCollectionIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/DueCollectionIn'
+        required: true
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DueCollectionCreated'
+          description: ''
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DueCollectionCreated'
+          description: Repeated client_request_id
   /api/v1/customers/{customer_id}/ledger:
     get:
       operationId: customers_ledger
@@ -7672,6 +7714,46 @@ components:
       required:
       - type
       - value
+    DueCollectionCreated:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        due_balance_after:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+      required:
+      - amount
+      - due_balance_after
+      - id
+    DueCollectionIn:
+      type: object
+      properties:
+        client_request_id:
+          type: string
+          maxLength: 64
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        payment_method_id:
+          type: string
+          format: uuid
+          description: Cash, card or MFS
+        transaction_ref:
+          type: string
+          description: Card or MFS
+          maxLength: 100
+      required:
+      - amount
+      - client_request_id
+      - payment_method_id
     DueCollectionOut:
       type: object
       properties:
@@ -10349,14 +10431,14 @@ components:
           description: 'Card or MFS: the cashier checked the slip'
         gift_card_code:
           type: string
-          description: Gift cards come with B1-08
+          description: With the gift_card method
           maxLength: 64
         points:
-          type: string
-          format: decimal
-          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          type: integer
+          minimum: 1
           nullable: true
-          description: Loyalty comes with B1-08
+          description: 'With the loyalty method: the points used; amount must be what
+            they are worth'
       required:
       - amount
       - payment_method_id
@@ -11399,6 +11481,7 @@ components:
           type: string
           format: uuid
           nullable: true
+          description: When credit is over the customer's limit (credit_limit)
       required:
       - payments
     SaleCreateIn:
@@ -11439,7 +11522,8 @@ components:
           type: string
           format: uuid
           nullable: true
-          description: When a discount is over the role's limit
+          description: When a discount is over the role's limit, or else when credit
+            is over the customer's limit (credit_limit)
       required:
       - client_request_id
       - lines
