@@ -6,6 +6,7 @@ locks the row, writes the ledger entry with its `balance_after` and updates the 
 the same transaction (rule 5)."""
 
 import secrets
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date
 from decimal import ROUND_FLOOR, Decimal
@@ -14,19 +15,25 @@ from uuid import UUID
 
 from django.db import IntegrityError, transaction
 from django.db.models import Sum
+from django.utils import timezone
 
 from apps.accounts.selectors import module_enabled, shop_setting, shop_today
 from apps.audit.services import record
 from apps.customers.models import (
     Customer,
     CustomerLedger,
+    DueCollection,
     GiftCard,
     GiftCardTransaction,
     LoyaltyTransaction,
 )
 
 ZERO = Decimal("0.00")
+CENT = Decimal("0.01")
 DELETED_NAME = "Deleted customer"
+VOID_NOTE = "Sale voided"
+# Methods a due can be paid with: money only, never credit, points, gift card or store credit.
+DUE_METHODS = ("cash", "card", "bkash", "nagad", "rocket")
 
 
 class InvalidInput(Exception):
@@ -384,3 +391,214 @@ def refund_gift_card(who: Who, card_id: UUID, amount: Decimal, sale_id: UUID) ->
     card.save()
     _card_txn(who, card, GiftCardTransaction.EntryType.REFUND, amount, sale_id)
     return card
+
+
+def refund_sale_gift_cards(who: Who, sale_id: UUID) -> None:
+    """A void puts back on each card what the sale took from it (B1-08)."""
+    rows = (
+        GiftCardTransaction.objects.filter(sale_id=sale_id)
+        .values("gift_card_id")
+        .annotate(total=Sum("amount_delta"))
+        .order_by("gift_card_id")
+    )
+    for row in rows:
+        if row["total"] < 0:
+            refund_gift_card(who, row["gift_card_id"], -row["total"], sale_id)
+
+
+# ---- Payments inside a sale (B1-08; FR-P-05, FR-P-06; D-039, D-050) ---------------------------
+# The sales app calls these inside the sale's transaction, after it checked that the sale's
+# customer is active and that the payments add up to the bill.
+
+
+def charge_credit(
+    who: Who,
+    customer_id: UUID,
+    sale_id: UUID,
+    amount: Decimal,
+    on_over_limit: Callable[[Decimal, Decimal], None],
+) -> CustomerLedger:
+    """A credit sale: the amount is added to the customer's due (`credit_sale`). When the new due
+    would pass the credit limit, `on_over_limit(credit_limit, due_balance)` is called with the
+    customer locked: it raises to refuse, or returns once a manager has approved."""
+    customer = Customer.objects.select_for_update().get(id=customer_id)
+    if customer.due_balance + amount > customer.credit_limit:
+        on_over_limit(customer.credit_limit, customer.due_balance)
+    return post_balance(
+        who,
+        customer_id,
+        CustomerLedger.BalanceType.DUE,
+        CustomerLedger.EntryType.CREDIT_SALE,
+        amount,
+        sale_id=sale_id,
+    )
+
+
+def spend_store_credit(
+    who: Who, customer_id: UUID, sale_id: UUID, amount: Decimal
+) -> CustomerLedger:
+    """Store credit used as a payment (`store_credit_used`); never more than the customer holds."""
+    try:
+        return post_balance(
+            who,
+            customer_id,
+            CustomerLedger.BalanceType.STORE_CREDIT,
+            CustomerLedger.EntryType.STORE_CREDIT_USED,
+            -amount,
+            sale_id=sale_id,
+        )
+    except InvalidInput:
+        raise InvalidInput("amount", "This is more than the customer's store credit.") from None
+
+
+def points_value(shop_id: UUID, points: int) -> Decimal:
+    """What `points` are worth as a payment (D-050: `point_value`, default 1 point = 1 taka)."""
+    value = Decimal(str(shop_setting(shop_id, "loyalty_rule")["point_value"]))
+    return (value * points).quantize(CENT)
+
+
+def redeem_points(
+    who: Who, customer_id: UUID, sale_id: UUID, points: int, amount: Decimal
+) -> LoyaltyTransaction:
+    """Points used as a payment (`redeem`). The amount must be exactly what the points are worth,
+    and the shop's loyalty module must be on."""
+    if not module_enabled(who.shop_id, "loyalty"):
+        raise InvalidInput("points", "Loyalty points are switched off for this shop.")
+    if points <= 0:
+        raise InvalidInput("points", "Enter the points to use.")
+    worth = points_value(who.shop_id, points)
+    if amount != worth:
+        raise InvalidInput("amount", f"{points} points are worth {worth}.")
+    return post_points(
+        who, customer_id, LoyaltyTransaction.EntryType.REDEEM, -points, sale_id=sale_id
+    )
+
+
+def reverse_sale_balances(who: Who, sale_id: UUID) -> None:
+    """A void takes the sale's credit back off the customer's due and gives back the store credit
+    it used, with opposite entries of the same type. Raises InvalidInput when the customer has
+    already paid off part of that credit, since the due cannot go below zero."""
+    rows = (
+        CustomerLedger.objects.filter(
+            sale_id=sale_id,
+            entry_type__in=[
+                CustomerLedger.EntryType.CREDIT_SALE,
+                CustomerLedger.EntryType.STORE_CREDIT_USED,
+            ],
+        )
+        .values("customer_id", "balance_type", "entry_type")
+        .annotate(total=Sum("amount"))
+        .order_by("customer_id", "balance_type", "entry_type")
+    )
+    for row in rows:
+        if row["total"]:
+            post_balance(
+                who,
+                row["customer_id"],
+                row["balance_type"],
+                row["entry_type"],
+                -row["total"],
+                sale_id=sale_id,
+                note=VOID_NOTE,
+            )
+
+
+def failed_payment_due(who: Who, customer_id: UUID, sale_id: UUID, amount: Decimal) -> None:
+    """A card or MFS payment found bad after the sale becomes the customer's due (D-042)."""
+    post_balance(
+        who,
+        customer_id,
+        CustomerLedger.BalanceType.DUE,
+        CustomerLedger.EntryType.FAILED_PAYMENT,
+        amount,
+        sale_id=sale_id,
+    )
+
+
+# ---- Due collections (FR-P-05, D-038) ---------------------------------------------------------
+
+
+def _payment_method(method_id: UUID) -> Any:
+    """The payment method row, read through the due collection's foreign key: the table belongs
+    to `sales`, a higher layer this app may not import (D-034)."""
+    method_model: Any = DueCollection._meta.get_field("payment_method").related_model
+    return method_model.objects.filter(id=method_id, is_active=True).first()
+
+
+def _due_after(collection_id: UUID) -> Decimal:
+    entry = CustomerLedger.objects.filter(due_collection_id=collection_id).first()
+    return entry.balance_after if entry else ZERO
+
+
+def collect_due(
+    who: Who,
+    *,
+    shift_id: UUID,
+    customer_id: UUID,
+    payment_method_id: UUID,
+    amount: Decimal,
+    transaction_ref: str,
+    client_request_id: str,
+) -> tuple[DueCollection, Decimal, bool]:
+    """`due_collections.create`: a customer pays off part or all of their due at the counter, on
+    the cashier's open shift (D-038). Repeating `client_request_id` returns the first collection
+    (D-032). Returns (collection, due balance after it, created)."""
+    existing = DueCollection.objects.filter(client_request_id=client_request_id).first()
+    if existing is not None:
+        return existing, _due_after(existing.id), False
+    if who.branch_id is None:
+        raise InvalidInput("branch_id", "Choose a branch first.")
+    customer = Customer.objects.select_for_update().filter(id=customer_id).first()
+    if customer is None:
+        raise InvalidInput("customer_id", "No customer with this id.")
+    if amount <= 0:
+        raise InvalidInput("amount", "The amount must be more than zero.")
+    if amount > customer.due_balance:
+        raise InvalidInput("amount", f"The customer owes {customer.due_balance}.")
+    method = _payment_method(payment_method_id)
+    if method is None:
+        raise InvalidInput("payment_method_id", "This payment method is not active.")
+    if method.code not in DUE_METHODS:
+        raise InvalidInput("payment_method_id", "A due is paid in cash, by card or by MFS.")
+    transaction_ref = transaction_ref.strip()
+    if method.requires_reference and not transaction_ref:
+        raise InvalidInput("transaction_ref", "Enter the transaction ID.")
+    try:
+        with transaction.atomic():  # the unique key decides a race between two retries
+            collection = DueCollection.objects.create(
+                shop_id=who.shop_id,
+                branch_id=who.branch_id,
+                shift_id=shift_id,
+                customer=customer,
+                payment_method_id=method.id,
+                amount=amount,
+                transaction_ref=transaction_ref,
+                client_request_id=client_request_id,
+                received_by_id=who.user_id,
+                received_at=timezone.now(),
+            )
+    except IntegrityError:
+        again = DueCollection.objects.filter(client_request_id=client_request_id).first()
+        if again is None:
+            raise
+        return again, _due_after(again.id), False
+    entry = post_balance(
+        who,
+        customer.id,
+        CustomerLedger.BalanceType.DUE,
+        CustomerLedger.EntryType.DUE_PAYMENT,
+        -amount,
+        due_collection_id=collection.id,
+    )
+    _audit(
+        who,
+        "due_collection.create",
+        "customer",
+        customer.id,
+        {
+            "amount": str(amount),
+            "method": method.code,
+            "due_balance_after": str(entry.balance_after),
+        },
+    )
+    return collection, entry.balance_after, True

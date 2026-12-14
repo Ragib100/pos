@@ -420,7 +420,20 @@ class FailedPaymentAndShiftTests(SaleApiTestCase):
 class PaymentMethodAndIsolationTests(SaleApiTestCase):
     def test_payment_methods(self) -> None:
         listed = self.till.get("/api/v1/payment-methods", {"is_active": "true"}).data["results"]
-        self.assertEqual([m["code"] for m in listed], ["cash", "card", "bkash", "nagad", "rocket"])
+        self.assertEqual(
+            [m["code"] for m in listed],
+            [
+                "cash",
+                "card",
+                "bkash",
+                "nagad",
+                "rocket",
+                "credit",
+                "gift_card",
+                "loyalty",
+                "store_credit",
+            ],
+        )
         dup = self.owner.post(
             "/api/v1/payment-methods", {"code": "cash", "name": "Cash 2"}, format="json"
         )
@@ -434,18 +447,17 @@ class PaymentMethodAndIsolationTests(SaleApiTestCase):
         self.assertEqual(
             self.error_code(
                 cashier.post(
-                    "/api/v1/payment-methods", {"code": "credit", "name": "Due"}, format="json"
+                    "/api/v1/payment-methods", {"code": "cheque", "name": "Cheque"}, format="json"
                 )
             ),
             "PERMISSION_DENIED",
         )
 
-    def test_later_methods_are_refused(self) -> None:
-        credit = self.owner.post(
-            "/api/v1/payment-methods", {"code": "credit", "name": "Due"}, format="json"
-        ).data
-        response = self.sell(payments=[{"payment_method_id": credit["id"], "amount": "115.00"}])
+    def test_credit_needs_a_customer(self) -> None:
+        credit = PaymentMethod.objects.get(code="credit", shop_id=self.shop_a.id)
+        response = self.sell(payments=[{"payment_method_id": str(credit.id), "amount": "115.00"}])
         self.assertEqual(self.error_code(response), "VALIDATION_ERROR")
+        self.assertIn("payments[0].payment_method_id", response.data["error"]["details"])
 
     def test_another_shop_cannot_touch_a_sale(self) -> None:
         sale = self.sell().data
@@ -466,7 +478,7 @@ class PaymentMethodAndIsolationTests(SaleApiTestCase):
         )
         self.assertEqual(self.error_code(failed), "NOT_FOUND")
         codes = [m["code"] for m in shop_b.get("/api/v1/payment-methods").data["results"]]
-        self.assertEqual(len(codes), 5)
+        self.assertEqual(len(codes), 9)
         for table in ("sales", "sale_items", "payments", "stock_movements"):
             self.assertOnlyShops(table)  # RLS: shop B sees none of shop A's rows
         self.assertOnlyShops("payment_methods", self.shop_b)

@@ -1388,6 +1388,21 @@ A record of the choices that shape the system, with the reasons, so they are not
 
 ---
 
+## D-102: Credit, gift card, loyalty and store-credit payments, and due collections
+**Status:** Accepted (Rashed, B1-08 for Ragib, reassigned from Ragib). Builds on D-038, D-039, D-042, D-050 and D-093.
+
+**Decision:**
+- **Methods.** Every shop has `credit`, `gift_card`, `loyalty` and `store_credit` next to cash, card and MFS (new shops through `add_default_payment_methods`, existing shops through migration `sales.0005`). They never take a transaction ID (`payment_methods.update` refuses it), so they are always `verification_status = none` (D-042) and can never be marked failed.
+- **A credit payment is a payment row** in the `credit` method, so shift totals and the Z-report show credit by method, and a void pays it out like any other. The sale's `due_amount` is the sum of its credit payments and `paid_total` the rest, so `SUM(payments in) = paid_total + due_amount = grand_total` (the ER invariant is changed to say so). Credit is not cash, so it never enters expected cash.
+- **Credit limit.** Credit that would take the due over `credit_limit` needs a manager's `credit_limit` approval naming the customer (`entity_id`), sent as `approval_id`. Without one the call answers `CREDIT_LIMIT_EXCEEDED` with the limit, the due and the amount, so the till can ask for the approval and retry, as with `APPROVAL_REQUIRED`. A role that holds `customer.credit` without approval (owners) passes, and the overrun is audited (`sale.credit_over_limit`). The check runs with the customer row locked. `sales.create` has one `approval_id`: a discount over the role's limit uses it first; a bill that needs both is held with one and completed with the other.
+- **Points as payment** carry the whole number of points; the amount must equal points × `point_value` exactly, so the till and the server agree on the value. Credit payments earn points (D-050 excludes only points, gift card and store credit).
+- **Void.** Before the stock goes back, the sale's `credit_sale` and `store_credit_used` entries are reversed with opposite entries of the same type, and each gift card gets back what the sale took. If the customer has already paid off part of that credit, the due cannot go below zero, so the void is refused (`SALE_NOT_VOIDABLE`) and a return (B1-09) is the way.
+- **Failed payment** (D-042): with a customer on the sale, the amount is posted to their due as `failed_payment`; it still shows in the Z-report's `failed_payments`.
+- **Due collections** are written by `customers.services.collect_due`: on the caller's open shift on the session's register, at most the current due, in cash, card or MFS only (card and MFS with a transaction ID), idempotent by `client_request_id`. Each writes a `due_payment` ledger entry linked by `due_collection_id`. `customers` reads the payment method through `DueCollection`'s foreign key, since `sales` is a higher layer it may not import (D-034).
+- **Not in this task:** selling gift cards at the till for money (D-093 says it comes with B1-08, but the task file does not list it); it needs its own decision on how the sale line and the card's issue entry fit together. The gift card stays issued from `gift_cards.create`.
+
+---
+
 ## Open items (not yet decided)
 
 Tracked in `REQUIREMENTS.md`, section 11, and in `PLAN.md`, section 3. Still open: the accountant's confirmation of the VAT model (gate G8, before M2: D-026, D-047, D-054, D-060), and the result of the real-printer test in final testing (M14, D-059).

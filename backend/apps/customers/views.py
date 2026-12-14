@@ -9,7 +9,7 @@ from typing import Any
 from uuid import UUID
 
 from django.db.models import Prefetch, QuerySet
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import serializers, status
 from rest_framework.permissions import BasePermission
 from rest_framework.request import Request
@@ -17,7 +17,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.permissions import RequireAnyPermission, RequirePermission
-from apps.accounts.selectors import shop_timezone, shop_today
+from apps.accounts.selectors import open_shift, shop_timezone, shop_today
 from apps.catalog.selectors import customer_group_exists
 from apps.core.errors import ApiError
 from apps.core.http import client_ip
@@ -294,8 +294,8 @@ class LoyaltyAdjustView(APIView):
 
 
 @extend_schema(tags=TAGS)
-class DueCollectionsView(APIView):
-    permission_classes = [RequirePermission.of(VIEW)]
+class DueCollectionsView(_PerMethod):
+    codes = {"GET": VIEW, "POST": "sale.create"}
 
     @extend_schema(
         operation_id="due_collections_list",
@@ -322,6 +322,45 @@ class DueCollectionsView(APIView):
             )
 
         return _page(self, request, rows, out)
+
+    @extend_schema(
+        operation_id="due_collections_create",
+        request=s.DueCollectionIn,
+        responses={
+            201: s.DueCollectionCreated,
+            200: OpenApiResponse(s.DueCollectionCreated, "Repeated client_request_id"),
+        },
+    )
+    def post(self, request: Request, customer_id: UUID) -> Response:
+        """A customer pays off due at the counter, on the cashier's open shift on this register
+        (D-038): a cash collection counts in the shift's expected cash."""
+        _get(Customer.objects.all(), customer_id)
+        data = _valid(s.DueCollectionIn, request.data)
+        auth = request.auth
+        shift = open_shift(request.user.id)
+        if (
+            shift is None
+            or auth.register_id is None
+            or shift.register_id != auth.register_id
+            or shift.branch_id != auth.branch_id
+        ):
+            raise ApiError(
+                "SHIFT_REQUIRED", "Open a shift on this register first.", status.HTTP_409_CONFLICT
+            )
+        with _errors():
+            collection, due_after, created = services.collect_due(
+                _who(request),
+                shift_id=shift.id,
+                customer_id=customer_id,
+                payment_method_id=data["payment_method_id"],
+                amount=data["amount"],
+                transaction_ref=data.get("transaction_ref", ""),
+                client_request_id=data["client_request_id"],
+            )
+        body = s.DueCollectionCreated(
+            {"id": collection.id, "amount": collection.amount, "due_balance_after": due_after}
+        ).data
+        return Response(body, status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)
 
 
 @extend_schema(tags=TAGS)

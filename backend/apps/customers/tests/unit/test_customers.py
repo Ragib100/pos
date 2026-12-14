@@ -194,3 +194,55 @@ class OverdueAlertTests(CustomerTestCase):
             ("due_overdue", self.rahim.id, self.user.id),
         )
         self.assertIn("250", alert.title)
+
+
+@tag("unit")
+class SalePaymentTests(CustomerTestCase):
+    """The ledger side of credit, store credit and points payments (B1-08)."""
+
+    def test_credit_within_the_limit_adds_to_the_due(self) -> None:
+        Customer.objects.filter(id=self.rahim.id).update(credit_limit=D("200"))
+        calls: list[tuple[Decimal, Decimal]] = []
+        services.charge_credit(self.who, self.rahim.id, None, D("150"), lambda *a: calls.append(a))
+        self.assertEqual((self.fresh().due_balance, calls), (D("150"), []))
+
+    def test_credit_over_the_limit_asks_the_caller(self) -> None:
+        Customer.objects.filter(id=self.rahim.id).update(credit_limit=D("100"))
+        services.post_balance(self.who, self.rahim.id, DUE, "credit_sale", D("60"))
+        calls: list[tuple[Decimal, Decimal]] = []
+        services.charge_credit(self.who, self.rahim.id, None, D("50"), lambda *a: calls.append(a))
+        self.assertEqual(calls, [(D("100"), D("60"))])  # limit and due before the sale
+        self.assertEqual(self.fresh().due_balance, D("110"))
+
+        def refuse(limit: Decimal, due: Decimal) -> None:
+            raise RuntimeError("over")
+
+        with self.assertRaises(RuntimeError), transaction.atomic():
+            services.charge_credit(self.who, self.rahim.id, None, D("1"), refuse)
+        self.assertEqual(self.fresh().due_balance, D("110"))
+
+    def test_store_credit_cannot_go_below_zero(self) -> None:
+        services.post_balance(self.who, self.rahim.id, CREDIT, "return_credit", D("30"))
+        services.spend_store_credit(self.who, self.rahim.id, None, D("20"))
+        with self.assertRaises(services.InvalidInput) as raised:
+            services.spend_store_credit(self.who, self.rahim.id, None, D("11"))
+        self.assertEqual(raised.exception.field, "amount")
+        self.assertEqual(self.fresh().store_credit_balance, D("10"))
+
+    def test_points_pay_at_their_value(self) -> None:
+        self.loyalty()
+        services.post_points(self.who, self.rahim.id, "adjust", 50)
+        self.assertEqual(services.points_value(self.shop_a.id, 20), D("20.00"))
+        with self.assertRaises(services.InvalidInput) as raised:
+            services.redeem_points(self.who, self.rahim.id, None, 20, D("25.00"))
+        self.assertEqual(raised.exception.field, "amount")
+        services.redeem_points(self.who, self.rahim.id, None, 20, D("20.00"))
+        self.assertEqual(self.fresh().loyalty_points, 30)
+        with self.assertRaises(services.InvalidInput):
+            services.redeem_points(self.who, self.rahim.id, None, 31, D("31.00"))
+
+    def test_no_points_payment_without_the_module(self) -> None:
+        self.loyalty(on=False)
+        with self.assertRaises(services.InvalidInput) as raised:
+            services.redeem_points(self.who, self.rahim.id, None, 1, D("1.00"))
+        self.assertEqual(raised.exception.field, "points")

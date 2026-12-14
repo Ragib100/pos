@@ -137,6 +137,21 @@ class DueCollectionOut(serializers.Serializer):
     received_at = serializers.DateTimeField()
 
 
+class DueCollectionIn(serializers.Serializer):
+    client_request_id = serializers.CharField(max_length=64)
+    amount = serializers.DecimalField(**MONEY, min_value=Decimal("0.01"))
+    payment_method_id = serializers.UUIDField(help_text="Cash, card or MFS")
+    transaction_ref = serializers.CharField(
+        max_length=100, required=False, allow_blank=True, help_text="Card or MFS"
+    )
+
+
+class DueCollectionCreated(serializers.Serializer):
+    id = serializers.UUIDField()
+    amount = serializers.DecimalField(**MONEY)
+    due_balance_after = serializers.DecimalField(**MONEY)
+
+
 class DuesQuery(serializers.Serializer):
     overdue_days = serializers.IntegerField(required=False, default=0, min_value=0)
     min_amount = serializers.DecimalField(
