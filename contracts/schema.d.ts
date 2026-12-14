@@ -735,7 +735,11 @@ export interface paths {
         };
         get: operations["due_collections_list"];
         put?: never;
-        post?: never;
+        /**
+         * @description A customer pays off due at the counter, on the cashier's open shift on this register
+         *     (D-038): a cash collection counts in the shift's expected cash.
+         */
+        post: operations["due_collections_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3154,6 +3158,26 @@ export interface components {
             /** Format: decimal */
             value: string;
         };
+        DueCollectionCreated: {
+            /** Format: uuid */
+            id: string;
+            /** Format: decimal */
+            amount: string;
+            /** Format: decimal */
+            due_balance_after: string;
+        };
+        DueCollectionIn: {
+            client_request_id: string;
+            /** Format: decimal */
+            amount: string;
+            /**
+             * Format: uuid
+             * @description Cash, card or MFS
+             */
+            payment_method_id: string;
+            /** @description Card or MFS */
+            transaction_ref?: string;
+        };
         DueCollectionOut: {
             /** Format: uuid */
             id: string;
@@ -4357,13 +4381,10 @@ export interface components {
              * @default false
              */
             confirmed: boolean;
-            /** @description Gift cards come with B1-08 */
+            /** @description With the gift_card method */
             gift_card_code?: string;
-            /**
-             * Format: decimal
-             * @description Loyalty comes with B1-08
-             */
-            points?: string | null;
+            /** @description With the loyalty method: the points used; amount must be what they are worth */
+            points?: number | null;
         };
         PaymentMethodIn: {
             code: components["schemas"]["CodeEnum"];
@@ -4777,7 +4798,10 @@ export interface components {
         };
         SaleCompleteIn: {
             payments: components["schemas"]["PaymentIn"][];
-            /** Format: uuid */
+            /**
+             * Format: uuid
+             * @description When credit is over the customer's limit (credit_limit)
+             */
             approval_id?: string | null;
         };
         SaleCreateIn: {
@@ -4793,7 +4817,7 @@ export interface components {
             note?: string;
             /**
              * Format: uuid
-             * @description When a discount is over the role's limit
+             * @description When a discount is over the role's limit, or else when credit is over the customer's limit (credit_limit)
              */
             approval_id?: string | null;
         };
@@ -7174,6 +7198,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DueCollectionOutCursorPage"];
+                };
+            };
+        };
+    };
+    due_collections_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customer_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DueCollectionIn"];
+                "application/x-www-form-urlencoded": components["schemas"]["DueCollectionIn"];
+                "multipart/form-data": components["schemas"]["DueCollectionIn"];
+            };
+        };
+        responses: {
+            /** @description Repeated client_request_id */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DueCollectionCreated"];
+                };
+            };
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DueCollectionCreated"];
                 };
             };
         };
