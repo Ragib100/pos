@@ -172,6 +172,12 @@ class Warning(serializers.Serializer):
     message = serializers.CharField()
 
 
+class OfferOut(serializers.Serializer):
+    promotion_id = serializers.UUIDField()
+    name = serializers.CharField()
+    discount_amount = serializers.DecimalField(**MONEY)
+
+
 class PreviewLineOut(serializers.Serializer):
     variant_id = serializers.UUIDField()
     name = serializers.CharField()
@@ -187,7 +193,7 @@ class PreviewLineOut(serializers.Serializer):
     tax_rate_percent = serializers.DecimalField(**PERCENT)
     tax_amount = serializers.DecimalField(**MONEY)
     line_total = serializers.DecimalField(**MONEY)
-    promotions = serializers.ListField(child=serializers.DictField(), help_text="B1-11")
+    promotions = OfferOut(many=True, help_text="Item and category offers on this line (D-104)")
 
 
 class _Totals(serializers.Serializer):
@@ -201,6 +207,8 @@ class _Totals(serializers.Serializer):
 
 class PreviewOut(_Totals):
     lines = PreviewLineOut(many=True)
+    coupon_code = serializers.CharField(allow_null=True)
+    promotions = OfferOut(many=True, help_text="Every offer on the bill, with its total")
     warnings = Warning(many=True)
 
 
@@ -241,7 +249,7 @@ class SaleOut(_Totals):
     due_amount = serializers.DecimalField(**MONEY)
     payments = PaymentOut(many=True)
     coupon_code = serializers.CharField(allow_null=True)
-    promotions = serializers.ListField(child=serializers.DictField(), help_text="B1-11")
+    promotions = OfferOut(many=True, help_text="Every offer on the bill, with its total")
     buyer = BuyerOut(allow_null=True)
     print_count = serializers.IntegerField()
     note = serializers.CharField()

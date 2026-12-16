@@ -147,3 +147,27 @@ class RegimeAndServiceTests(SimpleTestCase):
     def test_pack_price_is_not_rounded_before_the_line(self) -> None:
         bill = compute([LineIn(D("3.3333333"), D("3"), ZERO_RATED)])
         self.assertEqual(bill.grand_total, D("10.00"))
+
+
+@tag("unit")
+class PromotionDiscountTests(SimpleTestCase):
+    """Offers and the coupon come first; manual discounts work on what they leave (D-052)."""
+
+    def test_offers_come_before_manual_discounts_and_lower_the_vat_base(self) -> None:
+        offered = LineIn(D("100.00"), D("2"), EXCL_15, Discount("percent", D("10")), D("20.00"))
+        bill = compute([offered], bill_discount=Discount("amount", D("18.00")))
+        (only,) = bill.lines
+        # 200 - 20 (offer) = 180; 10% manual = 18; bill discount 18 -> 144 taxable
+        self.assertEqual(
+            (only.promotion_discount, only.manual_discount, only.bill_discount_share),
+            (D("20.00"), D("18.00"), D("18.00")),
+        )
+        self.assertEqual(only.discount_amount, D("56.00"))
+        self.assertEqual(only.tax_amount, D("21.60"))
+        self.assertEqual((bill.promotion_total, bill.discount_total), (D("20.00"), D("56.00")))
+        # the role limit is checked on the manual part against what the offers left: 36 of 180
+        self.assertEqual(bill.manual_discount_percent, D("20.00"))
+
+    def test_an_offer_cannot_take_more_than_the_line(self) -> None:
+        with self.assertRaises(BillError):
+            compute([LineIn(D("10.00"), D("1"), EXCL_15, None, D("10.01"))])

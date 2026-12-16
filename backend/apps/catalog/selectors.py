@@ -14,6 +14,7 @@ from django.utils.module_loading import import_string
 from apps.catalog.models import (
     AttributeDefinition,
     BranchVariant,
+    Category,
     ComboItem,
     CustomerGroup,
     GroupPrice,
@@ -488,3 +489,33 @@ def label_items(variant_ids: Iterable[UUID], branch_id: UUID | None) -> dict[UUI
 def customer_group_exists(group_id: UUID) -> bool:
     """For `customers` (B2-08): whether a customer group of this shop exists."""
     return CustomerGroup.objects.filter(id=group_id).exists()
+
+
+def variant_categories(variant_ids: Iterable[UUID]) -> dict[UUID, frozenset[UUID]]:
+    """For `promotions` (B1-11): each variant's category and every category above it, so a
+    category offer also covers its subcategories. A variant with no category maps to an empty
+    set."""
+    ids = set(variant_ids)
+    if not ids:
+        return {}
+    own = dict(ProductVariant.objects.filter(id__in=ids).values_list("id", "product__category_id"))
+    parents = dict(Category.objects.values_list("id", "parent_id"))
+    out: dict[UUID, frozenset[UUID]] = {}
+    for variant_id, first in own.items():
+        chain: set[UUID] = set()
+        category_id: UUID | None = first
+        while category_id is not None and category_id not in chain:
+            chain.add(category_id)
+            category_id = parents.get(category_id)
+        out[variant_id] = frozenset(chain)
+    return out
+
+
+def existing_variant_ids(variant_ids: Iterable[UUID]) -> set[UUID]:
+    """For `promotions` (B1-11): which of these variants exist in the shop."""
+    return set(ProductVariant.objects.filter(id__in=set(variant_ids)).values_list("id", flat=True))
+
+
+def existing_category_ids(category_ids: Iterable[UUID]) -> set[UUID]:
+    """For `promotions` (B1-11): which of these categories exist in the shop."""
+    return set(Category.objects.filter(id__in=set(category_ids)).values_list("id", flat=True))

@@ -527,7 +527,7 @@ Companion to `ER-DIAGRAM.md`. For each of the **73 tables** it explains **why th
 | paid_total | numeric | Amount received |
 | change_given | numeric | Cash change returned |
 | due_amount | numeric | Unpaid amount on credit sales |
-| coupon_id | uuid FK | Coupon used (nullable). A plain column until `coupons` exists; B1-11 adds the foreign key |
+| coupon_id | uuid FK | Coupon used (nullable). A same-shop foreign key since B1-11 (D-104) |
 | buyer_name | text | Buyer name for a Mushak 6.3 tax invoice (nullable, D-060) |
 | buyer_address | text | Buyer address for the tax invoice (nullable) |
 | buyer_bin | text | Buyer's BIN, for sales to VAT-registered buyers (nullable) |
@@ -578,6 +578,8 @@ Companion to `ER-DIAGRAM.md`. For each of the **73 tables** it explains **why th
 | sale_item_id | uuid FK | Specific line (nullable if bill-level) |
 | promotion_id | uuid FK | The offer applied |
 | discount_amount | numeric | Amount discounted by this offer |
+
+One row per line for `item` and `category` offers, one row with no `sale_item_id` for a `bill` offer (D-104).
 
 ## 4.4 `payment_methods`
 **Why:** The payment options a shop accepts (cash, card, bKash, Nagad, credit, gift card). Configurable per shop.
@@ -1029,13 +1031,15 @@ Companion to `ER-DIAGRAM.md`. For each of the **73 tables** it explains **why th
 | name | text | Offer name |
 | promo_type | text | `percent`, `fixed`, `bogo`, `min_purchase` |
 | scope | text | `item`, `category` or `bill` |
-| config | jsonb | Parameters (percent, buy/free quantities, minimum amount) |
+| config | jsonb | Parameters: `percent`; `amount`; `buy_qty` and `free_qty`; or `min_amount` with `percent` or `amount` (D-104) |
 | starts_at | timestamptz | Start of validity |
 | ends_at | timestamptz | End of validity (nullable) |
-| schedule | jsonb | Weekdays/time windows when active (nullable) |
+| schedule | jsonb | When active (nullable): `weekdays` (1 = Monday to 7 = Sunday) and/or `from_time`, `to_time` (HH:MM, shop time; may wrap past midnight) |
 | priority | int | Evaluation order, lower runs first |
 | is_stackable | boolean | Can combine with other offers |
 | status | text | `active` or `inactive` |
+
+A promotion with any coupon applies only with one of its codes; the others apply by themselves (D-104).
 
 ## 8.2 `promotion_targets`
 **Why:** Says which products, categories or branches a promotion applies to.
@@ -1057,7 +1061,7 @@ Companion to `ER-DIAGRAM.md`. For each of the **73 tables** it explains **why th
 | id | uuid PK | Coupon identifier |
 | shop_id | uuid FK | Owning shop |
 | promotion_id | uuid FK | Promotion the coupon unlocks |
-| code | text | Coupon code, unique within the shop |
+| code | text | Coupon code, upper-case, unique within the shop |
 | usage_limit | int | Total times it can be used (nullable = unlimited) |
 | per_customer_limit | int | Times one customer may use it (nullable) |
 | used_count | int | Times used so far |
@@ -1066,7 +1070,7 @@ Companion to `ER-DIAGRAM.md`. For each of the **73 tables** it explains **why th
 | status | text | `active` or `inactive` |
 
 ## 8.4 `coupon_redemptions`
-**Why:** Records each use of a coupon so limits can be enforced.
+**Why:** Records each use of a coupon so limits can be enforced. Append-only; written as the sale completes, with the coupon row locked (D-104).
 
 | Column | Type | Description |
 |---|---|---|

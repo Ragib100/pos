@@ -1416,6 +1416,23 @@ A record of the choices that shape the system, with the reasons, so they are not
 - **Figures.** A sale's status becomes `partially_returned` or `returned`. The shift's `returns_total` is the refund totals of the returns made on it. `reports.sales` takes returns off in the period they were made (by their branch, the cashier who processed them, and with a payment method the returns of bills paid with it): `net_total = sales_total − returns_total` (D-101). The dashboard still shows what was sold (D-100); a returns figure there would change its shape and is left for a later task.
 - **Reading.** `returns.list`, `returns.get` and `returns.slip` show returns made in the member's branches; without `sale.view_all` only the ones they processed. An exchange needs `sale.create` too.
 
+## D-104: How the promotion engine applies offers and coupons
+**Status:** Accepted (Rashed, B1-11 for Ragib, reassigned from Ragib). Builds on D-047, D-052 and D-090.
+
+**Context:** B1-11 needs the details D-052 leaves open: what "stopping the chain" means line by line, how each offer type works out its amount, when a coupon's use is counted, and how the counter learns why a code fails.
+
+**Decision:**
+- **Pure engine:** `promotions/engine.py` has no database access; `promotions.selectors.evaluate_bill` gathers the offers and lines, and `sales.services.price` calls it before the manual discounts (D-052 steps 1 and 2, then 3). `sales.bill` takes each line's offer total as `promotion_discount`, applies the manual line and bill discounts to what is left, and checks the role limit on the manual part against that remainder. Offers lower the VAT base (D-047).
+- **Automatic or coupon:** a promotion with any coupon applies only with one of its codes; the others apply by themselves. Automatic offers run by `priority` (then oldest first), and the coupon's offer runs last, whatever its priority.
+- **Stacking, per line:** a line that took a non-stackable offer takes no more offers, and a non-stackable offer skips lines that already took one. So a non-stackable offer ends the chain for the lines it touches, and other lines can still take later offers.
+- **Amounts:** `percent` takes that percent of what each matched line has left. `fixed` takes its amount per base unit on `item` and `category` offers, and once on `bill` offers, spread over the lines by what they have left (the last line takes the rounding). `bogo` pools the matched lines' whole base units; in each group of `buy_qty + free_qty`, the `free_qty` cheapest are free. `min_purchase` applies when the matched lines come to at least `min_amount`. No offer takes a line below zero. A `category` target covers its subcategories.
+- **Schedule:** `weekdays` (ISO, 1 = Monday) and a daily `from_time`-`to_time` window in the shop's time zone (D-066); a window past midnight wraps.
+- **Coupons:** codes are upper-case and unique per shop. `sales.preview`, `sales.create` and `coupons.validate` share the checks and the reason codes (API.md 4.14). A code that takes nothing off the bill is `NOT_APPLICABLE`. A held bill keeps the coupon and the discount it was held with (D-090).
+- **Counting a use:** a coupon is counted when its sale completes: the coupon row is locked (`FOR NO KEY UPDATE`, which does not wait on the sale's foreign key lock), the usage and per-customer limits are checked again, `used_count` goes up and an append-only `coupon_redemptions` row is written in the sale's transaction. A refused coupon rolls back the whole sale. A void keeps the use (open question below).
+- **Records:** `sale_promotions` keeps one row per line for `item` and `category` offers and one row with no line for a `bill` offer; sales and previews show them as `promotions`, and lines show their own.
+
+**Consequences:** Coupon limits hold under parallel sales (M11 exit criterion, tested with threads). Open for Ragib: whether a void should give the coupon use back, and whether the customer group's `discount_percent` (left for B1-11 in the B2-08 notes) should become an automatic offer; it is still not applied.
+
 ---
 
 ## Open items (not yet decided)

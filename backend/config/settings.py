@@ -252,6 +252,9 @@ SPECTACULAR_SETTINGS = {
         "ActiveSuspendedStatusEnum": ["active", "suspended"],
         "MembershipStatusEnum": ["active", "suspended", "removed"],
         "LanguageEnum": ["bn", "en"],
+        "PromotionScopeEnum": ["item", "category", "bill"],
+        "ScopeEnum": ["all", "own"],  # reports; named here since promotions also have a scope
+        "PromoTypeEnum": ["percent", "fixed", "bogo", "min_purchase"],
     },
 }
 
