@@ -390,6 +390,10 @@ Built in M11 (B1-11, D-104):
 - Coupon codes are 3 to 50 of A-Z, 0-9, `-` and `_`, stored upper-case. A used coupon keeps its code and promotion.
 - `coupons.validate` checks a code at the session's branch. An unusable code answers 200 with `valid: false` and `reason_code` (the sale itself refuses it with `COUPON_INVALID` and the same `reason_code`): `NOT_FOUND`, `INACTIVE`, `NOT_STARTED`, `NOT_NOW` (outside its schedule), `EXPIRED`, `USED_UP`, `CUSTOMER_REQUIRED` (it has a per-customer limit), `CUSTOMER_LIMIT`, `NOT_APPLICABLE` (nothing on the lines qualifies). `estimated_discount` is the coupon's own part for the `lines` given, or null without lines.
 
+Since B2-11 (D-105):
+- `coupons.validate` checks `lines` quantities as a sale line does (more than zero, at most three decimals, whole numbers for units that are not sold by weight) and answers `VALIDATION_ERROR` otherwise.
+- Promotion report data (bills, discounts per promotion and per coupon) is `reports.selectors.promotion_report`. It has no operation yet.
+
 ### 4.15 Expenses, notifications and full reports (M12, B1-12 and B2-12)
 
 Standard resource operations:

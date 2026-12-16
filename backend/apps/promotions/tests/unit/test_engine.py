@@ -185,3 +185,33 @@ class StoredFormTests(SimpleTestCase):
         self.assertFalse(engine.in_schedule(night, monday.replace(hour=12)))
         self.assertFalse(engine.in_schedule(night, datetime(2026, 12, 15, 23, 0)))
         self.assertTrue(engine.in_schedule(None, monday))
+
+
+@tag("unit")
+class BaseUnitTests(SimpleTestCase):
+    """B2-11 review (D-105): the engine counts in the variant's base unit, whatever unit the line
+    was sold in, so a pack, a weighed line and loose pieces behave the same way."""
+
+    def test_a_pack_counts_as_its_pieces(self) -> None:
+        box = Line(TEA, D("550.00"), D("12"))  # 1 box of 12 at 550, sold as a box
+        bogo = offer("bogo", "item", targets=item(TEA), buy_qty=1, free_qty=1)
+        self.assertEqual(run(bogo, lines=[box]).line_discounts, (D("275.00"),))  # 6 pieces free
+        fixed = offer("fixed", "item", targets=item(TEA), amount="5")
+        self.assertEqual(run(fixed, lines=[box]).line_discounts, (D("60.00"),))  # 5 a piece
+
+    def test_a_weighed_line_counts_only_whole_base_units_for_bogo(self) -> None:
+        rice = [line(RICE, "80", "2.5")]
+        bogo = offer("bogo", "item", targets=item(RICE), buy_qty=1, free_qty=1)
+        self.assertEqual(run(bogo, lines=rice).line_discounts, (D("80.00"),))  # 2 whole kg
+        fixed = offer("fixed", "item", targets=item(RICE), amount="5")
+        self.assertEqual(run(fixed, lines=rice).line_discounts, (D("12.50"),))  # 5 a kg
+        under_one = [line(RICE, "80", "0.75")]
+        self.assertEqual(run(bogo, lines=under_one).applied, ())
+
+    def test_offers_never_take_a_line_below_zero_together(self) -> None:
+        both = (
+            offer("percent", "item", 1, True, targets=item(TEA), percent="60"),
+            offer("fixed", "item", 2, True, targets=item(TEA), amount="30"),
+        )
+        out = run(*both, lines=[line(TEA, "50", "2")])
+        self.assertEqual((out.line_discounts, out.remaining), ((D("100.00"),), (D("0.00"),)))

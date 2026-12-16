@@ -8,7 +8,7 @@ from uuid import UUID
 from django.db.models import Count, DecimalField, F, Q, Sum
 from django.db.models.functions import ExtractHour, TruncDay, TruncMonth, TruncWeek
 
-from apps.sales.models import Expense, Payment, Sale, SaleItem, SaleReturn
+from apps.sales.models import Expense, Payment, Sale, SaleItem, SalePromotion, SaleReturn
 
 ZERO = Decimal("0.00")
 _SOLD = ~Q(status=Sale.Status.HELD)
@@ -220,3 +220,85 @@ def sold_base_quantities(
         ):
             out[variant_id] = out.get(variant_id, ZERO) + sign * quantity
     return out
+
+
+# ---- What offers and coupons took off (B2-11, promotion report data, D-105) --------------------
+
+
+def promotion_figures(
+    branch_ids: list[UUID],
+    start: datetime,
+    end: datetime,
+    *,
+    cashier_id: UUID | None = None,
+) -> dict[str, Any]:
+    """What the offers took off bills completed in [start, end) at these branches (optionally one
+    cashier's). Counts the same bills as `day_summary` and `sales_by_period`: voided and held
+    bills do not count, and returns are not taken off (a return refunds a share of the line,
+    offer included, D-103; `reports.sales` has the returns).
+
+    - `bills`, `sales_total`, `discount_total`, `promotion_total`: all the bills, the sum of
+      their grand totals, all their discounts and the part of those that came from offers
+      (manual discounts are the rest).
+    - `bills_with_offers`: bills that took at least one offer.
+    - `by_promotion`: per promotion, the bills it was on, the lines it took something off (0 for
+      a bill offer), what it took off and the grand totals of its bills.
+    - `by_coupon`: per coupon, the bills that used it and, per promotion, what was taken off
+      those bills (the coupon's own offer and any automatic ones; `reports` picks the coupon's)."""
+    sales = Sale.objects.filter(
+        branch_id__in=branch_ids, status__in=COUNTED, sold_at__gte=start, sold_at__lt=end
+    )
+    if cashier_id is not None:
+        sales = sales.filter(cashier_id=cashier_id)
+    totals = sales.aggregate(
+        bills=Count("id"), sales_total=Sum("grand_total"), discount_total=Sum("discount_total")
+    )
+    rows = SalePromotion.objects.filter(sale__in=sales)
+    bill_totals: dict[UUID, Decimal] = {}
+    for row in rows.values("promotion_id", "sale_id", "sale__grand_total").distinct():
+        pid = row["promotion_id"]
+        bill_totals[pid] = bill_totals.get(pid, ZERO) + row["sale__grand_total"]
+    by_promotion = [
+        {
+            "promotion_id": row["promotion_id"],
+            "bills": row["bills"],
+            "lines": row["lines"],
+            "discount_total": row["discount_total"],
+            "sales_total": bill_totals[row["promotion_id"]],
+        }
+        for row in rows.values("promotion_id")
+        .annotate(
+            bills=Count("sale_id", distinct=True),
+            lines=Count("sale_item_id"),
+            discount_total=Sum("discount_amount"),
+        )
+        .order_by("-discount_total", "promotion_id")
+    ]
+    coupon_bills = {
+        row["coupon_id"]: row["bills"]
+        for row in sales.filter(coupon_id__isnull=False)
+        .values("coupon_id")
+        .annotate(bills=Count("id"))
+    }
+    coupon_taken: dict[tuple[UUID, UUID], Decimal] = {
+        (row["sale__coupon_id"], row["promotion_id"]): row["s"]
+        for row in rows.filter(sale__coupon_id__isnull=False)
+        .values("sale__coupon_id", "promotion_id")
+        .annotate(s=Sum("discount_amount"))
+    }
+    return {
+        "bills": totals["bills"],
+        "bills_with_offers": rows.values("sale_id").distinct().count(),
+        "sales_total": totals["sales_total"] or ZERO,
+        "discount_total": totals["discount_total"] or ZERO,
+        "promotion_total": rows.aggregate(s=Sum("discount_amount"))["s"] or ZERO,
+        "by_promotion": by_promotion,
+        "by_coupon": [
+            {
+                "coupon_id": coupon_id,
+                "bills": bills,
+                "taken": {p: a for (c, p), a in coupon_taken.items() if c == coupon_id},
+            }
+            for coupon_id, bills in sorted(coupon_bills.items(), key=lambda kv: str(kv[0]))
+        ],
+    }

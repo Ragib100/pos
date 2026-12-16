@@ -1435,6 +1435,25 @@ A record of the choices that shape the system, with the reasons, so they are not
 
 ---
 
+## D-105: Promotion review against stock and pricing, and promotion report data
+**Status:** Accepted (Rashed, B2-11). Builds on D-034, D-052, D-101, D-103 and D-104.
+
+**Context:** B2-11 asks for a review of the promotion engine against stock and pricing, and for the data of a promotion report. It lists no API operations.
+
+**Decision:**
+- **What the review found, each pinned by a test** (`promotions/tests/unit/test_engine.py` `BaseUnitTests`, `promotions/tests/integration/test_promotion_review.py`):
+  - Offers count in the variant's base unit, whatever unit the line is sold in. A box of 12 is 12 pieces: a 1+1 offer on one box frees 6 pieces, and a `fixed` item offer of 5 takes 60 off the box.
+  - On a weighed item, `bogo` counts whole base units only (2.5 kg is 2 kg, so 1 kg is free; under 1 kg nothing is free). `percent` and `fixed` per kg use the exact weight.
+  - Offers apply to the price the bill charges: a customer group price or a price override gets the offer on top.
+  - Free units are sold units: they leave stock at their cost, so a 1+1 bill can show a loss on the dashboard, and the sales-to-stock check of `reports.sales` still balances, voids included (D-101). A combo takes an offer like any item and still moves its components.
+  - A return refunds the line's share after its offers (D-103). Returning one of a 1+1 pair refunds half the line, so the customer keeps the other unit at half price.
+  - Fixed: `coupons.validate` accepted line quantities a sale refuses (half a piece, more than three decimals). It now checks them as a sale line does and answers `VALIDATION_ERROR`.
+- **Report data:** `reports.selectors.promotion_report(branch_ids, start, end, cashier_id=None)` returns a `PromotionReport` for the bills completed in `[start, end)`: the same bills as `reports.sales` (completed, partially returned and returned; voided and held ones left out; returns not taken off). Totals: `bills`, `bills_with_offers`, `sales_total`, `discount_total`, `promotion_total` (offers and coupons) and `manual_total` (the rest). Per promotion: name, type, scope, `is_automatic`, the bills and lines it took something off (0 lines for a bill offer), what it took off, and the grand totals of those bills. Per coupon: code, promotion, the bills that used it and what its own offer took off them. It combines `sales.selectors.promotion_figures` with `promotions.selectors.promotion_summaries` and `coupon_promotions` (D-034). No endpoint yet: a `reports.promotions` operation can be added on it (B2-12 or later), with the scope rules of `reports.sales`.
+
+**Consequences:** No migration and no change to the API schema. Open for Ragib, as business rules, left as they are: whether a pack should count as one unit for `bogo` and `fixed` offers; whether `bogo` on weighed items should count only whole units; whether offers should apply on top of a price override or a group price; whether a partial return of a `bogo` set should take back the free part; whether a sale should warn when offers take a line below its cost. D-104's two open items (a void keeps the coupon use; the customer group's `discount_percent`) stay open.
+
+---
+
 ## Open items (not yet decided)
 
 Tracked in `REQUIREMENTS.md`, section 11, and in `PLAN.md`, section 3. Still open: the accountant's confirmation of the VAT model (gate G8, before M2: D-026, D-047, D-054, D-060), and the result of the real-printer test in final testing (M14, D-059).
