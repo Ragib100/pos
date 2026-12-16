@@ -415,6 +415,7 @@ erDiagram
         uuid shop_id FK
         uuid branch_id FK
         text return_no "UK with shop_id, branch_id"
+        text credit_note_no "UK with shop_id, nullable"
         text client_request_id "UK with shop_id"
         uuid sale_id FK
         uuid shift_id FK

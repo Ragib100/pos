@@ -1836,6 +1836,56 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/returns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Newest first. */
+        get: operations["returns_list"];
+        put?: never;
+        /** @description Refunds each line's share of what the sale recorded, VAT and SD included, and gives back what the sale was paid with in proportion (D-103). `RETURN_WINDOW_EXCEEDED` (422) once the shop's return days have passed and no `return_window` approval came with it. */
+        post: operations["returns_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/returns/{return_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["returns_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/returns/{return_id}/slip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["returns_slip"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/roles": {
         parameters: {
             query?: never;
@@ -1963,6 +2013,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["receipts_printed"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales/{sale_id}/returnable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["sales_returnable"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3207,6 +3273,33 @@ export interface components {
             /** @description Cursor of the next page, or null */
             next: string | null;
         };
+        /**
+         * @description The new bill of an exchange: a `sales.create` body. It is always completed, and is paid
+         *     first with the return's refund.
+         */
+        ExchangeSaleIn: {
+            lines: components["schemas"]["SaleLineIn"][];
+            /** Format: uuid */
+            customer_id?: string | null;
+            coupon_code?: string;
+            bill_discount?: components["schemas"]["DiscountIn"] | null;
+            client_request_id: string;
+            /** @default completed */
+            status: components["schemas"]["ExchangeSaleInStatusEnum"];
+            buyer?: components["schemas"]["BuyerIn"] | null;
+            payments?: components["schemas"]["PaymentIn"][];
+            note?: string;
+            /**
+             * Format: uuid
+             * @description When a discount is over the role's limit, or else when credit is over the customer's limit (credit_limit)
+             */
+            approval_id?: string | null;
+        };
+        /**
+         * @description * `completed` - completed
+         * @enum {string}
+         */
+        ExchangeSaleInStatusEnum: "completed";
         ExpenseCategoryIn: {
             name: string;
             name_bn?: string;
@@ -3537,6 +3630,12 @@ export interface components {
             rows_updated?: number;
             errors: components["schemas"]["ImportErrorOut"][];
         };
+        /**
+         * @description * `good` - good
+         *     * `damaged` - damaged
+         * @enum {string}
+         */
+        ItemConditionEnum: "good" | "damaged";
         JobOut: {
             /** Format: uuid */
             id: string;
@@ -4730,6 +4829,13 @@ export interface components {
             id: string;
             name: string;
         };
+        /**
+         * @description * `cash_back` - cash_back
+         *     * `store_credit` - store_credit
+         *     * `exchange` - exchange
+         * @enum {string}
+         */
+        RefundTypeEnum: "cash_back" | "store_credit" | "exchange";
         RegisterCreated: {
             /** Format: uuid */
             id: string;
@@ -4766,6 +4872,133 @@ export interface components {
         ResetPasswordRequest: {
             phone: string;
             reason: string;
+        };
+        ReturnCreateIn: {
+            client_request_id: string;
+            /** Format: uuid */
+            sale_id: string;
+            lines: components["schemas"]["ReturnLineIn"][];
+            refund_type: components["schemas"]["RefundTypeEnum"];
+            /**
+             * Format: uuid
+             * @description A cash method; refunds are paid in cash at launch (D-051). Default: cash.
+             */
+            refund_payment_method_id?: string | null;
+            exchange_sale?: components["schemas"]["ExchangeSaleIn"] | null;
+            reason?: string;
+            /**
+             * Format: uuid
+             * @description A `return` approval for this sale when your role needs one, or a `return_window` approval for this sale once the return window has passed
+             */
+            approval_id?: string | null;
+        };
+        ReturnLineIn: {
+            /** Format: uuid */
+            sale_item_id: string;
+            /** Format: decimal */
+            quantity: string;
+            item_condition: components["schemas"]["ItemConditionEnum"];
+        };
+        ReturnLineOut: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            sale_item_id: string;
+            /** Format: uuid */
+            variant_id: string;
+            name: string;
+            /** Format: decimal */
+            quantity: string;
+            item_condition: string;
+            /** Format: decimal */
+            refund_amount: string;
+            /** Format: decimal */
+            sd_amount: string;
+            /** Format: decimal */
+            tax_amount: string;
+        };
+        /** @description A return (`returns.create`, `returns.get`). */
+        ReturnOut: {
+            /** Format: uuid */
+            id: string;
+            return_no: string;
+            credit_note_no: string | null;
+            /** Format: uuid */
+            sale_id: string;
+            bill_no: string;
+            /** Format: decimal */
+            refund_total: string;
+            refund_type: string;
+            processed_by: components["schemas"]["Ref"];
+            /** Format: date-time */
+            created_at: string;
+            branch: components["schemas"]["Ref"];
+            /** Format: uuid */
+            shift_id: string;
+            approved_by: components["schemas"]["Ref"] | null;
+            /** Format: uuid */
+            exchange_sale_id: string | null;
+            reason: string;
+            lines: components["schemas"]["ReturnLineOut"][];
+            /** @description The refund paid out (direction out) and, for an exchange, the part of it that paid the new bill (direction in, on that bill) */
+            payments: components["schemas"]["ReturnPaymentOut"][];
+        };
+        ReturnPaymentOut: {
+            /** Format: uuid */
+            id: string;
+            /** @description The method's code */
+            method: string;
+            direction: string;
+            /** Format: decimal */
+            amount: string;
+            /** Format: decimal */
+            tendered: string | null;
+            transaction_ref: string;
+            verification_status: string;
+            /** Format: date-time */
+            paid_at: string;
+            /** Format: uuid */
+            sale_return_id: string;
+        };
+        /** @description A row of `returns.list` (API.md 4.12). */
+        ReturnSummaryOut: {
+            /** Format: uuid */
+            id: string;
+            return_no: string;
+            credit_note_no: string | null;
+            /** Format: uuid */
+            sale_id: string;
+            bill_no: string;
+            /** Format: decimal */
+            refund_total: string;
+            refund_type: string;
+            processed_by: components["schemas"]["Ref"];
+            /** Format: date-time */
+            created_at: string;
+        };
+        ReturnSummaryOutCursorPage: {
+            results: components["schemas"]["ReturnSummaryOut"][];
+            /** @description Cursor of the next page, or null */
+            next: string | null;
+        };
+        ReturnableLineOut: {
+            /** Format: uuid */
+            sale_item_id: string;
+            name: string;
+            /** Format: decimal */
+            sold_qty: string;
+            /** Format: decimal */
+            returned_qty: string;
+            /** Format: decimal */
+            returnable_qty: string;
+            /** Format: decimal */
+            unit_price: string;
+        };
+        ReturnableOut: {
+            within_window: boolean;
+            /** Format: date-time */
+            window_ends_at: string;
+            lines: components["schemas"]["ReturnableLineOut"][];
         };
         RoleIn: {
             name: string;
@@ -5211,6 +5444,61 @@ export interface components {
             default_settings: {
                 [key: string]: unknown;
             };
+        };
+        SlipLine: {
+            name: string;
+            name_bn: string;
+            /** Format: decimal */
+            quantity: string;
+            unit: string;
+            /** Format: decimal */
+            unit_price: string;
+            item_condition: string;
+            /** Format: decimal */
+            sd_amount: string;
+            /** Format: decimal */
+            tax_rate_percent: string;
+            /** Format: decimal */
+            tax_amount: string;
+            /** Format: decimal */
+            refund_amount: string;
+        };
+        SlipOut: {
+            shop: components["schemas"]["ReceiptShop"];
+            branch: components["schemas"]["ReceiptParty"];
+            buyer: components["schemas"]["BuyerOut"] | null;
+            return_no: string;
+            /** @description When the sale had a buyer BIN (D-060) */
+            credit_note_no: string | null;
+            /** @description The returned sale */
+            bill_no: string;
+            /**
+             * Format: date-time
+             * @description In the shop's time zone
+             */
+            sold_at: string;
+            /**
+             * Format: date-time
+             * @description In the shop's time zone
+             */
+            returned_at: string;
+            processed_by_name: string;
+            register_name: string;
+            lines: components["schemas"]["SlipLine"][];
+            /** Format: decimal */
+            sd_total: string;
+            /** Format: decimal */
+            tax_total: string;
+            /** Format: decimal */
+            refund_total: string;
+            refund_type: string;
+            /**
+             * Format: decimal
+             * @description Cash handed back (after what paid an exchange's new bill)
+             */
+            paid_out: string;
+            exchange_bill_no: string | null;
+            reason: string;
         };
         StockItem: {
             variant: components["schemas"]["DashboardVariant"];
@@ -9369,6 +9657,114 @@ export interface operations {
             };
         };
     };
+    returns_list: {
+        parameters: {
+            query?: {
+                branch_id?: string;
+                /** @description The `next` value of the previous page */
+                cursor?: string;
+                /** @description In the shop's time zone */
+                date_from?: string;
+                date_to?: string;
+                /** @description Rows per page (default 50, at most 200) */
+                limit?: number;
+                sale_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnSummaryOutCursorPage"];
+                };
+            };
+        };
+    };
+    returns_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReturnCreateIn"];
+                "application/x-www-form-urlencoded": components["schemas"]["ReturnCreateIn"];
+                "multipart/form-data": components["schemas"]["ReturnCreateIn"];
+            };
+        };
+        responses: {
+            /** @description Repeated client_request_id */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnOut"];
+                };
+            };
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnOut"];
+                };
+            };
+        };
+    };
+    returns_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                return_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnOut"];
+                };
+            };
+        };
+    };
+    returns_slip: {
+        parameters: {
+            query?: {
+                /** @description * `en` - en */
+                lang?: "en";
+            };
+            header?: never;
+            path: {
+                return_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlipOut"];
+                };
+            };
+        };
+    };
     roles_list: {
         parameters: {
             query?: {
@@ -9701,6 +10097,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PrintedOut"];
+                };
+            };
+        };
+    };
+    sales_returnable: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sale_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnableOut"];
                 };
             };
         };

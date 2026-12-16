@@ -32,6 +32,7 @@ ZERO = Decimal("0.00")
 CENT = Decimal("0.01")
 DELETED_NAME = "Deleted customer"
 VOID_NOTE = "Sale voided"
+RETURN_NOTE = "Sale returned"
 # Methods a due can be paid with: money only, never credit, points, gift card or store credit.
 DUE_METHODS = ("cash", "card", "bkash", "nagad", "rocket")
 
@@ -160,6 +161,7 @@ def post_balance(
     *,
     sale_id: UUID | None = None,
     due_collection_id: UUID | None = None,
+    sale_return_id: UUID | None = None,
     note: str = "",
 ) -> CustomerLedger:
     """Change a customer's due (+ owes more) or store credit (+ holds more) with a ledger row.
@@ -184,6 +186,7 @@ def post_balance(
         balance_after=after,
         sale_id=sale_id,
         due_collection_id=due_collection_id,
+        sale_return_id=sale_return_id,
         note=note,
         created_by_id=who.user_id,
     )
@@ -199,11 +202,12 @@ def post_points(
     delta: int,
     *,
     sale_id: UUID | None = None,
+    sale_return_id: UUID | None = None,
     note: str = "",
     allow_negative: bool = False,
 ) -> LoyaltyTransaction:
     """Change a customer's points with a ledger row. The balance may go below zero only for a
-    reversal (a void after the points were spent)."""
+    reversal (a void or a return after the points were spent)."""
     if delta == 0:
         raise InvalidInput("points_delta", "The change must not be zero.")
     customer = Customer.objects.select_for_update().get(id=customer_id)
@@ -216,6 +220,7 @@ def post_points(
         shop_id=customer.shop_id,
         customer=customer,
         sale_id=sale_id,
+        sale_return_id=sale_return_id,
         entry_type=entry_type,
         points_delta=delta,
         balance_after=after,
@@ -286,11 +291,19 @@ def _new_code() -> str:
             return code
 
 
-def _card_txn(who: Who, card: GiftCard, kind: str, delta: Decimal, sale_id: UUID | None) -> None:
+def _card_txn(
+    who: Who,
+    card: GiftCard,
+    kind: str,
+    delta: Decimal,
+    sale_id: UUID | None,
+    sale_return_id: UUID | None = None,
+) -> None:
     GiftCardTransaction.objects.create(
         shop_id=card.shop_id,
         gift_card=card,
         sale_id=sale_id,
+        sale_return_id=sale_return_id,
         entry_type=kind,
         amount_delta=delta,
         balance_after=card.balance,
@@ -380,7 +393,13 @@ def redeem_gift_card(who: Who, code: str, amount: Decimal, sale_id: UUID) -> Gif
     return card
 
 
-def refund_gift_card(who: Who, card_id: UUID, amount: Decimal, sale_id: UUID) -> GiftCard:
+def refund_gift_card(
+    who: Who,
+    card_id: UUID,
+    amount: Decimal,
+    sale_id: UUID,
+    sale_return_id: UUID | None = None,
+) -> GiftCard:
     """Put money back on a card (a void or a return of a sale it paid for)."""
     card = GiftCard.objects.select_for_update().get(id=card_id)
     if amount <= 0 or card.balance + amount > card.initial_value:
@@ -389,7 +408,7 @@ def refund_gift_card(who: Who, card_id: UUID, amount: Decimal, sale_id: UUID) ->
     if card.status == GiftCard.Status.USED:
         card.status = GiftCard.Status.ACTIVE
     card.save()
-    _card_txn(who, card, GiftCardTransaction.EntryType.REFUND, amount, sale_id)
+    _card_txn(who, card, GiftCardTransaction.EntryType.REFUND, amount, sale_id, sale_return_id)
     return card
 
 
@@ -500,6 +519,73 @@ def reverse_sale_balances(who: Who, sale_id: UUID) -> None:
                 -row["total"],
                 sale_id=sale_id,
                 note=VOID_NOTE,
+            )
+
+
+def reduce_due_for_return(
+    who: Who, customer_id: UUID, amount: Decimal, sale_id: UUID, sale_return_id: UUID
+) -> Decimal:
+    """A return takes its share of a credit sale off the customer's due (`return_credit`), but
+    never more than they still owe: what they already paid off comes back as money (D-103).
+    Returns the amount taken off."""
+    customer = Customer.objects.select_for_update().get(id=customer_id)
+    off = min(amount, customer.due_balance)
+    if off > 0:
+        post_balance(
+            who,
+            customer_id,
+            CustomerLedger.BalanceType.DUE,
+            CustomerLedger.EntryType.RETURN_CREDIT,
+            -off,
+            sale_id=sale_id,
+            sale_return_id=sale_return_id,
+            note=RETURN_NOTE,
+        )
+    return off
+
+
+def credit_for_return(
+    who: Who, customer_id: UUID, amount: Decimal, sale_id: UUID, sale_return_id: UUID
+) -> None:
+    """A return's refund (or the store credit the sale used) back as store credit."""
+    post_balance(
+        who,
+        customer_id,
+        CustomerLedger.BalanceType.STORE_CREDIT,
+        CustomerLedger.EntryType.RETURN_CREDIT,
+        amount,
+        sale_id=sale_id,
+        sale_return_id=sale_return_id,
+        note=RETURN_NOTE,
+    )
+
+
+def points_for_return(
+    who: Who,
+    customer_id: UUID,
+    sale_id: UUID,
+    sale_return_id: UUID,
+    *,
+    earned_back: int,
+    redeemed_back: int,
+) -> None:
+    """A return takes back the points earned on what came back and gives back the points used
+    on it (D-050), as `earn` and `redeem` entries of the opposite sign. The balance may go below
+    zero when the earned points were already spent, as with a void (D-093)."""
+    for entry_type, delta in (
+        (LoyaltyTransaction.EntryType.EARN, -earned_back),
+        (LoyaltyTransaction.EntryType.REDEEM, redeemed_back),
+    ):
+        if delta:
+            post_points(
+                who,
+                customer_id,
+                entry_type,
+                delta,
+                sale_id=sale_id,
+                sale_return_id=sale_return_id,
+                note=RETURN_NOTE,
+                allow_negative=True,
             )
 
 
