@@ -1,5 +1,5 @@
 """Write operations of the sales app (API.md 4.8; FR-S, FR-P; D-026, D-032, D-042, D-049, D-052,
-D-060, D-090). Every function runs in the request transaction with the shop in the context.
+D-060, D-090, D-103). Every function runs in the request transaction with the shop in the context.
 
 A completed sale is written in one transaction: the bill number, the lines with their snapshots,
 the payments and the stock movements (rule 6, rule 7, D-049). A held sale touches no stock and has
@@ -32,6 +32,8 @@ from apps.customers import services as customers
 from apps.customers.selectors import sale_customer
 from apps.inventory import services as stock
 from apps.inventory.selectors import batch_owners, on_hand_by_variant
+from apps.promotions import selectors as promos
+from apps.promotions import services as coupons
 from apps.sales import bill
 from apps.sales.models import (
     Expense,
@@ -41,6 +43,7 @@ from apps.sales.models import (
     ReceiptTemplate,
     Sale,
     SaleItem,
+    SalePromotion,
 )
 
 QTY_STEP = Decimal("0.001")
@@ -75,7 +78,11 @@ class PaymentNotComplete(Exception):
 
 
 class CouponInvalid(Exception):
-    """Coupons come with the promotion engine (B1-11); until then every code is refused."""
+    """`COUPON_INVALID` (D-103): `reason_code` says why (`promotions.selectors.REASONS`)."""
+
+    def __init__(self, message: str, reason_code: str) -> None:
+        super().__init__(message)
+        self.reason_code = reason_code
 
 
 class NotVoidable(Exception):
@@ -162,6 +169,9 @@ class Priced:
     lines: list[PricedLine]
     totals: bill.BillOut
     warnings: list[dict[str, str]] = field(default_factory=list)
+    taken: tuple[promos.OfferTaken, ...] = ()  # promotions and the coupon's, in order
+    coupon_id: UUID | None = None
+    coupon_code: str = ""
 
     def over_limit(self, limit: Decimal | None) -> bool:
         return limit is not None and self.totals.manual_discount_percent > limit
@@ -178,11 +188,6 @@ def _customer_group(customer_id: UUID | None) -> UUID | None:
     if customer is None:
         raise InvalidInput("customer_id", "No active customer with this id.")
     return customer.group_id
-
-
-def _check_coupon(coupon_code: str) -> None:
-    if coupon_code:
-        raise CouponInvalid("This coupon is not valid.")
 
 
 def _service_vat_percent(shop_id: UUID) -> Decimal:
@@ -228,7 +233,6 @@ def price(
 ) -> Priced:
     """Price a bill at the seller's branch (D-008, D-052, D-047, D-060). No side effects."""
     group_id = _customer_group(customer_id)
-    _check_coupon(coupon_code)
     if not lines:
         raise InvalidInput("lines", "Add at least one item.")
     variants = sale_variants([line.variant_id for line in lines], seller.branch_id, group_id)
@@ -256,6 +260,20 @@ def price(
             overridden = False
         priced_inputs.append((line, variant, unit.factor_to_base, amount, overridden))
 
+    try:  # D-052 steps 1 and 2: automatic offers, then the coupon
+        evaluation = promos.evaluate_bill(
+            seller.shop_id,
+            seller.branch_id,
+            [
+                promos.BillLine(variant.id, bill.money(amount * line.quantity), line.quantity * f)
+                for line, variant, f, amount, _ in priced_inputs
+            ],
+            at=timezone.now(),
+            coupon_code=coupon_code.strip(),
+            customer_id=customer_id,
+        )
+    except promos.CouponInvalid as exc:
+        raise CouponInvalid(str(exc), exc.reason_code) from None
     regime = shop_setting(seller.shop_id, "vat_regime")
     try:
         totals = bill.compute(
@@ -270,8 +288,9 @@ def price(
                         variant.tax.is_inclusive,
                     ),
                     discount=line.discount,
+                    promotion_discount=evaluation.line_discounts[i],
                 )
-                for line, variant, _, amount, _ in priced_inputs
+                for i, (line, variant, _, amount, _) in enumerate(priced_inputs)
             ],
             bill_discount=bill_discount,
             charge_vat=regime in VAT_REGIMES,
@@ -291,6 +310,9 @@ def price(
             )
         ],
         totals=totals,
+        taken=evaluation.taken,
+        coupon_id=evaluation.coupon_id,
+        coupon_code=evaluation.coupon_code,
     )
     priced.warnings = _warnings(seller, priced)
     return priced
@@ -383,7 +405,38 @@ def _write_lines(sale: Sale, priced: Priced) -> list[SaleItem]:
                 price_overridden=line.overridden,
             )
         )
-    return SaleItem.objects.bulk_create(items)
+    items = SaleItem.objects.bulk_create(items)
+    rows = []
+    for taken in priced.taken:  # D-103: per line, or once for a whole-bill offer
+        if taken.scope == "bill":
+            rows.append(
+                SalePromotion(
+                    shop_id=sale.shop_id,
+                    sale=sale,
+                    promotion_id=taken.promotion_id,
+                    discount_amount=taken.total,
+                )
+            )
+            continue
+        rows.extend(
+            SalePromotion(
+                shop_id=sale.shop_id,
+                sale=sale,
+                sale_item=item,
+                promotion_id=taken.promotion_id,
+                discount_amount=amount,
+            )
+            for item, amount in zip(items, taken.amounts, strict=True)
+            if amount > 0
+        )
+    SalePromotion.objects.bulk_create(rows)
+    return items
+
+
+def _clear_lines(sale: Sale) -> None:
+    """A held bill is a draft: its lines and offers go before they are written again."""
+    SalePromotion.objects.filter(sale=sale).delete()
+    SaleItem.objects.filter(sale=sale).delete()
 
 
 def _set_totals(sale: Sale, priced: Priced) -> None:
@@ -553,7 +606,13 @@ def _complete(
     payments: list[PaymentRequest],
     credit_approval_id: UUID | None = None,
 ) -> None:
-    """Number the bill, take the payments and the stock, and snapshot costs (D-049, B1-03)."""
+    """Number the bill, take the payments and the stock, and snapshot costs (D-049, B1-03). A
+    coupon's use is recorded with its limits checked under a lock (D-103)."""
+    if sale.coupon_id is not None:
+        try:
+            coupons.redeem(sale.shop_id, sale.coupon_id, sale.id, sale.customer_id)
+        except coupons.CouponInvalid as exc:
+            raise CouponInvalid(str(exc), exc.reason_code) from None
     sale.shift_id = shift.id
     sale.register_id = shift.register_id
     sale.cashier_id = seller.user_id
@@ -622,6 +681,7 @@ def create_sale(
                 shift_id=shift.id,
                 cashier_id=seller.user_id,
                 customer_id=customer_id,
+                coupon_id=priced.coupon_id,
                 client_request_id=client_request_id,
                 status=Sale.Status.HELD,
                 buyer_name=buyer.name,
@@ -670,10 +730,11 @@ def update_held(
         seller, lines, bill_discount=bill_discount, customer_id=customer_id, coupon_code=coupon_code
     )
     _approve_discount(seller, priced, approval_id)
-    SaleItem.objects.filter(sale=sale).delete()  # a held bill is a draft; nothing was posted
+    _clear_lines(sale)  # nothing was posted for a held bill
     _write_lines(sale, priced)
     _set_totals(sale, priced)
     sale.customer_id = customer_id
+    sale.coupon_id = priced.coupon_id
     sale.note = note
     sale.save()
     return sale
@@ -703,7 +764,7 @@ def discard_held(sale_id: UUID) -> None:
     sale = _locked(sale_id)
     if sale.status != Sale.Status.HELD:
         raise Conflict("Only a held bill can be discarded.")
-    SaleItem.objects.filter(sale=sale).delete()
+    _clear_lines(sale)
     sale.delete()
 
 

@@ -1,9 +1,9 @@
 """Sales tables (DATA-DICTIONARY 4.1, 4.2, 4.4, 4.5). A completed sale is never edited (rule 6):
 mistakes are fixed with a void or a return. Lines snapshot name, price, cost and tax (rule 7).
 
-`sales.coupon_id` is a plain column until the promotions table exists; B1-11 adds its foreign
-key (D-090). `sales.customer_id` points at `customers` since B2-08 (D-093). `sale_promotions` and
-`payments.sale_return_id` come with B1-11 and B1-09."""
+`sales.customer_id` points at `customers` since B2-08 (D-093), and `sales.coupon_id` at `coupons`
+since B1-11 (D-103), which also adds `sale_promotions`. `payments.sale_return_id` comes with
+B1-09."""
 
 from django.conf import settings
 from django.db import models
@@ -92,7 +92,14 @@ class Sale(TenantModel):
     paid_total = models.DecimalField(max_digits=14, decimal_places=2, default=0)
     change_given = models.DecimalField(max_digits=14, decimal_places=2, default=0)
     due_amount = models.DecimalField(max_digits=14, decimal_places=2, default=0)
-    coupon_id = models.UUIDField(null=True, blank=True)
+    coupon = models.ForeignKey(
+        "promotions.Coupon",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="+",
+        db_constraint=False,  # enforced by the composite "same shop" key (sales 0006)
+    )
     buyer_name = models.CharField(max_length=200, blank=True, default="")
     buyer_address = models.CharField(max_length=500, blank=True, default="")
     buyer_bin = models.CharField(max_length=30, blank=True, default="")
@@ -213,6 +220,34 @@ class SaleItem(TenantModel):
         indexes = [
             shop_index("sale", name="sale_items_shop_sale_idx"),
             shop_index("variant", name="sale_items_shop_variant_idx"),
+        ]
+
+
+class SalePromotion(TenantModel):
+    """An offer taken off a sale (DATA-DICTIONARY 4.3, D-103): per line for `item` and `category`
+    offers, once with no line for `bill` offers. Written with the lines; a held bill's rows are
+    replaced with its lines."""
+
+    sale = models.ForeignKey(Sale, on_delete=models.PROTECT, related_name="promotions")
+    sale_item = models.ForeignKey(
+        SaleItem, on_delete=models.PROTECT, null=True, blank=True, related_name="promotions"
+    )
+    promotion = models.ForeignKey(
+        "promotions.Promotion", on_delete=models.PROTECT, related_name="+"
+    )
+    discount_amount = models.DecimalField(max_digits=14, decimal_places=2)
+
+    class Meta:
+        db_table = "sale_promotions"
+        constraints = [
+            _shop_id_unique("sale_promotions"),
+            models.CheckConstraint(
+                condition=Q(discount_amount__gt=0), name="sale_promotions_amount_positive"
+            ),
+        ]
+        indexes = [
+            shop_index("sale", name="sale_promos_shop_sale_idx"),
+            shop_index("promotion", name="sale_promos_shop_promo_idx"),
         ]
 
 

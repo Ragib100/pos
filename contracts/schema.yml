@@ -1408,6 +1408,216 @@ paths:
               schema:
                 $ref: '#/components/schemas/CountOut'
           description: ''
+  /api/v1/coupons:
+    get:
+      operationId: coupons_list
+      parameters:
+      - in: query
+        name: cursor
+        schema:
+          type: string
+        description: The `next` value of the previous page
+      - in: query
+        name: limit
+        schema:
+          type: integer
+        description: Rows per page (default 50, at most 200)
+      - in: query
+        name: promotion_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: q
+        schema:
+          type: string
+          maxLength: 50
+          minLength: 1
+        description: Part of the code
+      - in: query
+        name: status
+        schema:
+          enum:
+          - active
+          - inactive
+          type: string
+          minLength: 1
+        description: |-
+          * `active` - Active
+          * `inactive` - Inactive
+      tags:
+      - promotions
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CouponOutCursorPage'
+          description: ''
+    post:
+      operationId: coupons_create
+      tags:
+      - promotions
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CouponIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CouponIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CouponIn'
+        required: true
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CouponOut'
+          description: ''
+  /api/v1/coupons/{coupon_id}:
+    get:
+      operationId: coupons_get
+      parameters:
+      - in: path
+        name: coupon_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - promotions
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CouponOut'
+          description: ''
+    patch:
+      operationId: coupons_update
+      description: Only the fields sent change. A used coupon keeps its code and promotion.
+      parameters:
+      - in: path
+        name: coupon_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - promotions
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedCouponPatch'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedCouponPatch'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedCouponPatch'
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CouponOut'
+          description: ''
+    delete:
+      operationId: coupons_delete
+      description: Deactivates the coupon; its redemptions stay.
+      parameters:
+      - in: path
+        name: coupon_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - promotions
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '204':
+          description: Deactivated
+  /api/v1/coupons/{coupon_id}/redemptions:
+    get:
+      operationId: coupons_redemptions
+      parameters:
+      - in: path
+        name: coupon_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: query
+        name: cursor
+        schema:
+          type: string
+        description: The `next` value of the previous page
+      - in: query
+        name: limit
+        schema:
+          type: integer
+        description: Rows per page (default 50, at most 200)
+      tags:
+      - promotions
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RedemptionOutCursorPage'
+          description: ''
+  /api/v1/coupons/validate:
+    post:
+      operationId: coupons_validate
+      description: 'Checks a code before the sale, at the session''s branch. An unusable
+        code answers `valid: false` with its `reason_code`; the sale itself refuses
+        it with `COUPON_INVALID`.'
+      tags:
+      - promotions
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ValidateIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ValidateIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ValidateIn'
+        required: true
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidateOut'
+          description: ''
   /api/v1/customer-groups:
     get:
       operationId: customer_groups_list
@@ -3831,6 +4041,183 @@ paths:
                 type: string
                 format: binary
           description: A CSV or Excel (.xlsx) file
+  /api/v1/promotions:
+    get:
+      operationId: promotions_list
+      parameters:
+      - in: query
+        name: active_on
+        schema:
+          type: string
+          format: date
+        description: On at some time that day
+      - in: query
+        name: cursor
+        schema:
+          type: string
+        description: The `next` value of the previous page
+      - in: query
+        name: limit
+        schema:
+          type: integer
+        description: Rows per page (default 50, at most 200)
+      - in: query
+        name: q
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 1
+        description: Part of the name
+      - in: query
+        name: status
+        schema:
+          enum:
+          - active
+          - inactive
+          type: string
+          minLength: 1
+        description: |-
+          * `active` - Active
+          * `inactive` - Inactive
+      tags:
+      - promotions
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PromotionOutCursorPage'
+          description: ''
+    post:
+      operationId: promotions_create
+      tags:
+      - promotions
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PromotionIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PromotionIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PromotionIn'
+        required: true
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PromotionOut'
+          description: ''
+  /api/v1/promotions/{promotion_id}:
+    get:
+      operationId: promotions_get
+      parameters:
+      - in: path
+        name: promotion_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - promotions
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PromotionOut'
+          description: ''
+    patch:
+      operationId: promotions_update
+      description: Only the fields sent change. `targets`, when sent, replace the
+        old ones.
+      parameters:
+      - in: path
+        name: promotion_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - promotions
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedPromotionPatch'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedPromotionPatch'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedPromotionPatch'
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PromotionOut'
+          description: ''
+    delete:
+      operationId: promotions_delete
+      description: Deactivates the promotion; it is kept for the sales it was applied
+        to.
+      parameters:
+      - in: path
+        name: promotion_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - promotions
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '204':
+          description: Deactivated
+  /api/v1/promotions/active:
+    get:
+      operationId: promotions_active
+      description: 'The automatic offers on now at the branch, in the order they apply.
+        Coupon offers are left out: they apply only with their code.'
+      parameters:
+      - in: query
+        name: branch_id
+        schema:
+          type: string
+          format: uuid
+        description: 'Default: the session''s branch'
+      tags:
+      - promotions
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ActivePromotionOut'
+          description: ''
   /api/v1/purchase-orders:
     get:
       operationId: purchase_orders_list
@@ -6408,6 +6795,28 @@ components:
       description: |-
         * `active` - Active
         * `inactive` - Inactive
+    ActivePromotionOut:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        promo_type:
+          type: string
+        scope:
+          type: string
+        ends_at:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - ends_at
+      - id
+      - name
+      - promo_type
+      - scope
     ActiveSuspendedStatusEnum:
       enum:
       - active
@@ -7373,6 +7782,93 @@ components:
             $ref: '#/components/schemas/CountedIn'
       required:
       - items
+    CouponIn:
+      type: object
+      properties:
+        promotion_id:
+          type: string
+          format: uuid
+        code:
+          type: string
+          description: Stored upper-case
+          maxLength: 50
+        usage_limit:
+          type: integer
+          minimum: 1
+          nullable: true
+        per_customer_limit:
+          type: integer
+          minimum: 1
+          nullable: true
+        valid_from:
+          type: string
+          format: date-time
+          nullable: true
+        expires_at:
+          type: string
+          format: date-time
+          nullable: true
+        status:
+          $ref: '#/components/schemas/ActiveInactiveStatusEnum'
+      required:
+      - code
+      - promotion_id
+    CouponOut:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        promotion:
+          $ref: '#/components/schemas/NamedRef'
+        code:
+          type: string
+        usage_limit:
+          type: integer
+          nullable: true
+        per_customer_limit:
+          type: integer
+          nullable: true
+        used_count:
+          type: integer
+        valid_from:
+          type: string
+          format: date-time
+          nullable: true
+        expires_at:
+          type: string
+          format: date-time
+          nullable: true
+        status:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - code
+      - created_at
+      - expires_at
+      - id
+      - per_customer_limit
+      - promotion
+      - status
+      - usage_limit
+      - used_count
+      - valid_from
+    CouponOutCursorPage:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/CouponOut'
+        next:
+          type: string
+          nullable: true
+          description: Cursor of the next page, or null
+      required:
+      - next
+      - results
     CurrentShiftOut:
       type: object
       properties:
@@ -9341,6 +9837,17 @@ components:
       required:
       - next
       - results
+    NamedRef:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+      required:
+      - id
+      - name
     NotificationOut:
       type: object
       properties:
@@ -9400,6 +9907,22 @@ components:
     NullEnum:
       enum:
       - null
+    OfferOut:
+      type: object
+      properties:
+        promotion_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        discount_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+      required:
+      - discount_amount
+      - name
+      - promotion_id
     OpenShiftOut:
       type: object
       properties:
@@ -9974,6 +10497,34 @@ components:
           format: decimal
           pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
           nullable: true
+    PatchedCouponPatch:
+      type: object
+      properties:
+        promotion_id:
+          type: string
+          format: uuid
+        code:
+          type: string
+          description: Stored upper-case
+          maxLength: 50
+        usage_limit:
+          type: integer
+          minimum: 1
+          nullable: true
+        per_customer_limit:
+          type: integer
+          minimum: 1
+          nullable: true
+        valid_from:
+          type: string
+          format: date-time
+          nullable: true
+        expires_at:
+          type: string
+          format: date-time
+          nullable: true
+        status:
+          $ref: '#/components/schemas/ActiveInactiveStatusEnum'
     PatchedCustomerGroupIn:
       type: object
       properties:
@@ -10168,6 +10719,42 @@ components:
           maxLength: 255
         product_type:
           $ref: '#/components/schemas/ProductTypeEnum'
+    PatchedPromotionPatch:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 200
+        promo_type:
+          $ref: '#/components/schemas/PromoTypeEnum'
+        scope:
+          $ref: '#/components/schemas/PromotionScopeEnum'
+        config:
+          description: 'percent: {percent}; fixed: {amount}; bogo: {buy_qty, free_qty};
+            min_purchase: {min_amount, percent or amount}. Amounts as decimal strings.'
+        starts_at:
+          type: string
+          format: date-time
+        ends_at:
+          type: string
+          format: date-time
+          nullable: true
+        schedule:
+          nullable: true
+          description: '{weekdays: [1 (Monday) .. 7], from_time: HH:MM, to_time: HH:MM},
+            in the shop''s time zone'
+        priority:
+          type: integer
+          maximum: 1000000
+          minimum: 0
+        is_stackable:
+          type: boolean
+        status:
+          $ref: '#/components/schemas/ActiveInactiveStatusEnum'
+        targets:
+          type: array
+          items:
+            $ref: '#/components/schemas/TargetIn'
     PatchedReasonIn:
       type: object
       properties:
@@ -10665,9 +11252,8 @@ components:
         promotions:
           type: array
           items:
-            type: object
-            additionalProperties: {}
-          description: B1-11
+            $ref: '#/components/schemas/OfferOut'
+          description: Item and category offers on this line (D-103)
       required:
       - discount_amount
       - line_total
@@ -10715,14 +11301,24 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/PreviewLineOut'
+        coupon_code:
+          type: string
+          nullable: true
+        promotions:
+          type: array
+          items:
+            $ref: '#/components/schemas/OfferOut'
+          description: Every offer on the bill, with its total
         warnings:
           type: array
           items:
             $ref: '#/components/schemas/Warning'
       required:
+      - coupon_code
       - discount_total
       - grand_total
       - lines
+      - promotions
       - sd_total
       - service_charge
       - subtotal
@@ -10899,6 +11495,143 @@ components:
         * `variable` - With variants
         * `combo` - Combo
         * `service` - Service
+    PromoTypeEnum:
+      enum:
+      - percent
+      - fixed
+      - bogo
+      - min_purchase
+      type: string
+      description: |-
+        * `percent` - percent
+        * `fixed` - fixed
+        * `bogo` - bogo
+        * `min_purchase` - min_purchase
+    PromotionIn:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 200
+        promo_type:
+          $ref: '#/components/schemas/PromoTypeEnum'
+        scope:
+          $ref: '#/components/schemas/PromotionScopeEnum'
+        config:
+          description: 'percent: {percent}; fixed: {amount}; bogo: {buy_qty, free_qty};
+            min_purchase: {min_amount, percent or amount}. Amounts as decimal strings.'
+        starts_at:
+          type: string
+          format: date-time
+        ends_at:
+          type: string
+          format: date-time
+          nullable: true
+        schedule:
+          nullable: true
+          description: '{weekdays: [1 (Monday) .. 7], from_time: HH:MM, to_time: HH:MM},
+            in the shop''s time zone'
+        priority:
+          type: integer
+          maximum: 1000000
+          minimum: 0
+        is_stackable:
+          type: boolean
+        status:
+          $ref: '#/components/schemas/ActiveInactiveStatusEnum'
+        targets:
+          type: array
+          items:
+            $ref: '#/components/schemas/TargetIn'
+      required:
+      - config
+      - name
+      - priority
+      - promo_type
+      - scope
+      - starts_at
+    PromotionOut:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        promo_type:
+          type: string
+        scope:
+          type: string
+        config: {}
+        starts_at:
+          type: string
+          format: date-time
+        ends_at:
+          type: string
+          format: date-time
+          nullable: true
+        schedule:
+          nullable: true
+        priority:
+          type: integer
+        is_stackable:
+          type: boolean
+        status:
+          type: string
+        is_automatic:
+          type: boolean
+          description: 'False once the promotion has a coupon: then it applies only
+            with one'
+        targets:
+          type: array
+          items:
+            $ref: '#/components/schemas/TargetOut'
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+      required:
+      - config
+      - created_at
+      - ends_at
+      - id
+      - is_automatic
+      - is_stackable
+      - name
+      - priority
+      - promo_type
+      - schedule
+      - scope
+      - starts_at
+      - status
+      - targets
+      - updated_at
+    PromotionOutCursorPage:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/PromotionOut'
+        next:
+          type: string
+          nullable: true
+          description: Cursor of the next page, or null
+      required:
+      - next
+      - results
+    PromotionScopeEnum:
+      enum:
+      - item
+      - category
+      - bill
+      type: string
+      description: |-
+        * `item` - item
+        * `category` - category
+        * `bill` - bill
     PurchaseRef:
       type: object
       properties:
@@ -11289,6 +12022,37 @@ components:
       - service_charge
       - subtotal
       - tax_total
+    RedemptionOut:
+      type: object
+      properties:
+        sale_id:
+          type: string
+          format: uuid
+        customer:
+          allOf:
+          - $ref: '#/components/schemas/NamedRef'
+          nullable: true
+        redeemed_at:
+          type: string
+          format: date-time
+      required:
+      - customer
+      - redeemed_at
+      - sale_id
+    RedemptionOutCursorPage:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/RedemptionOut'
+        next:
+          type: string
+          nullable: true
+          description: Cursor of the next page, or null
+      required:
+      - next
+      - results
     Ref:
       type: object
       properties:
@@ -11618,9 +12382,8 @@ components:
         promotions:
           type: array
           items:
-            type: object
-            additionalProperties: {}
-          description: B1-11
+            $ref: '#/components/schemas/OfferOut'
+          description: Item and category offers on this line (D-103)
         id:
           type: string
           format: uuid
@@ -11720,9 +12483,8 @@ components:
         promotions:
           type: array
           items:
-            type: object
-            additionalProperties: {}
-          description: B1-11
+            $ref: '#/components/schemas/OfferOut'
+          description: Every offer on the bill, with its total
         buyer:
           allOf:
           - $ref: '#/components/schemas/BuyerOut'
@@ -12825,6 +13587,40 @@ components:
       required:
       - next
       - results
+    TargetIn:
+      type: object
+      properties:
+        variant_id:
+          type: string
+          format: uuid
+          nullable: true
+        category_id:
+          type: string
+          format: uuid
+          nullable: true
+        branch_id:
+          type: string
+          format: uuid
+          nullable: true
+    TargetOut:
+      type: object
+      properties:
+        variant_id:
+          type: string
+          format: uuid
+          nullable: true
+        category_id:
+          type: string
+          format: uuid
+          nullable: true
+        branch_id:
+          type: string
+          format: uuid
+          nullable: true
+      required:
+      - branch_id
+      - category_id
+      - variant_id
     TaxRateIn:
       type: object
       properties:
@@ -13115,6 +13911,64 @@ components:
       required:
       - full_name
       - id
+    ValidateIn:
+      type: object
+      properties:
+        code:
+          type: string
+          maxLength: 50
+        customer_id:
+          type: string
+          format: uuid
+          nullable: true
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/ValidateLineIn'
+      required:
+      - code
+    ValidateLineIn:
+      type: object
+      properties:
+        variant_id:
+          type: string
+          format: uuid
+        unit_id:
+          type: string
+          format: uuid
+        quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,11}(?:\.\d{0,3})?$
+      required:
+      - quantity
+      - unit_id
+      - variant_id
+    ValidateOut:
+      type: object
+      properties:
+        valid:
+          type: boolean
+        promotion:
+          allOf:
+          - $ref: '#/components/schemas/NamedRef'
+          nullable: true
+        estimated_discount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          nullable: true
+          description: 'With lines: what the coupon takes off them'
+        reason_code:
+          type: string
+          nullable: true
+          description: NOT_FOUND, INACTIVE, NOT_STARTED, NOT_NOW, EXPIRED, USED_UP,
+            CUSTOMER_REQUIRED, CUSTOMER_LIMIT or NOT_APPLICABLE
+      required:
+      - estimated_discount
+      - promotion
+      - reason_code
+      - valid
     ValueTypeEnum:
       enum:
       - weight

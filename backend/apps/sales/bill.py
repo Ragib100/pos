@@ -1,7 +1,8 @@
 """Bill arithmetic (D-026, D-037, D-047, D-052, D-060, D-090). Pure functions, no database: the
 services gather prices and tax rates, and these turn them into line and bill amounts.
 
-Per line: amount = price x quantity (to the paisa), less the line discount and the line's share
+Per line: amount = price x quantity (to the paisa), less what the promotions and the coupon took
+off (worked out by `promotions`, D-052 steps 1 and 2), then the line discount and the line's share
 of the bill discount. Then supplementary duty, then VAT on amount plus SD (VAT-exclusive), or VAT
 extracted first and then SD (VAT-inclusive). Every line keeps its VAT to two decimals; the bill's
 VAT is rounded once, half up to a whole taka, by `round_bill_vat`. Nothing else is rounded.
@@ -48,14 +49,16 @@ class LineIn:
     quantity: Decimal
     tax: Tax
     discount: Discount | None = None
+    promotion_discount: Decimal = Decimal("0.00")  # offers and coupon, before manual discounts
 
 
 @dataclass(frozen=True)
 class LineOut:
     gross: Decimal  # price x quantity, to the paisa
+    promotion_discount: Decimal  # offers and coupon (D-052 steps 1 and 2)
     manual_discount: Decimal  # the line's own discount
     bill_discount_share: Decimal
-    discount_amount: Decimal  # both together
+    discount_amount: Decimal  # all three together
     net: Decimal  # what the customer is charged for the line before VAT-exclusive taxes
     taxable: Decimal  # the amount without VAT and SD (service charge base)
     sd_amount: Decimal
@@ -74,6 +77,7 @@ class BillOut:
     service_charge: Decimal
     grand_total: Decimal
     manual_discount_percent: Decimal  # manual discounts against the amount before them (D-052)
+    promotion_total: Decimal = Decimal("0.00")
     warnings: list[str] = field(default_factory=list)
 
 
@@ -141,11 +145,16 @@ def compute(
 ) -> BillOut:
     """Work out a bill. `charge_vat` is False for turnover-tax and exempt shops (D-060)."""
     gross = [money(line.unit_price * line.quantity) for line in lines]
+    promo = [line.promotion_discount for line in lines]
+    for i, (g, p) in enumerate(zip(gross, promo, strict=True)):
+        if p < 0 or p > g:
+            raise BillError(f"lines[{i}]", "An offer cannot take more than the line's amount.")
+    offered = [g - p for g, p in zip(gross, promo, strict=True)]
     manual = [
         _discount(g, line.discount, f"lines[{i}].discount")
-        for i, (g, line) in enumerate(zip(gross, lines, strict=True))
+        for i, (g, line) in enumerate(zip(offered, lines, strict=True))
     ]
-    after = [g - m for g, m in zip(gross, manual, strict=True)]
+    after = [g - m for g, m in zip(offered, manual, strict=True)]
     bill_off = _discount(sum(after, ZERO), bill_discount, "bill_discount")
     shares = _spread(bill_off, after)
 
@@ -160,9 +169,10 @@ def compute(
         out.append(
             LineOut(
                 gross=gross[i],
+                promotion_discount=promo[i],
                 manual_discount=manual[i],
                 bill_discount_share=shares[i],
-                discount_amount=manual[i] + shares[i],
+                discount_amount=promo[i] + manual[i] + shares[i],
                 net=net,
                 taxable=taxable,
                 sd_amount=sd,
@@ -184,16 +194,19 @@ def compute(
     grand = sum((line.line_total for line in out), ZERO) + service + service_vat + difference
 
     subtotal = sum(gross, ZERO)
+    promo_total = sum(promo, ZERO)
     manual_total = sum(manual, ZERO) + bill_off
-    percent = (manual_total * HUNDRED / subtotal) if subtotal > 0 else Decimal("0")
+    left = subtotal - promo_total  # D-052: the limit is checked against what offers left
+    percent = (manual_total * HUNDRED / left) if left > 0 else Decimal("0")
     return BillOut(
         lines=out,
         subtotal=subtotal,
-        discount_total=manual_total,
+        discount_total=promo_total + manual_total,
         sd_total=sum((line.sd_amount for line in out), ZERO),
         line_vat=line_vat,
         tax_total=tax_total,
         service_charge=service,
         grand_total=grand,
         manual_discount_percent=percent,
+        promotion_total=promo_total,
     )

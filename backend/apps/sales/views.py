@@ -45,6 +45,7 @@ from apps.customers.selectors import customer_exists
 from apps.inventory.services import Conflict as StockConflict
 from apps.inventory.services import InvalidInput as StockInvalid
 from apps.inventory.services import OutOfStock
+from apps.promotions.selectors import coupon_codes, promotion_names
 from apps.sales import bill, services
 from apps.sales import serializers as s
 from apps.sales.models import (
@@ -54,6 +55,7 @@ from apps.sales.models import (
     PaymentMethod,
     Sale,
     SaleItem,
+    SalePromotion,
 )
 
 TAGS = ["sales"]
@@ -81,7 +83,9 @@ def _errors() -> Iterator[None]:
             {"grand_total": str(exc.grand_total), "paid": str(exc.paid)},
         ) from None
     except services.CouponInvalid as exc:
-        raise ApiError("COUPON_INVALID", str(exc), UNPROCESSABLE) from None
+        raise ApiError(
+            "COUPON_INVALID", str(exc), UNPROCESSABLE, {"reason_code": exc.reason_code}
+        ) from None
     except services.NotVoidable as exc:
         raise ApiError("SALE_NOT_VOIDABLE", str(exc), UNPROCESSABLE) from None
     except services.CreditLimitExceeded as exc:
@@ -180,7 +184,19 @@ def _ref(obj: Any, name: str = "name") -> dict[str, Any] | None:
     return None if obj is None else {"id": obj.id, "name": getattr(obj, name)}
 
 
-def _line_out(item: SaleItem) -> dict[str, Any]:
+def _offers(rows: list[tuple[UUID, str, Decimal]]) -> list[dict[str, Any]]:
+    """`[ {promotion_id, name, discount_amount} ]`, one per offer, in the order they applied."""
+    totals: dict[UUID, dict[str, Any]] = {}
+    for promotion_id, name, amount in rows:
+        row = totals.setdefault(
+            promotion_id,
+            {"promotion_id": promotion_id, "name": name, "discount_amount": Decimal("0.00")},
+        )
+        row["discount_amount"] += amount
+    return list(totals.values())
+
+
+def _line_out(item: SaleItem, offers: list[tuple[UUID, str, Decimal]]) -> dict[str, Any]:
     return {
         "id": item.id,
         "variant_id": item.variant_id,
@@ -206,7 +222,7 @@ def _line_out(item: SaleItem) -> dict[str, Any]:
                 "expiry_date": item.batch.expiry_date,
             }
         ),
-        "promotions": [],
+        "promotions": _offers(offers),
     }
 
 
@@ -242,6 +258,16 @@ def sale_out(sale_id: UUID) -> dict[str, Any]:
         )
         .get(id=sale_id)
     )
+    taken = list(
+        SalePromotion.objects.filter(sale=sale)
+        .order_by("id")
+        .values_list("sale_item_id", "promotion_id", "discount_amount")
+    )
+    names = promotion_names({promotion_id for _, promotion_id, _ in taken})
+    by_line: dict[UUID, list[tuple[UUID, str, Decimal]]] = {}
+    for item_id, promotion_id, amount in taken:
+        if item_id is not None:
+            by_line.setdefault(item_id, []).append((promotion_id, names[promotion_id], amount))
     buyer = None
     if sale.buyer_name or sale.buyer_address or sale.buyer_bin:
         buyer = {"name": sale.buyer_name, "address": sale.buyer_address, "bin": sale.buyer_bin}
@@ -254,7 +280,7 @@ def sale_out(sale_id: UUID) -> dict[str, Any]:
         "shift_id": sale.shift_id,
         "cashier": _ref(sale.cashier, "full_name"),
         "customer": _ref(sale.customer),
-        "lines": [_line_out(i) for i in sale.items.all()],
+        "lines": [_line_out(i, by_line.get(i.id, [])) for i in sale.items.all()],
         "subtotal": sale.subtotal,
         "discount_total": sale.discount_total,
         "sd_total": sale.sd_total,
@@ -265,8 +291,10 @@ def sale_out(sale_id: UUID) -> dict[str, Any]:
         "change_given": sale.change_given,
         "due_amount": sale.due_amount,
         "payments": [_payment_out(p) for p in sale.payments.all()],
-        "coupon_code": None,
-        "promotions": [],
+        "coupon_code": (
+            None if sale.coupon_id is None else coupon_codes([sale.coupon_id])[sale.coupon_id]
+        ),
+        "promotions": _offers([(p, names[p], a) for _, p, a in taken]),
         "buyer": buyer,
         "print_count": sale.print_count,
         "note": sale.note,
@@ -378,7 +406,7 @@ class SalePreviewView(APIView):
             priced = services.price(_seller(request), _lines(data["lines"]), **_bill_args(data))
         t = priced.totals
         lines = []
-        for line in priced.lines:
+        for n, line in enumerate(priced.lines):
             r = line.result
             unit = line.variant.units[line.request.unit_id]
             lines.append(
@@ -397,11 +425,19 @@ class SalePreviewView(APIView):
                     "tax_rate_percent": line.variant.tax.rate_percent,
                     "tax_amount": r.tax_amount,
                     "line_total": r.line_total,
-                    "promotions": [],
+                    "promotions": _offers(
+                        [
+                            (o.promotion_id, o.name, o.amounts[n])
+                            for o in priced.taken
+                            if o.scope != "bill" and o.amounts[n] > 0
+                        ]
+                    ),
                 }
             )
         out = {
             "lines": lines,
+            "coupon_code": priced.coupon_code or None,
+            "promotions": _offers([(o.promotion_id, o.name, o.total) for o in priced.taken]),
             "subtotal": t.subtotal,
             "discount_total": t.discount_total,
             "sd_total": t.sd_total,

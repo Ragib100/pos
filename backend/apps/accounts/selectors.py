@@ -1,5 +1,6 @@
 """Read queries of the accounts app, for other apps and views."""
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date, datetime
 from typing import Any
@@ -491,3 +492,8 @@ def open_shifts(branch_ids: list[UUID]) -> list[OpenShiftRow]:
         OpenShiftRow(s.id, s.branch_id, s.user.full_name, s.register.name, s.opened_at)
         for s in rows
     ]
+
+
+def existing_branch_ids(branch_ids: Iterable[UUID]) -> set[UUID]:
+    """Which of these branches exist in the session's shop (RLS), for `promotions` (B1-11)."""
+    return set(Branch.objects.filter(id__in=set(branch_ids)).values_list("id", flat=True))
