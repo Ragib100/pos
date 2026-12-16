@@ -1,44 +1,295 @@
 "use client";
 
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+  AlertTriangleIcon,
+  CheckCircle2Icon,
+  FileTextIcon,
+  MinusIcon,
+  PauseCircleIcon,
+  PercentIcon,
+  PlusIcon,
+  ReceiptTextIcon,
+  RotateCcwIcon,
+  Trash2Icon,
+} from "lucide-react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
-import { useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 
+import { isApprovalCancelled, useApproval } from "@/components/approvals/approval-dialog";
 import { ProductLookup } from "@/components/catalog/product-lookup";
+import { ConfirmDialog } from "@/components/shared/confirm-dialog";
+import { DecimalInput } from "@/components/shared/decimal-input";
+import { ErrorAlert } from "@/components/shared/error-state";
+import { CashDialog } from "@/components/shift/cash-dialog";
+import { Alert } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { NativeSelect } from "@/components/ui/native-select";
+import { api, call } from "@/lib/api/client";
+import { isApiError } from "@/lib/api/errors";
 import { displayName, variantLabel, type PickedVariant } from "@/lib/catalog/lookup";
+import { MONEY_PLACES, QUANTITY_PLACES } from "@/lib/decimal";
+import { newClientRequestId } from "@/lib/draft/draft-store";
+import { useDraft } from "@/lib/draft/use-draft";
 import { useNumberFormat } from "@/lib/number-format";
+import { can, meQueryKey, useMe } from "@/lib/session/me";
 import { formatShortcut } from "@/lib/shortcuts/keys";
 import { useShortcut } from "@/lib/shortcuts/shortcut-provider";
+import {
+  addPickedToCart,
+  addQuantity,
+  draftFromHeldSale,
+  emptyPosDraft,
+  hasBuyerDetails,
+  isPositiveDecimal,
+  lineUnitInfo,
+  lineUnits,
+  removeCartLine,
+  subQuantity,
+  toPreviewBody,
+  toSaleCreateBody,
+  toSaleUpdateBody,
+  updateCartLine,
+  type PosDraft,
+  type SaleOut,
+} from "@/lib/terminal/pos-cart";
+import { salesKeys, useHeldSales, useSalePreview } from "@/lib/terminal/sales-api";
+import { cn } from "@/lib/utils";
 
-import { CashDialog } from "@/components/shift/cash-dialog";
-import { useMe } from "@/lib/session/me";
-
+import { BuyerDetailsDialog } from "./buyer-details-dialog";
+import { DiscountDialog } from "./discount-dialog";
+import { PaymentDialog } from "./payment-dialog";
+import { RecallDialog } from "./recall-dialog";
 import { StockCheckDialog } from "./stock-check-dialog";
 import { StockHint } from "./stock-hint";
+import { WeightPromptDialog } from "./weight-prompt-dialog";
+
+const EMPTY_DRAFT: PosDraft = emptyPosDraft("");
+
+/** Ensures a draft carries an idempotency key before it is saved or submitted (D-032). */
+function withRequestId(draft: PosDraft): PosDraft {
+  return draft.clientRequestId ? draft : { ...draft, clientRequestId: newClientRequestId() };
+}
 
 /**
- * PG-40 so far: the search and scan box (F1-02). The cart, totals and payment replace the
- * "last item" card in F1-05, which receives `PickedVariant` from `onPick`.
+ * PG-40 · Sales screen (`/pos`, F1-05):
+ * Scan or search, cart with quantity/weight/units/stock & batch hint, live server pricing
+ * (`sales.preview`), discounts with approval, optional Mushak 6.3 buyer details, hold & recall,
+ * single & split payments, full keyboard operation, and IndexedDB draft persistence.
  */
 export function PosSaleScreen() {
   const t = useTranslations("posSale");
+  const common = useTranslations("common");
   const locale = useLocale();
   const format = useNumberFormat();
-  const [last, setLast] = useState<PickedVariant | null>(null);
-  /** Batch chosen for the last item; empty = the first-expiring one (F1-03). */
-  const [batchId, setBatchId] = useState("");
-  const [checking, setChecking] = useState(false);
-  const [cash, setCash] = useState(false);
+  const queryClient = useQueryClient();
+
   const { data: me } = useMe();
   const shiftId = me?.context?.open_shift_id ?? null;
-  useShortcut("F4", () => setChecking(true), { description: t("checkStock"), allowInInputs: true });
-  useShortcut("F8", () => setCash(true), {
+  const shopId = me?.context?.shop.id ?? "shop";
+  const registerId = me?.context?.register?.id ?? "reg";
+  const maxDiscountPercent = me?.context?.role.max_discount_percent;
+  const allowPriceOverride = can(me, "sale.price_override");
+
+  const draftKey = `sale:${shopId}:${registerId}`;
+  const [draft, setDraft, { ready: draftReady, clear: clearDraft }] = useDraft<PosDraft>(
+    draftKey,
+    EMPTY_DRAFT,
+    1,
+  );
+
+  const [selectedLineId, setSelectedLineId] = useState<string | null>(null);
+  const [pendingWeighted, setPendingWeighted] = useState<PickedVariant | null>(null);
+  const [discountTarget, setDiscountTarget] = useState<"bill" | string | null>(null);
+  const [buyerOpen, setBuyerOpen] = useState(false);
+  const [recallOpen, setRecallOpen] = useState(false);
+  const [payOpen, setPayOpen] = useState(false);
+  const [clearConfirm, setClearConfirm] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const [cashOpen, setCashOpen] = useState(false);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [completedSale, setCompletedSale] = useState<SaleOut | null>(null);
+
+  const activeLineId = useMemo(() => {
+    if (draft.lines.length === 0) return null;
+    if (selectedLineId && draft.lines.some((line) => line.lineId === selectedLineId)) {
+      return selectedLineId;
+    }
+    return draft.lines[draft.lines.length - 1].lineId;
+  }, [draft.lines, selectedLineId]);
+
+  const heldSales = useHeldSales(true, Boolean(shiftId));
+  const heldCount = heldSales.data?.length ?? 0;
+
+  const previewBody = useMemo(() => toPreviewBody(draft), [draft]);
+  const preview = useSalePreview(previewBody, Boolean(shiftId) && draft.lines.length > 0);
+  const previewData = draft.lines.length > 0 ? preview.data : undefined;
+
+  const refreshMe = useCallback(() => {
+    void queryClient.invalidateQueries({ queryKey: meQueryKey });
+  }, [queryClient]);
+
+  const holdApproval = useApproval("discount_over_limit");
+  const holdMutation = useMutation({
+    mutationFn: () => {
+      const prepared = withRequestId(draft);
+      if (prepared.clientRequestId !== draft.clientRequestId) {
+        setDraft(prepared);
+      }
+      return holdApproval.run((approvalId) => {
+        if (prepared.heldSaleId) {
+          return call(
+            api.PUT("/api/v1/sales/{sale_id}", {
+              params: { path: { sale_id: prepared.heldSaleId } },
+              body: toSaleUpdateBody(prepared, approvalId),
+            }),
+          );
+        }
+        return call(
+          api.POST("/api/v1/sales", {
+            body: toSaleCreateBody(prepared, "held", { approvalId }),
+          }),
+        );
+      });
+    },
+    onSuccess: async () => {
+      await clearDraft();
+      setSelectedLineId(null);
+      setStatusMessage(t("billHeld"));
+      await queryClient.invalidateQueries({ queryKey: salesKeys.all });
+    },
+    onError: (error) => {
+      if (isApiError(error, "SHIFT_REQUIRED")) refreshMe();
+    },
+  });
+
+  const handlePick = useCallback(
+    (picked: PickedVariant) => {
+      if (!draftReady) return;
+      setStatusMessage(null);
+      if (picked.item.is_weighted && picked.quantity === null) {
+        setPendingWeighted(picked);
+        return;
+      }
+      const result = addPickedToCart(withRequestId(draft), picked);
+      setDraft(result.draft);
+      setSelectedLineId(result.selectedLineId);
+    },
+    [draft, draftReady, setDraft],
+  );
+
+  const handleWeightedConfirm = (weight: string) => {
+    if (!pendingWeighted) return;
+    const picked = pendingWeighted;
+    setPendingWeighted(null);
+    const result = addPickedToCart(withRequestId(draft), picked, weight);
+    setDraft(result.draft);
+    setSelectedLineId(result.selectedLineId);
+  };
+
+  const canPay =
+    Boolean(shiftId) &&
+    draft.lines.length > 0 &&
+    Boolean(previewData) &&
+    !preview.isError &&
+    !holdMutation.isPending;
+
+  const openPay = () => {
+    if (canPay) {
+      setStatusMessage(null);
+      setPayOpen(true);
+    }
+  };
+
+  const triggerHold = () => {
+    if (draft.lines.length > 0 && !holdMutation.isPending) {
+      setStatusMessage(null);
+      holdMutation.mutate();
+    }
+  };
+
+  const moveSelection = (delta: 1 | -1) => {
+    if (draft.lines.length === 0) return;
+    const current = draft.lines.findIndex((line) => line.lineId === activeLineId);
+    const next = current < 0 ? 0 : (current + delta + draft.lines.length) % draft.lines.length;
+    setSelectedLineId(draft.lines[next].lineId);
+  };
+
+  // Keyboard shortcuts (FR-S-12)
+  useShortcut("F4", () => setChecking(true), {
+    description: t("checkStock"),
+    allowInInputs: true,
+    enabled: Boolean(shiftId),
+  });
+  useShortcut("F8", () => setCashOpen(true), {
     description: t("cashInOut"),
     allowInInputs: true,
     enabled: Boolean(shiftId),
   });
+  useShortcut("F2", () => activeLineId && setDiscountTarget(activeLineId), {
+    description: t("lineDiscount"),
+    allowInInputs: true,
+    enabled: Boolean(shiftId) && Boolean(activeLineId),
+  });
+  useShortcut("F6", triggerHold, {
+    description: t("holdBill"),
+    allowInInputs: true,
+    enabled: Boolean(shiftId) && draft.lines.length > 0,
+  });
+  useShortcut("F7", () => setRecallOpen(true), {
+    description: t("recallBill"),
+    allowInInputs: true,
+    enabled: Boolean(shiftId),
+  });
+  useShortcut("F9", openPay, {
+    description: t("pay"),
+    allowInInputs: true,
+    enabled: canPay,
+  });
+  useShortcut("Alt+D", () => setDiscountTarget("bill"), {
+    description: t("billDiscount"),
+    allowInInputs: true,
+    enabled: Boolean(shiftId) && draft.lines.length > 0,
+  });
+  useShortcut("Alt+B", () => setBuyerOpen(true), {
+    description: t("buyerDetails"),
+    allowInInputs: true,
+    enabled: Boolean(shiftId),
+  });
+  useShortcut("ArrowDown", () => moveSelection(1), {
+    description: t("nextLine"),
+    allowInInputs: false,
+    enabled: Boolean(shiftId) && draft.lines.length > 1,
+  });
+  useShortcut("ArrowUp", () => moveSelection(-1), {
+    description: t("prevLine"),
+    allowInInputs: false,
+    enabled: Boolean(shiftId) && draft.lines.length > 1,
+  });
+  useShortcut(
+    "Delete",
+    () => {
+      if (activeLineId) {
+        setDraft((prev) => removeCartLine(prev, activeLineId));
+      }
+    },
+    {
+      description: t("removeLine"),
+      allowInInputs: false,
+      enabled: Boolean(shiftId) && Boolean(activeLineId),
+    },
+  );
 
   // Selling needs an open shift on this register (FR-SH-01).
   if (me?.context && !shiftId) {
@@ -59,24 +310,24 @@ export function PosSaleScreen() {
     );
   }
 
-  const unit = last
-    ? last.unitId === last.item.unit.id
-      ? { code: last.item.unit.code, price: last.item.price }
-      : (() => {
-          const pack = last.item.units.find((u) => u.unit_id === last.unitId);
-          return { code: pack?.code ?? last.item.unit.code, price: pack?.price ?? last.item.price };
-        })()
-    : null;
+  const discountLine =
+    discountTarget && discountTarget !== "bill"
+      ? (draft.lines.find((line) => line.lineId === discountTarget) ?? null)
+      : null;
+
+  const warningText = (code: string, fallback: string) => {
+    if (code === "LOW_STOCK") return t("warningLowStock");
+    if (code === "DISCOUNT_OVER_LIMIT") return t("warningDiscountOverLimit");
+    return fallback;
+  };
 
   return (
-    <div className="mx-auto flex max-w-4xl flex-col gap-4">
-      <div className="flex items-start gap-2">
+    <div className="mx-auto flex max-w-7xl flex-col gap-4">
+      {/* Top search & counter actions */}
+      <div className="flex flex-wrap items-start gap-2">
         <ProductLookup
-          className="flex-1"
-          onPick={(picked) => {
-            setLast(picked);
-            setBatchId("");
-          }}
+          className="min-w-64 flex-1"
+          onPick={handlePick}
           focusKey="F3"
           autoFocus
           size="touch"
@@ -85,67 +336,564 @@ export function PosSaleScreen() {
           {t("checkStock")}
           <kbd className="font-mono text-xs text-muted-foreground">{formatShortcut("F4")}</kbd>
         </Button>
-      </div>
-      {checking ? <StockCheckDialog onClose={() => setChecking(false)} /> : null}
-      {cash && shiftId ? <CashDialog shiftId={shiftId} onClose={() => setCash(false)} /> : null}
-      <div className="flex flex-wrap justify-end gap-2">
-        <Button type="button" variant="outline" onClick={() => setCash(true)}>
-          {t("cashInOut")}
-          <kbd className="font-mono text-xs text-muted-foreground">{formatShortcut("F8")}</kbd>
+        <Button
+          type="button"
+          variant="outline"
+          className="h-14"
+          onClick={() => setRecallOpen(true)}
+          data-testid="recall-btn"
+        >
+          <RotateCcwIcon className="size-4" />
+          {t("recallBill")}
+          {heldCount > 0 ? <Badge variant="inverse">{format.number(heldCount, 0)}</Badge> : null}
+          <kbd className="font-mono text-xs text-muted-foreground">{formatShortcut("F7")}</kbd>
         </Button>
-        <Button asChild variant="outline">
-          <Link href="/pos/shift/close">{t("closeShift")}</Link>
-        </Button>
       </div>
-      <Card data-testid="last-item">
-        <CardHeader>
-          <CardTitle>{t("lastItem")}</CardTitle>
-        </CardHeader>
-        <CardContent>
-          {last && unit ? (
-            <dl className="grid grid-cols-2 gap-x-6 gap-y-2 text-sm sm:grid-cols-4">
-              <div className="col-span-2 sm:col-span-4">
-                <dt className="sr-only">{t("title")}</dt>
-                <dd className="text-lg font-semibold">
-                  {displayName(last.item, locale)}
-                  {variantLabel(last.item) ? (
-                    <span className="text-muted-foreground"> · {variantLabel(last.item)}</span>
-                  ) : null}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-muted-foreground">{t("unit")}</dt>
-                <dd>{unit.code}</dd>
-              </div>
-              <div>
-                <dt className="text-muted-foreground">{t("price")}</dt>
-                <dd className="tabular">{format.money(unit.price)}</dd>
-              </div>
-              <div>
-                <dt className="text-muted-foreground">
-                  {last.quantity ? t("scale") : t("quantity")}
-                </dt>
-                <dd className="tabular">{format.quantity(last.quantity ?? "1")}</dd>
-              </div>
-            </dl>
+
+      {/* Quick terminal navigation bar */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {draft.heldSaleId ? (
+            <Badge variant="warning" data-testid="recalled-badge">
+              {t("editingHeldBill")}
+            </Badge>
           ) : null}
-          {last ? (
-            <div className="mt-4 border-t pt-3">
-              <StockHint
-                key={last.item.variant_id}
-                item={last.item}
-                unitId={last.unitId}
-                quantity={last.quantity}
-                batchId={batchId}
-                onBatchChange={setBatchId}
-              />
-            </div>
-          ) : (
-            <p className="text-muted-foreground">{t("nothing")}</p>
-          )}
-          <p className="mt-4 text-xs text-muted-foreground">{t("cartLater")}</p>
-        </CardContent>
-      </Card>
+          {hasBuyerDetails(draft.buyer) ? (
+            <Badge variant="default" data-testid="buyer-badge">
+              {t("buyerBadge", {
+                label: draft.buyer.name.trim() || draft.buyer.bin.trim(),
+              })}
+            </Badge>
+          ) : null}
+        </div>
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button type="button" variant="outline" size="sm" onClick={() => setCashOpen(true)}>
+            {t("cashInOut")}
+            <kbd className="font-mono text-xs text-muted-foreground">{formatShortcut("F8")}</kbd>
+          </Button>
+          <Button asChild variant="outline" size="sm">
+            <Link href="/pos/sales">
+              <ReceiptTextIcon className="size-4" />
+              {t("todaySales")}
+            </Link>
+          </Button>
+          <Button asChild variant="outline" size="sm">
+            <Link href="/pos/shift/close">{t("closeShift")}</Link>
+          </Button>
+        </div>
+      </div>
+
+      {statusMessage ? (
+        <Alert role="status" data-testid="pos-status">
+          {statusMessage}
+        </Alert>
+      ) : null}
+
+      {holdMutation.isError && !isApprovalCancelled(holdMutation.error) ? (
+        <ErrorAlert error={holdMutation.error} />
+      ) : null}
+
+      {/* Main two-column POS layout */}
+      <div className="grid gap-4 lg:grid-cols-[1fr_22rem]">
+        {/* Left: Cart */}
+        <Card data-testid="pos-cart">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
+            <CardTitle className="text-base">
+              {t("cartTitle")}{" "}
+              {draft.lines.length > 0 ? (
+                <span className="text-sm font-normal text-muted-foreground">
+                  ({format.number(draft.lines.length, 0)})
+                </span>
+              ) : null}
+            </CardTitle>
+            {draft.lines.length > 0 ? (
+              <Button type="button" variant="ghost" size="sm" onClick={() => setClearConfirm(true)}>
+                {t("clearCart")}
+              </Button>
+            ) : null}
+          </CardHeader>
+          <CardContent>
+            {draft.lines.length === 0 ? (
+              <p className="py-10 text-center text-muted-foreground" data-testid="cart-empty">
+                {t("nothing")}
+              </p>
+            ) : (
+              <ul className="divide-y" data-testid="cart-lines">
+                {draft.lines.map((line, index) => {
+                  const unit = lineUnitInfo(line.item, line.unitId);
+                  const units = lineUnits(line.item);
+                  const previewLine = previewData?.lines[index];
+                  const isSelected = line.lineId === activeLineId;
+                  const unitPrice = previewLine?.unit_price ?? line.unitPriceOverride ?? unit.price;
+
+                  return (
+                    <li
+                      key={line.lineId}
+                      data-testid="cart-line"
+                      onClick={() => setSelectedLineId(line.lineId)}
+                      className={cn(
+                        "space-y-2.5 py-3 transition-colors",
+                        isSelected && "-mx-3 rounded-lg bg-muted/40 px-3",
+                      )}
+                    >
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="text-base font-semibold">
+                              {displayName(line.item, locale)}
+                            </span>
+                            {variantLabel(line.item) ? (
+                              <span className="text-sm text-muted-foreground">
+                                · {variantLabel(line.item)}
+                              </span>
+                            ) : null}
+                            {line.item.scale_quantity ? (
+                              <Badge variant="default">{t("scale")}</Badge>
+                            ) : null}
+                          </div>
+                          <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                            <span className="font-mono">{line.item.sku}</span>
+                            <span className="tabular">
+                              {format.quantity(line.quantity)} {unit.code} ×{" "}
+                              {format.money(unitPrice)}
+                            </span>
+                            {line.discount ? (
+                              <Badge variant="success">
+                                {line.discount.type === "percent"
+                                  ? `${format.number(line.discount.value, 2)}%`
+                                  : `−${format.money(line.discount.value)}`}
+                              </Badge>
+                            ) : null}
+                            {line.unitPriceOverride ? (
+                              <Badge variant="warning">{t("priceOverridden")}</Badge>
+                            ) : null}
+                          </div>
+                        </div>
+
+                        <div className="text-right">
+                          <div className="tabular text-base font-bold" data-testid="line-total">
+                            {previewLine ? format.money(previewLine.line_total) : "…"}
+                          </div>
+                          {previewLine &&
+                          isPositiveDecimal(previewLine.discount_amount, MONEY_PLACES) ? (
+                            <div className="tabular text-xs text-success-text">
+                              −{format.money(previewLine.discount_amount)}
+                            </div>
+                          ) : null}
+                        </div>
+                      </div>
+
+                      {/* Quantity, unit, line discount & remove */}
+                      <div className="flex flex-wrap items-center gap-2">
+                        <div className="flex items-center gap-1">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="icon"
+                            aria-label={t("decreaseQty")}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              const next = subQuantity(line.quantity, "1");
+                              if (!isPositiveDecimal(next, QUANTITY_PLACES)) {
+                                setDraft((prev) => removeCartLine(prev, line.lineId));
+                              } else {
+                                setDraft((prev) =>
+                                  updateCartLine(prev, line.lineId, { quantity: next }),
+                                );
+                              }
+                            }}
+                          >
+                            <MinusIcon className="size-4" />
+                          </Button>
+                          <DecimalInput
+                            aria-label={t("quantity")}
+                            places={unit.allowsDecimal ? QUANTITY_PLACES : 0}
+                            className="h-10 w-24 text-base"
+                            value={line.quantity}
+                            onClick={(e) => e.stopPropagation()}
+                            onValueChange={(val) => {
+                              if (val && isPositiveDecimal(val, QUANTITY_PLACES)) {
+                                setDraft((prev) =>
+                                  updateCartLine(prev, line.lineId, { quantity: val }),
+                                );
+                              }
+                            }}
+                          />
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="icon"
+                            aria-label={t("increaseQty")}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              const next = addQuantity(line.quantity, "1");
+                              setDraft((prev) =>
+                                updateCartLine(prev, line.lineId, { quantity: next }),
+                              );
+                            }}
+                          >
+                            <PlusIcon className="size-4" />
+                          </Button>
+                        </div>
+
+                        {units.length > 1 ? (
+                          <NativeSelect
+                            aria-label={t("unit")}
+                            className="h-10 w-auto min-w-28"
+                            value={line.unitId}
+                            onClick={(e) => e.stopPropagation()}
+                            onChange={(e) =>
+                              setDraft((prev) =>
+                                updateCartLine(prev, line.lineId, {
+                                  unitId: e.target.value,
+                                  unitPriceOverride: null,
+                                }),
+                              )
+                            }
+                          >
+                            {units.map((u) => (
+                              <option key={u.id} value={u.id}>
+                                {u.code} ({format.money(u.price)})
+                              </option>
+                            ))}
+                          </NativeSelect>
+                        ) : (
+                          <span className="text-sm text-muted-foreground">{unit.code}</span>
+                        )}
+
+                        <div className="ml-auto flex items-center gap-1.5">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setDiscountTarget(line.lineId);
+                            }}
+                          >
+                            <PercentIcon className="size-3.5" />
+                            {t("lineDiscount")}
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="icon"
+                            aria-label={t("removeLine")}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setDraft((prev) => removeCartLine(prev, line.lineId));
+                            }}
+                          >
+                            <Trash2Icon className="size-4" />
+                          </Button>
+                        </div>
+                      </div>
+
+                      {/* Stock and batch hint (F1-03) */}
+                      <div className="border-t pt-2" onClick={(e) => e.stopPropagation()}>
+                        <StockHint
+                          item={line.item}
+                          unitId={line.unitId}
+                          quantity={line.quantity}
+                          batchId={line.batchId}
+                          onBatchChange={(batchId) =>
+                            setDraft((prev) => updateCartLine(prev, line.lineId, { batchId }))
+                          }
+                        />
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Right: Totals & Payment Actions */}
+        <div className="flex flex-col gap-3">
+          <Card data-testid="pos-totals">
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base">{t("totalsTitle")}</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <dl className="space-y-1.5 text-sm">
+                <div className="flex justify-between">
+                  <dt className="text-muted-foreground">{t("subtotal")}</dt>
+                  <dd className="tabular">
+                    {previewData ? format.money(previewData.subtotal) : format.money("0.00")}
+                  </dd>
+                </div>
+                {previewData && isPositiveDecimal(previewData.discount_total, MONEY_PLACES) ? (
+                  <div className="flex justify-between text-success-text">
+                    <dt>{t("discount")}</dt>
+                    <dd className="tabular">−{format.money(previewData.discount_total)}</dd>
+                  </div>
+                ) : null}
+                {previewData && isPositiveDecimal(previewData.sd_total, MONEY_PLACES) ? (
+                  <div className="flex justify-between">
+                    <dt className="text-muted-foreground">{t("sd")}</dt>
+                    <dd className="tabular">{format.money(previewData.sd_total)}</dd>
+                  </div>
+                ) : null}
+                {previewData && isPositiveDecimal(previewData.tax_total, MONEY_PLACES) ? (
+                  <div className="flex justify-between">
+                    <dt className="text-muted-foreground">{t("vat")}</dt>
+                    <dd className="tabular">{format.money(previewData.tax_total)}</dd>
+                  </div>
+                ) : null}
+                {previewData && isPositiveDecimal(previewData.service_charge, MONEY_PLACES) ? (
+                  <div className="flex justify-between">
+                    <dt className="text-muted-foreground">{t("serviceCharge")}</dt>
+                    <dd className="tabular">{format.money(previewData.service_charge)}</dd>
+                  </div>
+                ) : null}
+                <div className="flex items-baseline justify-between border-t pt-2.5">
+                  <dt className="text-base font-bold">{t("grandTotal")}</dt>
+                  <dd className="tabular text-2xl font-bold" data-testid="pos-grand-total">
+                    {previewData ? format.money(previewData.grand_total) : format.money("0.00")}
+                  </dd>
+                </div>
+              </dl>
+
+              {preview.isError ? (
+                <ErrorAlert error={preview.error} onRetry={() => preview.refetch()} />
+              ) : null}
+
+              {(previewData?.warnings?.length ?? 0) > 0 ? (
+                <ul className="space-y-1.5" data-testid="preview-warnings">
+                  {previewData!.warnings.map((w, idx) => (
+                    <li
+                      key={`${w.code}-${idx}`}
+                      role="status"
+                      className="flex items-start gap-2 rounded-md bg-warning-soft px-2.5 py-2 text-xs font-medium text-warning-text"
+                    >
+                      <AlertTriangleIcon aria-hidden className="mt-0.5 size-4 shrink-0" />
+                      <span>{warningText(w.code, w.message)}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+
+              <div className="grid grid-cols-2 gap-2 pt-1">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={draft.lines.length === 0}
+                  onClick={() => setDiscountTarget("bill")}
+                >
+                  <PercentIcon className="size-3.5" />
+                  {t("billDiscount")}
+                  <kbd className="font-mono text-[10px] text-muted-foreground">
+                    {formatShortcut("Alt+D")}
+                  </kbd>
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setBuyerOpen(true)}
+                >
+                  <FileTextIcon className="size-3.5" />
+                  {t("buyerDetails")}
+                  <kbd className="font-mono text-[10px] text-muted-foreground">
+                    {formatShortcut("Alt+B")}
+                  </kbd>
+                </Button>
+              </div>
+
+              <div className="grid grid-cols-[auto_1fr] gap-2 pt-1">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="touch"
+                  disabled={draft.lines.length === 0 || holdMutation.isPending}
+                  onClick={triggerHold}
+                  data-testid="hold-btn"
+                >
+                  <PauseCircleIcon className="size-4" />
+                  {t("holdBill")}
+                  <kbd className="font-mono text-xs text-muted-foreground">
+                    {formatShortcut("F6")}
+                  </kbd>
+                </Button>
+                <Button
+                  type="button"
+                  size="touch"
+                  disabled={!canPay}
+                  onClick={openPay}
+                  data-testid="pay-btn"
+                >
+                  {t("pay")}
+                  <kbd className="font-mono text-xs opacity-80">{formatShortcut("F9")}</kbd>
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+
+      {/* Dialogs */}
+      {checking ? <StockCheckDialog onClose={() => setChecking(false)} /> : null}
+      {cashOpen && shiftId ? (
+        <CashDialog shiftId={shiftId} onClose={() => setCashOpen(false)} />
+      ) : null}
+
+      {pendingWeighted ? (
+        <WeightPromptDialog
+          item={pendingWeighted.item}
+          unitCode={lineUnitInfo(pendingWeighted.item, pendingWeighted.unitId).code}
+          onConfirm={handleWeightedConfirm}
+          onClose={() => setPendingWeighted(null)}
+        />
+      ) : null}
+
+      {discountTarget === "bill" ? (
+        <DiscountDialog
+          scope="bill"
+          initialDiscount={draft.billDiscount}
+          maxDiscountPercent={maxDiscountPercent}
+          onSave={({ discount }) => {
+            setDraft((prev) => ({
+              ...prev,
+              heldDirty: prev.heldSaleId ? true : prev.heldDirty,
+              billDiscount: discount,
+            }));
+            setDiscountTarget(null);
+          }}
+          onClose={() => setDiscountTarget(null)}
+        />
+      ) : discountLine ? (
+        <DiscountDialog
+          scope="line"
+          subject={displayName(discountLine.item, locale)}
+          initialDiscount={discountLine.discount}
+          maxDiscountPercent={maxDiscountPercent}
+          canPriceOverride={allowPriceOverride}
+          currentPrice={lineUnitInfo(discountLine.item, discountLine.unitId).price}
+          initialPriceOverride={discountLine.unitPriceOverride}
+          onSave={({ discount, priceOverride }) => {
+            setDraft((prev) =>
+              updateCartLine(prev, discountLine.lineId, {
+                discount,
+                unitPriceOverride: priceOverride,
+              }),
+            );
+            setDiscountTarget(null);
+          }}
+          onClose={() => setDiscountTarget(null)}
+        />
+      ) : null}
+
+      {buyerOpen ? (
+        <BuyerDetailsDialog
+          initialBuyer={draft.buyer}
+          initialNote={draft.note}
+          onSave={(buyer, note) => {
+            setDraft((prev) => ({
+              ...withRequestId(prev),
+              heldDirty: prev.heldSaleId ? true : prev.heldDirty,
+              buyer,
+              note,
+            }));
+            setBuyerOpen(false);
+          }}
+          onClose={() => setBuyerOpen(false)}
+        />
+      ) : null}
+
+      {recallOpen ? (
+        <RecallDialog
+          onRecall={(sale) => {
+            const loaded = draftFromHeldSale(sale);
+            setDraft(loaded);
+            setSelectedLineId(loaded.lines[0]?.lineId ?? null);
+            setStatusMessage(t("billRecalled"));
+            setRecallOpen(false);
+          }}
+          onClose={() => setRecallOpen(false)}
+        />
+      ) : null}
+
+      {payOpen && previewData ? (
+        <PaymentDialog
+          draft={withRequestId(draft)}
+          grandTotal={previewData.grand_total}
+          onCompleted={async (sale) => {
+            setPayOpen(false);
+            await clearDraft();
+            setSelectedLineId(null);
+            setCompletedSale(sale);
+            await Promise.all([
+              queryClient.invalidateQueries({ queryKey: salesKeys.all }),
+              queryClient.invalidateQueries({ queryKey: ["stock", "lookup"] }),
+            ]);
+          }}
+          onShiftRequired={refreshMe}
+          onClose={() => setPayOpen(false)}
+        />
+      ) : null}
+
+      <ConfirmDialog
+        open={clearConfirm}
+        onOpenChange={setClearConfirm}
+        title={t("clearCartTitle")}
+        description={t("clearCartConfirm")}
+        confirmLabel={t("clearCart")}
+        destructive
+        onConfirm={async () => {
+          setClearConfirm(false);
+          await clearDraft();
+          setSelectedLineId(null);
+          setStatusMessage(null);
+        }}
+      />
+
+      {completedSale ? (
+        <Dialog open onOpenChange={(open) => !open && setCompletedSale(null)}>
+          <DialogContent
+            closeLabel={common("close")}
+            className="sm:max-w-md"
+            data-testid="sale-completed"
+          >
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2 text-success-text">
+                <CheckCircle2Icon className="size-5" />
+                {t("saleCompletedTitle")}
+              </DialogTitle>
+              <DialogDescription>
+                {t("billNumberLabel", { billNo: completedSale.bill_no ?? "—" })}
+              </DialogDescription>
+            </DialogHeader>
+            <dl className="space-y-1.5 rounded-md border p-3 text-sm">
+              <div className="flex justify-between">
+                <dt className="text-muted-foreground">{t("grandTotal")}</dt>
+                <dd className="tabular font-bold">{format.money(completedSale.grand_total)}</dd>
+              </div>
+              <div className="flex justify-between">
+                <dt className="text-muted-foreground">{t("paidTotal")}</dt>
+                <dd className="tabular">{format.money(completedSale.paid_total)}</dd>
+              </div>
+              {isPositiveDecimal(completedSale.change_given, MONEY_PLACES) ? (
+                <div className="flex justify-between text-base font-bold text-success-text">
+                  <dt>{t("change")}</dt>
+                  <dd className="tabular">{format.money(completedSale.change_given)}</dd>
+                </div>
+              ) : null}
+            </dl>
+            <DialogFooter className="gap-2">
+              <Button asChild variant="outline">
+                <Link href="/pos/sales">{t("todaySales")}</Link>
+              </Button>
+              <Button type="button" autoFocus size="touch" onClick={() => setCompletedSale(null)}>
+                {t("newSale")}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      ) : null}
+
+      {holdApproval.dialog}
     </div>
   );
 }
