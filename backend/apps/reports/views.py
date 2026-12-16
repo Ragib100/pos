@@ -3,11 +3,15 @@ the data (D-034). Report scope follows the role: without `sale.view_all` a membe
 own sales, without `report.profit` no profit (M7 exit criterion), without `shift.view_all` no
 other shifts (REQUIREMENTS 3.3, D-082)."""
 
+from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import datetime, time, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
-from drf_spectacular.utils import extend_schema
+from django.http import HttpResponse
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
 from rest_framework import serializers
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -16,17 +20,19 @@ from rest_framework.views import APIView
 from apps.accounts.permissions import RequirePermission
 from apps.accounts.selectors import (
     allowed_branch_ids,
+    letterhead,
     open_shifts,
     role_allows,
     shop_setting,
     shop_timezone,
     shop_today,
 )
-from apps.catalog.selectors import variant_ids_matching, variant_summaries
-from apps.inventory.selectors import low_stock, stock_report
+from apps.catalog.selectors import variant_summaries
+from apps.inventory.selectors import low_stock
+from apps.reports import builders as b
+from apps.reports import exports as x
 from apps.reports import serializers as s
-from apps.reports.selectors import reconcile
-from apps.sales.selectors import day_summary, sales_by_period
+from apps.sales.selectors import day_summary
 
 CENT = Decimal("0.01")
 
@@ -109,7 +115,15 @@ class DashboardView(APIView):
 
 # ---- Sales and stock reports (B2-07; FR-RP-02, FR-RP-06, D-066, D-101) -------------------------
 
-ZERO = Decimal("0.00")
+
+def _who(request: Request) -> b.Who:
+    return b.Who(request.shop_id, request.auth.membership_id, request.user.id)
+
+
+def _query(serializer: type[serializers.Serializer], request: Request) -> dict[str, Any]:
+    query = serializer(data=request.query_params)
+    query.is_valid(raise_exception=True)
+    return dict(query.validated_data)
 
 
 @extend_schema(tags=["reports"])
@@ -120,56 +134,7 @@ class SalesReportView(APIView):
         operation_id="reports_sales", parameters=[s.SalesQuery], responses={200: s.SalesReportOut}
     )
     def get(self, request: Request) -> Response:
-        query = s.SalesQuery(data=request.query_params)
-        query.is_valid(raise_exception=True)
-        q = query.validated_data
-        member = request.auth.membership_id
-        branches = _branches(request, q.get("branch_id"))
-        tz = shop_timezone(request.shop_id)
-        start = datetime.combine(q["date_from"], time.min, tz)
-        end = datetime.combine(q["date_to"] + timedelta(days=1), time.min, tz)
-        own_only = not role_allows(member, "sale.view_all")
-        cashier_id = request.user.id if own_only else q.get("cashier_id")
-        rows = sales_by_period(
-            branches,
-            start,
-            end,
-            tz,
-            q["group_by"],
-            cashier_id=cashier_id,
-            payment_method_id=q.get("payment_method_id"),
-        )
-        totals = {
-            "bills": sum(r["bills"] for r in rows),
-            **{
-                key: sum((r[key] for r in rows), ZERO)
-                for key in (
-                    "sales_total",
-                    "discount_total",
-                    "tax_total",
-                    "returns_total",
-                    "net_total",
-                )
-            },
-        }
-        checks = None
-        if not own_only:  # whole branches only: one cashier's bills cannot match the stock
-            found = reconcile(branches, start, end)
-            names = variant_summaries([m.variant_id for m in found])
-            checks = {
-                "stock_matches_sales": not found,
-                "mismatches": [
-                    {"variant": names[m.variant_id], "sold": m.sold, "stock_out": m.stock_out}
-                    for m in found
-                    if m.variant_id in names
-                ],
-            }
-        data = {
-            "scope": "own" if own_only else "all",
-            "rows": rows,
-            "totals": totals,
-            "checks": checks,
-        }
+        data = b.sales(_who(request), _query(s.SalesQuery, request))
         return Response(s.SalesReportOut(data).data)
 
 
@@ -181,48 +146,181 @@ class StockReportView(APIView):
         operation_id="reports_stock", parameters=[s.StockQuery], responses={200: s.StockReportOut}
     )
     def get(self, request: Request) -> Response:
-        query = s.StockQuery(data=request.query_params)
-        query.is_valid(raise_exception=True)
-        q = query.validated_data
-        branches = _branches(request, q.get("branch_id"))
-        tz = shop_timezone(request.shop_id)
-        as_of = q.get("as_of")
-        end = datetime.combine(as_of + timedelta(days=1), time.min, tz) if as_of else None
-        variant_ids = (
-            list(variant_ids_matching(category_id=q["category_id"]))
-            if q.get("category_id")
-            else None
-        )
-        rows = stock_report(branches, variant_ids, end)
-        names = variant_summaries([r.variant_id for r in rows])
-        sees_cost = role_allows(request.auth.membership_id, "product.cost.view")
-        today = shop_today(request.shop_id)
-        warn_by = today + timedelta(days=int(shop_setting(request.shop_id, "expiry_warning_days")))
-        items = []
-        total = ZERO
-        for r in rows:
-            if r.variant_id not in names:
-                continue
-            value = (r.quantity * r.avg_cost).quantize(CENT, rounding=ROUND_HALF_UP)
-            total += value
-            status_ = None
-            if r.earliest_expiry is not None:
-                status_ = (
-                    "expired"
-                    if r.earliest_expiry < today
-                    else "expiring"
-                    if r.earliest_expiry <= warn_by
-                    else "ok"
-                )
-            items.append(
-                {
-                    "variant": names[r.variant_id],
-                    "quantity": r.quantity,
-                    "avg_cost": r.avg_cost if sees_cost else None,
-                    "stock_value": value if sees_cost else None,
-                    "expiry_status": status_,
-                    "earliest_expiry": r.earliest_expiry,
-                }
-            )
-        data = {"as_of": as_of, "items": items, "total_value": total if sees_cost else None}
+        data = b.stock(_who(request), _query(s.StockQuery, request))
         return Response(s.StockReportOut(data).data)
+
+
+# ---- Full reports and exports (B2-12; FR-RP-03 to FR-RP-08, D-060, D-106) ----------------------
+
+
+@extend_schema(tags=["reports"])
+class SalesBreakdownView(APIView):
+    permission_classes = [RequirePermission.of("report.sales")]
+
+    @extend_schema(
+        operation_id="reports_sales_breakdown",
+        parameters=[s.BreakdownQuery],
+        responses={200: s.BreakdownOut},
+    )
+    def get(self, request: Request) -> Response:
+        data = b.sales_breakdown(_who(request), _query(s.BreakdownQuery, request))
+        return Response(s.BreakdownOut(data).data)
+
+
+@extend_schema(tags=["reports"])
+class TopProductsView(APIView):
+    permission_classes = [RequirePermission.of("report.sales")]
+
+    @extend_schema(
+        operation_id="reports_top_products",
+        parameters=[s.TopQuery],
+        responses={200: s.TopRow(many=True)},
+    )
+    def get(self, request: Request) -> Response:
+        data = b.top_products(_who(request), _query(s.TopQuery, request))
+        return Response(s.TopRow(data, many=True).data)
+
+
+@extend_schema(tags=["reports"])
+class ProfitLossView(APIView):
+    permission_classes = [RequirePermission.of("report.profit")]
+
+    @extend_schema(
+        operation_id="reports_profit_loss",
+        parameters=[s.RangeQuery],
+        responses={200: s.ProfitLossOut},
+    )
+    def get(self, request: Request) -> Response:
+        data = b.profit_loss(_who(request), _query(s.RangeQuery, request))
+        return Response(s.ProfitLossOut(data).data)
+
+
+@extend_schema(tags=["reports"])
+class DuesView(APIView):
+    permission_classes = [RequirePermission.of("report.sales")]
+
+    @extend_schema(
+        operation_id="reports_dues",
+        parameters=[s.DuesQuery],
+        responses={200: s.DuesOut},
+        description="Customers also need customer.view; suppliers need supplier.manage.",
+    )
+    def get(self, request: Request) -> Response:
+        data = b.dues(_who(request), _query(s.DuesQuery, request))
+        return Response(s.DuesOut(data).data)
+
+
+@extend_schema(tags=["reports"])
+class VatReportView(APIView):
+    permission_classes = [RequirePermission.of("report.vat")]
+
+    @extend_schema(operation_id="reports_vat", parameters=[s.VatQuery], responses={200: s.VatOut})
+    def get(self, request: Request) -> Response:
+        data = b.vat(_who(request), _query(s.VatQuery, request))
+        return Response(s.VatOut(data).data)
+
+
+@extend_schema(tags=["reports"])
+class ExpiryReportView(APIView):
+    permission_classes = [RequirePermission.of("report.stock")]
+
+    @extend_schema(
+        operation_id="reports_expiry",
+        parameters=[s.ExpiryQuery],
+        responses={200: s.ExpiryRow(many=True)},
+    )
+    def get(self, request: Request) -> Response:
+        data = b.expiry(_who(request), _query(s.ExpiryQuery, request))
+        return Response(s.ExpiryRow(data, many=True).data)
+
+
+@dataclass(frozen=True)
+class _Export:
+    permission: str
+    query: type[serializers.Serializer]
+    build: Callable[[b.Who, dict[str, Any]], Any]
+    layout: Callable[..., x.Document]
+
+
+EXPORTS = {
+    "sales": _Export("report.sales", s.SalesQuery, b.sales, x.sales_doc),
+    "sales-breakdown": _Export(
+        "report.sales", s.BreakdownQuery, b.sales_breakdown, x.breakdown_doc
+    ),
+    "top-products": _Export("report.sales", s.TopQuery, b.top_products, x.top_doc),
+    "profit-loss": _Export("report.profit", s.RangeQuery, b.profit_loss, x.profit_loss_doc),
+    "dues": _Export("report.sales", s.DuesQuery, b.dues, x.dues_doc),
+    "vat": _Export("report.vat", s.VatQuery, b.vat, x.vat_doc),
+    "expiry": _Export("report.stock", s.ExpiryQuery, b.expiry, x.expiry_doc),
+    "stock": _Export("report.stock", s.StockQuery, b.stock, x.stock_doc),
+}
+
+_CONTENT_TYPES = {
+    "pdf": "application/pdf",
+    "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+}
+
+
+def _file_name(name: str, q: dict[str, Any], today: Any) -> str:
+    if "month" in q:
+        return f"{name}-{q['month']}"
+    if "date_from" in q:
+        return f"{name}-{q['date_from']}-to-{q['date_to']}"
+    return f"{name}-{q.get('as_of') or today}"
+
+
+@extend_schema(tags=["reports"])
+class ReportExportView(APIView):
+    permission_classes = [RequirePermission.of("report.export")]
+
+    @extend_schema(
+        operation_id="reports_export",
+        parameters=[
+            s.ExportQuery,
+            OpenApiParameter(
+                "name",
+                str,
+                OpenApiParameter.PATH,
+                enum=list(EXPORTS),
+                description="Which report",
+            ),
+        ],
+        responses={
+            200: OpenApiResponse(
+                response=OpenApiTypes.BINARY, description="A PDF or Excel (.xlsx) file"
+            )
+        },
+        description="Takes the same filters as the report it exports, and needs that report's "
+        "permission too.",
+    )
+    def get(self, request: Request, name: str) -> HttpResponse:
+        export = EXPORTS.get(name)
+        if export is None:
+            raise serializers.ValidationError({"name": [f"Choose one of: {', '.join(EXPORTS)}."]})
+        file_format = _query(s.ExportQuery, request)["format"]
+        who = _who(request)
+        who.need(export.permission)
+        q = _query(export.query, request)
+        data = export.build(who, q)  # numbers stay Decimals, so Excel gets numbers
+        if name == "expiry":
+            days = q.get("within_days")
+            if days is None:
+                days = int(shop_setting(request.shop_id, "expiry_warning_days"))
+            doc = export.layout(data, q, days)
+        else:
+            doc = export.layout(data, q)
+        branch_ids = b.branches(who, q.get("branch_id"))
+        heading = letterhead(request.shop_id, branch_ids[0]) if branch_ids else None
+        if heading is not None:
+            shop = heading["shop"]
+            top = shop["name"] + (f", BIN {shop['bin_number']}" if shop["bin_number"] else "")
+            where = heading["branch"]["name"] if q.get("branch_id") else "All your branches"
+            if name == "dues":
+                where = "All branches"
+            doc.lines = [top, where, *doc.lines]
+        response = HttpResponse(
+            x.render(doc, file_format), content_type=_CONTENT_TYPES[file_format]
+        )
+        file_name = _file_name(name, q, shop_today(request.shop_id))
+        response["Content-Disposition"] = f'attachment; filename="{file_name}.{file_format}"'
+        return response

@@ -1,6 +1,6 @@
 """Read queries of the sales app, for other apps and views."""
 
-from datetime import datetime, tzinfo
+from datetime import date, datetime, tzinfo
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 from uuid import UUID
@@ -8,7 +8,15 @@ from uuid import UUID
 from django.db.models import Count, DecimalField, F, Q, Sum
 from django.db.models.functions import ExtractHour, TruncDay, TruncMonth, TruncWeek
 
-from apps.sales.models import Expense, Payment, Sale, SaleItem, SalePromotion, SaleReturn
+from apps.sales.models import (
+    Expense,
+    Payment,
+    Sale,
+    SaleItem,
+    SalePromotion,
+    SaleReturn,
+    SaleReturnItem,
+)
 
 ZERO = Decimal("0.00")
 _SOLD = ~Q(status=Sale.Status.HELD)
@@ -302,3 +310,333 @@ def promotion_figures(
             for coupon_id, bills in sorted(coupon_bills.items(), key=lambda kv: str(kv[0]))
         ],
     }
+
+
+# ---- Full reports (B2-12, FR-RP-03 to 05, FR-RP-08, D-106) -------------------------------------
+
+
+def _counted(
+    branch_ids: list[UUID], start: datetime, end: datetime, cashier_id: UUID | None = None
+) -> Any:
+    sales = Sale.objects.filter(
+        branch_id__in=branch_ids, status__in=COUNTED, sold_at__gte=start, sold_at__lt=end
+    )
+    if cashier_id is not None:
+        sales = sales.filter(cashier_id=cashier_id)
+    return sales
+
+
+def _revenue() -> Sum:
+    return Sum(F("line_total") - F("tax_amount") - F("sd_amount"))
+
+
+def _cost() -> Sum:
+    return Sum(F("cost_snapshot") * F("quantity"), output_field=DecimalField())
+
+
+def _money(value: Decimal | None) -> Decimal:
+    return (value or ZERO).quantize(CENT, rounding=ROUND_HALF_UP)
+
+
+def line_figures(
+    branch_ids: list[UUID], start: datetime, end: datetime, cashier_id: UUID | None = None
+) -> list[dict[str, Any]]:
+    """Per variant sold on bills completed in [start, end) (held and voided left out): the
+    base quantity, the line totals, the discounts, and the revenue without VAT and SD and the cost
+    for the profit (as the dashboard, D-100). Returns are not taken off. Newest name first."""
+    rows = (
+        SaleItem.objects.filter(sale__in=_counted(branch_ids, start, end, cashier_id))
+        .values("variant_id")
+        .annotate(
+            qty=Sum("base_quantity"),
+            sales_total=Sum("line_total"),
+            discount_total=Sum("discount_amount"),
+            revenue=_revenue(),
+            cost=_cost(),
+            bills=Count("sale_id", distinct=True),
+        )
+        .order_by("variant_id")
+    )
+    names = dict(
+        SaleItem.objects.filter(variant_id__in=[r["variant_id"] for r in rows])
+        .order_by("variant_id", "-created_at")
+        .distinct("variant_id")
+        .values_list("variant_id", "name_snapshot")
+    )
+    return [
+        {
+            "variant_id": r["variant_id"],
+            "name": names.get(r["variant_id"], ""),
+            "bills": r["bills"],
+            "quantity": r["qty"],
+            "sales_total": r["sales_total"],
+            "discount_total": r["discount_total"],
+            "revenue": r["revenue"] or ZERO,
+            "cost": _money(r["cost"]),
+        }
+        for r in rows
+    ]
+
+
+BILL_GROUPS = {
+    "cashier": ("cashier_id", "cashier__full_name"),
+    "branch": ("branch_id", "branch__name"),
+}
+
+
+def bill_figures(
+    branch_ids: list[UUID],
+    start: datetime,
+    end: datetime,
+    by: str,
+    cashier_id: UUID | None = None,
+) -> list[dict[str, Any]]:
+    """Bills completed in [start, end) per cashier or per branch: bills, base quantity sold, the
+    bills' grand totals and discounts, and the lines' revenue without VAT and SD and their cost."""
+    key, label = BILL_GROUPS[by]
+    sales = _counted(branch_ids, start, end, cashier_id)
+    bills = {
+        r[key]: r
+        for r in sales.values(key, label).annotate(
+            bills=Count("id"),
+            sales_total=Sum("grand_total"),
+            discount_total=Sum("discount_total"),
+        )
+    }
+    lines = {
+        r[f"sale__{key}"]: r
+        for r in SaleItem.objects.filter(sale__in=sales)
+        .values(f"sale__{key}")
+        .annotate(qty=Sum("base_quantity"), revenue=_revenue(), cost=_cost())
+    }
+    out = []
+    for k, r in bills.items():
+        line = lines.get(k, {})
+        out.append(
+            {
+                "key": k,
+                "label": r[label],
+                "bills": r["bills"],
+                "quantity": line.get("qty") or Decimal("0.000"),
+                "sales_total": r["sales_total"],
+                "discount_total": r["discount_total"],
+                "revenue": line.get("revenue") or ZERO,
+                "cost": _money(line.get("cost")),
+            }
+        )
+    out.sort(key=lambda r: (-r["sales_total"], str(r["label"])))
+    return out
+
+
+def payment_figures(
+    branch_ids: list[UUID], start: datetime, end: datetime, cashier_id: UUID | None = None
+) -> list[dict[str, Any]]:
+    """Money taken per payment method on bills completed in [start, end): payments in, failed
+    ones left out (as the dashboard's payment split, D-100), and the bills that used it."""
+    rows = (
+        Payment.objects.filter(
+            sale__in=_counted(branch_ids, start, end, cashier_id),
+            direction=Payment.Direction.IN,
+        )
+        .exclude(verification_status=Payment.Verification.FAILED)
+        .values("payment_method_id", "payment_method__code", "payment_method__name")
+        .annotate(amount=Sum("amount"), bills=Count("sale_id", distinct=True))
+    )
+    out = [
+        {
+            "key": r["payment_method_id"],
+            "code": r["payment_method__code"],
+            "label": r["payment_method__name"],
+            "bills": r["bills"],
+            "amount": r["amount"],
+        }
+        for r in rows
+    ]
+    out.sort(key=lambda r: (-r["amount"], r["code"]))
+    return out
+
+
+def profit_figures(branch_ids: list[UUID], start: datetime, end: datetime) -> dict[str, Decimal]:
+    """For the profit and loss (FR-RP-05): what bills completed in [start, end) sold without VAT
+    and SD and what it cost, and what returns made then took back, without their VAT and SD, with
+    the cost of what came back (each sale line's cost snapshot, rule 7)."""
+    sold = SaleItem.objects.filter(sale__in=_counted(branch_ids, start, end)).aggregate(
+        revenue=_revenue(), cost=_cost()
+    )
+    back = SaleReturnItem.objects.filter(
+        sale_return__branch_id__in=branch_ids,
+        sale_return__created_at__gte=start,
+        sale_return__created_at__lt=end,
+    ).aggregate(
+        refunds=Sum(F("refund_amount") - F("tax_amount") - F("sd_amount")),
+        cost=Sum(F("sale_item__cost_snapshot") * F("quantity"), output_field=DecimalField()),
+    )
+    return {
+        "sales": sold["revenue"] or ZERO,
+        "cost": _money(sold["cost"]),
+        "returns": back["refunds"] or ZERO,
+        "returns_cost": _money(back["cost"]),
+    }
+
+
+def expenses_by_category(
+    branch_ids: list[UUID], date_from: date, date_to: date
+) -> list[dict[str, Any]]:
+    """Expenses dated date_from to date_to (both included) per category, largest first."""
+    rows = (
+        Expense.objects.filter(
+            branch_id__in=branch_ids, expense_date__gte=date_from, expense_date__lte=date_to
+        )
+        .values("expense_category_id", "expense_category__name")
+        .annotate(amount=Sum("amount"))
+    )
+    out = [
+        {
+            "id": r["expense_category_id"],
+            "name": r["expense_category__name"],
+            "amount": r["amount"],
+        }
+        for r in rows
+    ]
+    out.sort(key=lambda r: (-r["amount"], r["name"]))
+    return out
+
+
+def vat_sales(branch_ids: list[UUID], start: datetime, end: datetime) -> dict[str, Any]:
+    """Sales side of the VAT report (FR-RP-08, D-060): bills completed in [start, end) per tax
+    type and rate (value without VAT and SD, SD, the lines' VAT), the bills' VAT as charged
+    (rounded once per bill, D-026), and the returns made then with their VAT and SD as recorded
+    (never re-rounded, D-103)."""
+    sales = _counted(branch_ids, start, end)
+    by_type = (
+        SaleItem.objects.filter(sale__in=sales)
+        .values("tax_type", "tax_rate_percent")
+        .annotate(taxable=_revenue(), sd=Sum("sd_amount"), vat=Sum("tax_amount"))
+        .order_by("tax_type", "tax_rate_percent")
+    )
+    bills = sales.aggregate(
+        bills=Count("id"),
+        sd=Sum("sd_total"),
+        vat=Sum("tax_total"),
+        total=Sum("grand_total"),
+    )
+    returns = SaleReturn.objects.filter(
+        branch_id__in=branch_ids, created_at__gte=start, created_at__lt=end
+    )
+    back = SaleReturnItem.objects.filter(sale_return__in=returns).aggregate(
+        sd=Sum("sd_amount"), vat=Sum("tax_amount")
+    )
+    return {
+        "by_tax_type": [
+            {
+                "tax_type": r["tax_type"],
+                "rate": r["tax_rate_percent"],
+                "taxable": r["taxable"] or ZERO,
+                "sd": r["sd"] or ZERO,
+                "vat": r["vat"] or ZERO,
+            }
+            for r in by_type
+        ],
+        "bills_count": bills["bills"],
+        "sd_total": bills["sd"] or ZERO,
+        "vat_total": bills["vat"] or ZERO,
+        "sales_total": bills["total"] or ZERO,
+        "returns_count": returns.count(),
+        "returns_total": returns.aggregate(s=Sum("refund_total"))["s"] or ZERO,
+        "returns_sd": back["sd"] or ZERO,
+        "returns_vat": back["vat"] or ZERO,
+    }
+
+
+def sales_register(branch_ids: list[UUID], start: datetime, end: datetime) -> list[dict[str, Any]]:
+    """For the sales register (Mushak 6.2, D-060): every bill completed in [start, end) and every
+    return made then, in time order. Returns carry their credit note number when the bill had a
+    buyer BIN (Mushak 6.7)."""
+    bills = (
+        _counted(branch_ids, start, end)
+        .annotate(
+            taxable=Sum(F("items__line_total") - F("items__tax_amount") - F("items__sd_amount"))
+        )
+        .values(
+            "id",
+            "bill_no",
+            "sold_at",
+            "buyer_name",
+            "buyer_bin",
+            "taxable",
+            "sd_total",
+            "tax_total",
+            "grand_total",
+        )
+    )
+    rows = [
+        {
+            "kind": "sale",
+            "id": b["id"],
+            "document_no": b["bill_no"] or "",
+            "credit_note_no": None,
+            "bill_no": b["bill_no"] or "",
+            "at": b["sold_at"],
+            "buyer_name": b["buyer_name"],
+            "buyer_bin": b["buyer_bin"],
+            "taxable": b["taxable"] or ZERO,
+            "sd": b["sd_total"],
+            "vat": b["tax_total"],
+            "total": b["grand_total"],
+        }
+        for b in bills
+    ]
+    returns = (
+        SaleReturn.objects.filter(
+            branch_id__in=branch_ids, created_at__gte=start, created_at__lt=end
+        )
+        .annotate(
+            taxable=Sum(F("items__refund_amount") - F("items__tax_amount") - F("items__sd_amount")),
+            sd=Sum("items__sd_amount"),
+            vat=Sum("items__tax_amount"),
+        )
+        .values(
+            "id",
+            "return_no",
+            "credit_note_no",
+            "created_at",
+            "sale__bill_no",
+            "sale__buyer_name",
+            "sale__buyer_bin",
+            "taxable",
+            "sd",
+            "vat",
+            "refund_total",
+        )
+    )
+    rows += [
+        {
+            "kind": "return",
+            "id": r["id"],
+            "document_no": r["return_no"],
+            "credit_note_no": r["credit_note_no"],
+            "bill_no": r["sale__bill_no"] or "",
+            "at": r["created_at"],
+            "buyer_name": r["sale__buyer_name"],
+            "buyer_bin": r["sale__buyer_bin"],
+            "taxable": r["taxable"] or ZERO,
+            "sd": r["sd"] or ZERO,
+            "vat": r["vat"] or ZERO,
+            "total": r["refund_total"],
+        }
+        for r in returns
+    ]
+    rows.sort(key=lambda r: (r["at"], r["kind"], r["document_no"]))
+    return rows
+
+
+def bills_with(
+    branch_ids: list[UUID],
+    start: datetime,
+    end: datetime,
+    variant_ids: list[UUID],
+    cashier_id: UUID | None = None,
+) -> int:
+    """How many bills completed in [start, end) sold any of these variants."""
+    sales = _counted(branch_ids, start, end, cashier_id)
+    return int(sales.filter(items__variant_id__in=variant_ids).values("id").distinct().count())

@@ -1454,6 +1454,24 @@ A record of the choices that shape the system, with the reasons, so they are not
 
 ---
 
+## D-106: Full reports, the VAT report, PDF and Excel exports, and stock alert jobs
+**Status:** Accepted (Rashed, B2-12). The VAT part follows D-060 as designed and waits for the accountant (gate G8). Builds on D-026, D-034, D-060, D-066, D-095, D-100, D-101 and D-103.
+
+**Context:** B2-12 finishes the reports of section 4.15. Most figures already exist in the owning apps; the VAT model is still unconfirmed, so its logic must be easy to change without touching data.
+
+**Decision:**
+- **Where the code lives.** Each figure is a selector in the app that owns the rows (`sales`, `customers`, `purchasing`, `inventory`, `catalog`, `accounts`); `apps/reports/builders.py` combines them into each report and `apps/reports/exports.py` lays a report out as a file (D-034). `reports.sales` and `reports.stock` moved to the builders unchanged.
+- **Breakdown and top products** count bills completed in the range (`completed`, `partially_returned`, `returned`), by product, category, cashier, branch or payment method; returns are not taken off here (`reports.sales` and the profit and loss show them). `profit` is the lines' amount less VAT, SD and cost snapshot (D-100), null without `report.profit`. By payment method the row is the money taken in that method (failed payments left out), with no quantity, discount or profit. Without `sale.view_all` both cover the member's own bills (`scope = own`). `worst` includes active items that sold nothing.
+- **Profit and loss** covers whole branches: net sales (sales less returns, both without VAT and SD) less the cost of goods (returned items' cost comes back), less expenses by category in the range (D-095). Service charge and the bill's VAT rounding are left out, as on the dashboard.
+- **Dues** read the customer and supplier ledgers at the end of `as_of` (shop-wide, not by branch), with the date of the oldest unpaid entry. Customer dues also need `customer.view`, supplier dues `supplier.manage`.
+- **VAT report** (D-060), for one calendar month in the shop's time zone: `summary` gives sales by tax type (taxable, SD, VAT), the bill VAT total and its rounding against the lines (D-026), returns made in the month (refund, SD, VAT), purchase value and VAT from goods receipts, `input_credit` (standard only), `net_vat_payable = sales VAT − returns VAT − input credit` (standard and reduced, null otherwise), `net_sd_payable`, and for `turnover_tax` the turnover (sales less returns) and the tax at `turnover_tax_percent`, rounded half up to the paisa. `exempt` shows no tax-type rows. `register=sales` lists bills and returns with buyer BIN and credit note number (6.2); `register=purchases` lists goods receipts with supplier BIN and invoice number (6.1). Purchase returns are left out: they record no VAT.
+- **Exports.** `GET /reports/{name}/export?format=pdf|xlsx` with the report's own filters, needing `report.export` and the report's permission. The heading gives the shop name and BIN and the branch. Excel keeps numbers as numbers. The PDF (A4 landscape, page numbers, headers repeated) is written without a library and uses the PDF's built-in fonts, so letters outside Latin-1, such as Bangla names, print as `?`; the Excel file keeps them. A Bangla font in the PDF is left for later.
+- **Alert jobs** in `inventory.tasks`, run daily by Celery beat for each shop: `low_stock_alerts` (03:05) and `expiry_alerts` (03:10, batches with stock expiring within `expiry_warning_days` or already expired). They notify members with `stock.view` at each active branch, and repeat an alert for the same item (or batch) at a branch only after 7 days.
+
+**Consequences:** If the accountant's answers differ (whether returns' VAT is taken off the payable, whether purchase returns need VAT, turnover-tax rounding, what Mushak 9.1, 6.1 and 6.2 need), only `builders.vat`, the VAT selectors and the export layout change. New shop-wide figures go into the owning app's selectors, not into `reports`.
+
+---
+
 ## Open items (not yet decided)
 
 Tracked in `REQUIREMENTS.md`, section 11, and in `PLAN.md`, section 3. Still open: the accountant's confirmation of the VAT model (gate G8, before M2: D-026, D-047, D-054, D-060), and the result of the real-printer test in final testing (M14, D-059).

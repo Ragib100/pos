@@ -1,7 +1,7 @@
 """Read queries of the customers app, for other apps and views."""
 
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
 from uuid import UUID
@@ -184,3 +184,35 @@ def sale_takes(sale_id: UUID) -> SaleTakes:
         points_redeemed=-int(points.get(LoyaltyTransaction.EntryType.REDEEM, 0)),
         gift_cards=cards,
     )
+
+
+def dues_as_of(end: datetime, tz: Any) -> list[dict[str, Any]]:
+    """For `reports.dues` (FR-RP-03, D-106): customers who owed something just before `end`, from
+    the due ledger (the balance after their last entry before `end`), with the day of the oldest
+    unpaid due as `dues` finds it. Largest first."""
+    balance: dict[UUID, Decimal] = {}
+    increases: dict[UUID, list[tuple[Decimal, date]]] = {}
+    rows = (
+        CustomerLedger.objects.filter(
+            balance_type=CustomerLedger.BalanceType.DUE, created_at__lt=end
+        )
+        .order_by("created_at", "id")
+        .values_list("customer_id", "amount", "balance_after", "created_at")
+    )
+    for customer_id, amount, after, created_at in rows:
+        balance[customer_id] = after
+        if amount > 0:
+            increases.setdefault(customer_id, []).append((amount, created_at.astimezone(tz).date()))
+    names = customer_names([k for k, v in balance.items() if v > 0])
+    out: list[dict[str, Any]] = [
+        {
+            "id": k,
+            "name": names.get(k, ""),
+            "balance": v,
+            "oldest_date": oldest_unpaid(increases.get(k, []), v),
+        }
+        for k, v in balance.items()
+        if v > 0
+    ]
+    out.sort(key=lambda r: (-r["balance"], r["name"]))
+    return out

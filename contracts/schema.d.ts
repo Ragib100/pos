@@ -1906,6 +1906,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reports/{name}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Takes the same filters as the report it exports, and needs that report's permission too. */
+        get: operations["reports_export"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reports/dashboard": {
         parameters: {
             query?: never;
@@ -1914,6 +1931,71 @@ export interface paths {
             cookie?: never;
         };
         get: operations["reports_dashboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/dues": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Customers also need customer.view; suppliers need supplier.manage. */
+        get: operations["reports_dues"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/expiry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["reports_expiry"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/products/top": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["reports_top_products"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/profit-loss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["reports_profit_loss"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1938,6 +2020,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reports/sales/breakdown": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["reports_sales_breakdown"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reports/stock": {
         parameters: {
             query?: never;
@@ -1946,6 +2044,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["reports_stock"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/vat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["reports_vat"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3034,6 +3148,51 @@ export interface components {
             /** @description Next page number, or null */
             next: number | null;
         };
+        BreakdownOut: {
+            by: string;
+            scope: components["schemas"]["ScopeEnum"];
+            rows: components["schemas"]["BreakdownRow"][];
+            totals: components["schemas"]["BreakdownTotals"];
+        };
+        BreakdownRow: {
+            /** @description Variant, category, user, branch or payment method id */
+            key: string | null;
+            label: string;
+            /** @description SKU, branch code or payment method code; empty otherwise */
+            code: string;
+            /** @description Bills with this row in them */
+            bills: number;
+            /**
+             * Format: decimal
+             * @description Base quantity sold; null by payment method
+             */
+            quantity: string | null;
+            /**
+             * Format: decimal
+             * @description Line totals (product, category), bill totals (cashier, branch) or money taken (payment method)
+             */
+            sales_total: string;
+            /**
+             * Format: decimal
+             * @description Null by payment method
+             */
+            discount_total: string | null;
+            /**
+             * Format: decimal
+             * @description Without VAT and SD, less cost (D-100); null without report.profit and by payment method
+             */
+            profit: string | null;
+        };
+        BreakdownTotals: {
+            /** Format: decimal */
+            quantity: string | null;
+            /** Format: decimal */
+            sales_total: string;
+            /** Format: decimal */
+            discount_total: string | null;
+            /** Format: decimal */
+            profit: string | null;
+        };
         BuyerIn: {
             name?: string;
             address?: string;
@@ -3434,6 +3593,24 @@ export interface components {
             /** @description Cursor of the next page, or null */
             next: string | null;
         };
+        DueRow: {
+            party: components["schemas"]["Party"];
+            /** Format: decimal */
+            balance: string;
+            /**
+             * Format: date
+             * @description Day of the oldest amount still unpaid
+             */
+            oldest_date: string | null;
+        };
+        DuesOut: {
+            type: string;
+            /** Format: date */
+            as_of: string;
+            rows: components["schemas"]["DueRow"][];
+            /** Format: decimal */
+            total: string;
+        };
         /**
          * @description The new bill of an exchange: a `sales.create` body. It is always completed, and is paid
          *     first with the return's refund.
@@ -3495,6 +3672,13 @@ export interface components {
             from_drawer: boolean;
             note?: string;
         };
+        ExpenseLine: {
+            /** Format: uuid */
+            category_id: string;
+            category: string;
+            /** Format: decimal */
+            amount: string;
+        };
         ExpenseOut: {
             /** Format: uuid */
             id: string;
@@ -3518,6 +3702,23 @@ export interface components {
             results: components["schemas"]["ExpenseOut"][];
             /** @description Cursor of the next page, or null */
             next: string | null;
+        };
+        ExpiryRow: {
+            /** Format: uuid */
+            branch_id: string;
+            variant: components["schemas"]["DashboardVariant"];
+            batch_no: string;
+            /** Format: date */
+            expiry_date: string;
+            /** @description Below zero once expired */
+            days_to_expiry: number;
+            /** Format: decimal */
+            quantity: string;
+            /**
+             * Format: decimal
+             * @description product.cost.view
+             */
+            value: string | null;
         };
         /**
          * @description * `expired` - expired
@@ -3813,6 +4014,12 @@ export interface components {
             /** Format: date-time */
             finished_at: string | null;
         };
+        /**
+         * @description * `sale` - sale
+         *     * `return` - return
+         * @enum {string}
+         */
+        KindEnum: "sale" | "return";
         LabelOut: {
             /** Format: uuid */
             variant_id: string;
@@ -4402,6 +4609,11 @@ export interface components {
          * @enum {string}
          */
         PaperWidthEnum: "58" | "80";
+        Party: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
         PatchedAttributeIn: {
             key?: string;
             label?: string;
@@ -4876,6 +5088,36 @@ export interface components {
          * @enum {string}
          */
         ProductTypeEnum: "simple" | "variable" | "combo" | "service";
+        ProfitLossOut: {
+            /** Format: date */
+            date_from: string;
+            /** Format: date */
+            date_to: string;
+            /**
+             * Format: decimal
+             * @description Sold, without VAT and SD
+             */
+            sales: string;
+            /**
+             * Format: decimal
+             * @description Refunded, without VAT and SD
+             */
+            returns: string;
+            /** Format: decimal */
+            net_sales: string;
+            /**
+             * Format: decimal
+             * @description Cost of what sold less cost of what came back
+             */
+            cost_of_goods: string;
+            /** Format: decimal */
+            gross_profit: string;
+            expenses_by_category: components["schemas"]["ExpenseLine"][];
+            /** Format: decimal */
+            expenses_total: string;
+            /** Format: decimal */
+            net_profit: string;
+        };
         /**
          * @description * `percent` - percent
          *     * `fixed` - fixed
@@ -4940,6 +5182,27 @@ export interface components {
             /** Format: uuid */
             id: string;
             name: string;
+        };
+        PurchaseRegisterRow: {
+            /** Format: uuid */
+            id: string;
+            receipt_no: string;
+            supplier_invoice_no: string;
+            /** Format: date-time */
+            at: string;
+            supplier_name: string;
+            supplier_bin: string;
+            /**
+             * Format: decimal
+             * @description Subtotal less discount
+             */
+            value: string;
+            /** Format: decimal */
+            sd: string;
+            /** Format: decimal */
+            vat: string;
+            /** Format: decimal */
+            total: string;
         };
         PurchaseUnitRef: {
             /** Format: uuid */
@@ -5463,6 +5726,27 @@ export interface components {
             stock_matches_sales: boolean;
             mismatches: components["schemas"]["MismatchOut"][];
         };
+        SalesRegisterRow: {
+            kind: components["schemas"]["KindEnum"];
+            /** Format: uuid */
+            id: string;
+            /** @description Bill number or return number */
+            document_no: string;
+            credit_note_no: string | null;
+            bill_no: string;
+            /** Format: date-time */
+            at: string;
+            buyer_name: string;
+            buyer_bin: string;
+            /** Format: decimal */
+            taxable: string;
+            /** Format: decimal */
+            sd: string;
+            /** Format: decimal */
+            vat: string;
+            /** Format: decimal */
+            total: string;
+        };
         SalesReportOut: {
             scope: components["schemas"]["ScopeEnum"];
             rows: components["schemas"]["SalesRow"][];
@@ -5969,6 +6253,23 @@ export interface components {
          * @enum {string}
          */
         TaxTypeEnum: "standard" | "reduced" | "zero" | "exempt";
+        TaxTypeRow: {
+            tax_type: string;
+            /** Format: decimal */
+            rate: string;
+            /**
+             * Format: decimal
+             * @description Line totals without VAT and SD
+             */
+            taxable: string;
+            /** Format: decimal */
+            sd: string;
+            /**
+             * Format: decimal
+             * @description The lines' VAT before the bill rounding
+             */
+            vat: string;
+        };
         TemplateIn: {
             /**
              * Format: uuid
@@ -6017,6 +6318,16 @@ export interface components {
         };
         TermsRequest: {
             terms_version: string;
+        };
+        TopRow: {
+            variant: components["schemas"]["DashboardVariant"];
+            /**
+             * Format: decimal
+             * @description Base units
+             */
+            quantity_sold: string;
+            /** Format: decimal */
+            sales_total: string;
         };
         /**
          * @description * `percent` - percent
@@ -6149,6 +6460,17 @@ export interface components {
             product_name_bn: string;
             unit_code: string;
         };
+        VatOut: {
+            month: string;
+            register: string;
+            vat_regime: components["schemas"]["VatRegimeEnum"];
+            /** @description register=summary (Mushak 9.1) */
+            summary: components["schemas"]["VatSummary"] | null;
+            /** @description register=sales (Mushak 6.2) */
+            sales: components["schemas"]["SalesRegisterRow"][] | null;
+            /** @description register=purchases (Mushak 6.1) */
+            purchases: components["schemas"]["PurchaseRegisterRow"][] | null;
+        };
         /**
          * @description * `standard` - standard
          *     * `reduced_no_credit` - reduced_no_credit
@@ -6157,6 +6479,70 @@ export interface components {
          * @enum {string}
          */
         VatRegimeEnum: "standard" | "reduced_no_credit" | "turnover_tax" | "exempt";
+        VatSummary: {
+            bills_count: number;
+            /**
+             * Format: decimal
+             * @description Bill totals
+             */
+            sales_total: string;
+            /** @description Empty in the exempt regime */
+            sales_by_tax_type: components["schemas"]["TaxTypeRow"][];
+            /** Format: decimal */
+            sd_total: string;
+            /**
+             * Format: decimal
+             * @description VAT on the bills, rounded once per bill (D-026)
+             */
+            sales_vat_total: string;
+            /**
+             * Format: decimal
+             * @description sales_vat_total less the lines' VAT
+             */
+            vat_rounding: string;
+            returns_count: number;
+            /** Format: decimal */
+            returns_total: string;
+            /** Format: decimal */
+            returns_sd: string;
+            /**
+             * Format: decimal
+             * @description VAT refunded on returns (credit notes, Mushak 6.7)
+             */
+            returns_vat: string;
+            receipts_count: number;
+            /** Format: decimal */
+            purchase_value: string;
+            /**
+             * Format: decimal
+             * @description VAT on supplier invoices received (B2-10)
+             */
+            purchase_vat_total: string;
+            /**
+             * Format: decimal
+             * @description Standard regime only (D-060)
+             */
+            input_credit: string | null;
+            /**
+             * Format: decimal
+             * @description Standard and reduced regimes; null for turnover tax and exempt
+             */
+            net_vat_payable: string | null;
+            /** Format: decimal */
+            net_sd_payable: string;
+            /**
+             * Format: decimal
+             * @description Bill totals less refunds
+             */
+            turnover: string;
+            /** Format: decimal */
+            turnover_tax_percent: string | null;
+            /**
+             * Format: decimal
+             * @description Turnover-tax regime only
+             */
+            turnover_tax: string | null;
+        };
         /**
          * @description * `failed` - failed
          * @enum {string}
@@ -10213,6 +10599,35 @@ export interface operations {
             };
         };
     };
+    reports_export: {
+        parameters: {
+            query: {
+                /**
+                 * @description * `pdf` - pdf
+                 *     * `xlsx` - xlsx
+                 */
+                format: "pdf" | "xlsx";
+            };
+            header?: never;
+            path: {
+                /** @description Which report */
+                name: "dues" | "expiry" | "profit-loss" | "sales" | "sales-breakdown" | "stock" | "top-products" | "vat";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A PDF or Excel (.xlsx) file */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
+        };
+    };
     reports_dashboard: {
         parameters: {
             query?: {
@@ -10233,6 +10648,112 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DashboardOut"];
+                };
+            };
+        };
+    };
+    reports_dues: {
+        parameters: {
+            query: {
+                /** @description End of that day; default today */
+                as_of?: string;
+                /**
+                 * @description * `customer` - customer
+                 *     * `supplier` - supplier
+                 */
+                type: "customer" | "supplier";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DuesOut"];
+                };
+            };
+        };
+    };
+    reports_expiry: {
+        parameters: {
+            query?: {
+                /** @description Default: all yours */
+                branch_id?: string | null;
+                include_expired?: boolean;
+                /** @description Default: expiry_warning_days (30) */
+                within_days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpiryRow"][];
+                };
+            };
+        };
+    };
+    reports_top_products: {
+        parameters: {
+            query: {
+                /** @description Default: all yours */
+                branch_id?: string | null;
+                date_from: string;
+                date_to: string;
+                limit?: number;
+                /**
+                 * @description * `best` - best
+                 *     * `worst` - worst
+                 */
+                order: "best" | "worst";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TopRow"][];
+                };
+            };
+        };
+    };
+    reports_profit_loss: {
+        parameters: {
+            query: {
+                /** @description Default: all yours */
+                branch_id?: string | null;
+                date_from: string;
+                date_to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfitLossOut"];
                 };
             };
         };
@@ -10269,6 +10790,38 @@ export interface operations {
             };
         };
     };
+    reports_sales_breakdown: {
+        parameters: {
+            query: {
+                /** @description Default: all yours */
+                branch_id?: string | null;
+                /**
+                 * @description * `product` - product
+                 *     * `category` - category
+                 *     * `cashier` - cashier
+                 *     * `branch` - branch
+                 *     * `payment_method` - payment_method
+                 */
+                by: "product" | "category" | "cashier" | "branch" | "payment_method";
+                date_from: string;
+                date_to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BreakdownOut"];
+                };
+            };
+        };
+    };
     reports_stock: {
         parameters: {
             query?: {
@@ -10290,6 +10843,36 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StockReportOut"];
+                };
+            };
+        };
+    };
+    reports_vat: {
+        parameters: {
+            query: {
+                /** @description Default: all yours */
+                branch_id?: string | null;
+                /** @description YYYY-MM */
+                month: string;
+                /**
+                 * @description * `summary` - summary
+                 *     * `sales` - sales
+                 *     * `purchases` - purchases
+                 */
+                register?: "summary" | "sales" | "purchases";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VatOut"];
                 };
             };
         };
