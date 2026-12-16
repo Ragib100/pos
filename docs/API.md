@@ -258,7 +258,7 @@ Standard resource operations:
 
 Other operations. The **sale line** input used by several operations is `{variant_id*, unit_id*, quantity*, batch_id, discount {type ({percent, amount}), value}, unit_price (only with sale.price_override)}`. A **payment** input is `{payment_method_id*, amount*, tendered, transaction_ref, confirmed, gift_card_code, points}`. For methods with `requires_reference` (card, MFS), `transaction_ref*` and `confirmed: true` are required: the cashier has checked the slip or MFS confirmation, and the payment is saved as `verified`. There is no pending state at the counter (D-042).
 
-Built in M5 (B1-05, D-090): payments must add up to the grand total exactly, and change comes only from cash `tendered`. A sale's `payments` list shows `direction` ({in, out}, a void pays out) and `paid_at` too. `sales.preview` warnings are `LOW_STOCK` and `DISCOUNT_OVER_LIMIT`. Since B1-11 (D-103), `coupon_code` and automatic promotions apply in the D-052 order, and `COUPON_INVALID` carries `details.reason_code` (as in `coupons.validate`). Until its task is done, `customer_id` is refused (B2-08). Credit, gift card, loyalty and store-credit payments came with B1-08 (see 4.11). `client_request_id` is any string up to 64 characters, as in the other idempotent operations.
+Built in M5 (B1-05, D-090): payments must add up to the grand total exactly, and change comes only from cash `tendered`. A sale's `payments` list shows `direction` ({in, out}, a void pays out) and `paid_at` too. `sales.preview` warnings are `LOW_STOCK` and `DISCOUNT_OVER_LIMIT`. Since B1-11 (D-104), `coupon_code` and automatic promotions apply in the D-052 order, and `COUPON_INVALID` carries `details.reason_code` (as in `coupons.validate`). Until its task is done, `customer_id` is refused (B2-08). Credit, gift card, loyalty and store-credit payments came with B1-08 (see 4.11). `client_request_id` is any string up to 64 characters, as in the other idempotent operations.
 
 | ID | Method and path | Perm | Input | Output | Errors |
 |---|---|---|---|---|---|
@@ -380,7 +380,7 @@ Other operations:
 | `coupons.validate` | POST `/coupons/validate` | `sale.create` | body: `code*`, `customer_id`, `lines` (sale lines) | `{valid, promotion {id, name}, estimated_discount, reason_code}` | `COUPON_INVALID` |
 | `coupons.redemptions` | GET `/coupons/{id}/redemptions` | `promotion.manage` | path: `id`. query: `cursor` | `[ {sale_id, customer, redeemed_at} ]` | |
 
-Built in M11 (B1-11, D-103):
+Built in M11 (B1-11, D-104):
 - `config` keys by type: `percent` ({percent}), `fixed` ({amount}), `bogo` ({buy_qty, free_qty}, whole numbers 1 to 1000; `item` and `category` only), `min_purchase` ({min_amount} and one of percent or amount). Money and percent are returned as 2-decimal strings.
 - `targets`: `item` needs `variant_id` on each, `category` needs `category_id` (a category covers its subcategories), `bill` takes only `branch_id`. Each target may add `branch_id`. On update, `targets` replace the old ones when sent.
 - `schedule`: `weekdays` (1 = Monday to 7 = Sunday) and/or `from_time` and `to_time` (HH:MM, the shop's time zone; a window past midnight wraps). `active_on` lists active promotions that run at some time that day (dates and weekdays).

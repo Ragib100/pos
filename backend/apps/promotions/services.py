@@ -1,4 +1,4 @@
-"""Write operations of the promotions app (API.md 4.14, B1-11, D-103). Other apps call these,
+"""Write operations of the promotions app (API.md 4.14, B1-11, D-104). Other apps call these,
 never its models directly. Every function runs in the request transaction with the shop in the
 context."""
 
@@ -72,7 +72,7 @@ def _audit(who: Who, action: str, entity: str, entity_id: UUID, new: Any) -> Non
 
 
 def _targets(scope: str, rows: list[dict[str, Any]]) -> list[engine.Target]:
-    """Check a promotion's targets against its scope (D-103) and the shop's data."""
+    """Check a promotion's targets against its scope (D-104) and the shop's data."""
     out: list[engine.Target] = []
     for i, row in enumerate(rows):
         where = f"targets[{i}]"

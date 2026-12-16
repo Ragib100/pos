@@ -1,4 +1,4 @@
-"""Promotion and coupon tables (DATA-DICTIONARY section 8, B1-11, D-103). `coupon_redemptions` is
+"""Promotion and coupon tables (DATA-DICTIONARY section 8, B1-11, D-104). `coupon_redemptions` is
 append-only (rule 5): a coupon's `used_count` changes in the same transaction as its redemption
 row. `sale_promotions`, the offers taken off a sale, belongs to `sales` (D-034)."""
 
@@ -22,7 +22,7 @@ class Status(models.TextChoices):
 
 class Promotion(TenantModel):
     """An offer (FR-PR). Applied automatically at the counter, or only with one of its coupons
-    when it has any (D-103)."""
+    when it has any (D-104)."""
 
     class PromoType(models.TextChoices):
         PERCENT = "percent", _("Percent off")
@@ -80,7 +80,7 @@ class Promotion(TenantModel):
 class PromotionTarget(TenantModel):
     """What an offer applies to: a variant (scope `item`) or a category and its subcategories
     (scope `category`), optionally only at one branch. A `bill` offer's targets name branches
-    only (D-103)."""
+    only (D-104)."""
 
     promotion = models.ForeignKey(Promotion, on_delete=models.CASCADE, related_name="targets")
     variant = models.ForeignKey(
@@ -150,7 +150,7 @@ class Coupon(TenantModel):
 
 class CouponRedemption(TenantModel):
     """One use of a coupon on a completed sale. Never updated or deleted (rule 5); a void keeps
-    the use (D-103)."""
+    the use (D-104)."""
 
     coupon = models.ForeignKey(Coupon, on_delete=models.PROTECT, related_name="+")
     sale = models.ForeignKey("sales.Sale", on_delete=models.PROTECT, related_name="+")

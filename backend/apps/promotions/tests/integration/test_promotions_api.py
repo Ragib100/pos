@@ -1,4 +1,4 @@
-"""Promotions, coupons and offers on sales (API.md 4.14 and 4.8, B1-11, D-052, D-103) through
+"""Promotions, coupons and offers on sales (API.md 4.14 and 4.8, B1-11, D-052, D-104) through
 APIClient as the app role, so RLS applies."""
 
 from datetime import timedelta

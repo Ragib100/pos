@@ -1,4 +1,4 @@
-"""Promotions and coupons (API.md 4.14, B1-11, D-103). Offers belong to the shop; RLS keeps every
+"""Promotions and coupons (API.md 4.14, B1-11, D-104). Offers belong to the shop; RLS keeps every
 query to the session's shop. The counter reads the offers on now (`promotions.active`) and checks
 a coupon before the sale (`coupons.validate`); the sale itself applies them (`sales`)."""
 

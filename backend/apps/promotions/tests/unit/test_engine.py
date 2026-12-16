@@ -1,4 +1,4 @@
-"""The promotion engine (B1-11, D-052, D-103): pure functions, no database."""
+"""The promotion engine (B1-11, D-052, D-104): pure functions, no database."""
 
 from datetime import datetime
 from decimal import Decimal

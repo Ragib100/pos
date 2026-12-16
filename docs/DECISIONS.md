@@ -1403,7 +1403,7 @@ A record of the choices that shape the system, with the reasons, so they are not
 
 ---
 
-## D-103: How the promotion engine applies offers and coupons
+## D-104: How the promotion engine applies offers and coupons
 **Status:** Accepted (Rashed, B1-11 for Ragib, reassigned from Ragib). Builds on D-047, D-052 and D-090.
 
 **Context:** B1-11 needs the details D-052 leaves open: what "stopping the chain" means line by line, how each offer type works out its amount, when a coupon's use is counted, and how the counter learns why a code fails.

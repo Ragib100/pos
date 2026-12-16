@@ -4679,7 +4679,7 @@ export interface components {
             tax_amount: string;
             /** Format: decimal */
             line_total: string;
-            /** @description Item and category offers on this line (D-103) */
+            /** @description Item and category offers on this line (D-104) */
             promotions: components["schemas"]["OfferOut"][];
         };
         PreviewOut: {
@@ -5143,7 +5143,7 @@ export interface components {
             tax_amount: string;
             /** Format: decimal */
             line_total: string;
-            /** @description Item and category offers on this line (D-103) */
+            /** @description Item and category offers on this line (D-104) */
             promotions: components["schemas"]["OfferOut"][];
             /** Format: uuid */
             id: string;

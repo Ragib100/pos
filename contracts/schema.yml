@@ -11253,7 +11253,7 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/OfferOut'
-          description: Item and category offers on this line (D-103)
+          description: Item and category offers on this line (D-104)
       required:
       - discount_amount
       - line_total
@@ -12383,7 +12383,7 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/OfferOut'
-          description: Item and category offers on this line (D-103)
+          description: Item and category offers on this line (D-104)
         id:
           type: string
           format: uuid

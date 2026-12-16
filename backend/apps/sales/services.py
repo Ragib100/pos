@@ -1,5 +1,5 @@
 """Write operations of the sales app (API.md 4.8; FR-S, FR-P; D-026, D-032, D-042, D-049, D-052,
-D-060, D-090, D-103). Every function runs in the request transaction with the shop in the context.
+D-060, D-090, D-104). Every function runs in the request transaction with the shop in the context.
 
 A completed sale is written in one transaction: the bill number, the lines with their snapshots,
 the payments and the stock movements (rule 6, rule 7, D-049). A held sale touches no stock and has
@@ -78,7 +78,7 @@ class PaymentNotComplete(Exception):
 
 
 class CouponInvalid(Exception):
-    """`COUPON_INVALID` (D-103): `reason_code` says why (`promotions.selectors.REASONS`)."""
+    """`COUPON_INVALID` (D-104): `reason_code` says why (`promotions.selectors.REASONS`)."""
 
     def __init__(self, message: str, reason_code: str) -> None:
         super().__init__(message)
@@ -407,7 +407,7 @@ def _write_lines(sale: Sale, priced: Priced) -> list[SaleItem]:
         )
     items = SaleItem.objects.bulk_create(items)
     rows = []
-    for taken in priced.taken:  # D-103: per line, or once for a whole-bill offer
+    for taken in priced.taken:  # D-104: per line, or once for a whole-bill offer
         if taken.scope == "bill":
             rows.append(
                 SalePromotion(
@@ -607,7 +607,7 @@ def _complete(
     credit_approval_id: UUID | None = None,
 ) -> None:
     """Number the bill, take the payments and the stock, and snapshot costs (D-049, B1-03). A
-    coupon's use is recorded with its limits checked under a lock (D-103)."""
+    coupon's use is recorded with its limits checked under a lock (D-104)."""
     if sale.coupon_id is not None:
         try:
             coupons.redeem(sale.shop_id, sale.coupon_id, sale.id, sale.customer_id)

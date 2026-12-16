@@ -1,4 +1,4 @@
-"""Read queries of the promotions app, for other apps and views (B1-11, D-103).
+"""Read queries of the promotions app, for other apps and views (B1-11, D-104).
 
 `evaluate_bill` is what `sales` calls to price a bill: the automatic offers active now at the
 branch, then the coupon's offer. A promotion that has any coupon is applied only with one of its

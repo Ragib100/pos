@@ -1,5 +1,5 @@
 """Coupon limits under concurrency and the coupon tables' safety rails (M11 exit criteria,
-B1-11, D-103): a coupon is never used more often than its limit, its redemptions cannot be
+B1-11, D-104): a coupon is never used more often than its limit, its redemptions cannot be
 changed, and another shop sees none of it."""
 
 from datetime import timedelta

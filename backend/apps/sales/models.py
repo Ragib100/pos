@@ -2,7 +2,7 @@
 mistakes are fixed with a void or a return. Lines snapshot name, price, cost and tax (rule 7).
 
 `sales.customer_id` points at `customers` since B2-08 (D-093), and `sales.coupon_id` at `coupons`
-since B1-11 (D-103), which also adds `sale_promotions`. `payments.sale_return_id` comes with
+since B1-11 (D-104), which also adds `sale_promotions`. `payments.sale_return_id` comes with
 B1-09."""
 
 from django.conf import settings
@@ -224,7 +224,7 @@ class SaleItem(TenantModel):
 
 
 class SalePromotion(TenantModel):
-    """An offer taken off a sale (DATA-DICTIONARY 4.3, D-103): per line for `item` and `category`
+    """An offer taken off a sale (DATA-DICTIONARY 4.3, D-104): per line for `item` and `category`
     offers, once with no line for `bill` offers. Written with the lines; a held bill's rows are
     replaced with its lines."""
 

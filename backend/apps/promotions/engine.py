@@ -1,4 +1,4 @@
-"""The promotion engine (B1-11, D-052, D-103). Pure functions, no database: the selectors gather
+"""The promotion engine (B1-11, D-052, D-104). Pure functions, no database: the selectors gather
 the bill's lines and the offers, and `evaluate` works out what each offer takes off each line.
 
 Order (D-052): the automatic offers by `priority` (lower first), then the coupon's offer. Each
@@ -289,7 +289,7 @@ def evaluate(
     branch_id: UUID,
     coupon: Offer | None = None,
 ) -> Outcome:
-    """Apply the automatic offers by priority, then the coupon's (D-052, D-103)."""
+    """Apply the automatic offers by priority, then the coupon's (D-052, D-104)."""
     rem = [line.gross for line in lines]
     took = [False] * len(lines)
     closed = [False] * len(lines)  # took a non-stackable offer

@@ -193,7 +193,7 @@ class PreviewLineOut(serializers.Serializer):
     tax_rate_percent = serializers.DecimalField(**PERCENT)
     tax_amount = serializers.DecimalField(**MONEY)
     line_total = serializers.DecimalField(**MONEY)
-    promotions = OfferOut(many=True, help_text="Item and category offers on this line (D-103)")
+    promotions = OfferOut(many=True, help_text="Item and category offers on this line (D-104)")
 
 
 class _Totals(serializers.Serializer):
