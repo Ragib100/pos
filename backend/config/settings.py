@@ -320,6 +320,15 @@ CELERY_BEAT_SCHEDULE = {
         "task": "apps.customers.tasks.due_overdue_alerts",
         "schedule": crontab(hour=3, minute=0),
     },
+    # Low stock and expiring batches, per branch, right after (B2-12, FR-I-02, FR-I-03).
+    "low-stock-alerts": {
+        "task": "apps.inventory.tasks.low_stock_alerts",
+        "schedule": crontab(hour=3, minute=5),
+    },
+    "expiry-alerts": {
+        "task": "apps.inventory.tasks.expiry_alerts",
+        "schedule": crontab(hour=3, minute=10),
+    },
     # Sessions ended more than 90 days ago are deleted (D-054).
     "purge-old-sessions": {
         "task": "apps.accounts.tasks.purge_old_sessions",

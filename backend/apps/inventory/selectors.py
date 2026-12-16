@@ -269,3 +269,46 @@ def sale_movement_quantities(
         .values_list("variant_id", "q")
     )
     return {variant_id: -quantity for variant_id, quantity in rows if quantity}
+
+
+def expiring(
+    branch_ids: list[UUID], today: date, within_days: int, include_expired: bool = True
+) -> list[dict[str, Any]]:
+    """For `reports.expiry` (FR-RP-06, FR-I-03): batches with stock at these branches that expire
+    within `within_days` of `today` (and those already past it unless `include_expired` is
+    false), soonest first, with the stock's value at average cost."""
+    rows = StockLevel.objects.filter(
+        branch_id__in=branch_ids,
+        batch__isnull=False,
+        quantity_on_hand__gt=0,
+        batch__expiry_date__lte=today + timedelta(days=within_days),
+    )
+    if not include_expired:
+        rows = rows.filter(batch__expiry_date__gte=today)
+    found = rows.order_by("batch__expiry_date", "batch__batch_no", "branch_id").values(
+        "branch_id",
+        "variant_id",
+        "batch_id",
+        "batch__batch_no",
+        "batch__expiry_date",
+        "quantity_on_hand",
+        "avg_cost",
+    )
+    out = []
+    for r in found:
+        expiry_date = r["batch__expiry_date"]
+        if expiry_date is None:  # the filter leaves none, but the type allows it
+            continue
+        out.append(
+            {
+                "branch_id": r["branch_id"],
+                "variant_id": r["variant_id"],
+                "batch_id": r["batch_id"],
+                "batch_no": r["batch__batch_no"],
+                "expiry_date": expiry_date,
+                "days_to_expiry": (expiry_date - today).days,
+                "quantity": r["quantity_on_hand"],
+                "value": (r["quantity_on_hand"] * r["avg_cost"]).quantize(Decimal("0.01")),
+            }
+        )
+    return out

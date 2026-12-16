@@ -4718,6 +4718,52 @@ paths:
               schema:
                 $ref: '#/components/schemas/DeviceCodeOut'
           description: ''
+  /api/v1/reports/{name}/export:
+    get:
+      operationId: reports_export
+      description: Takes the same filters as the report it exports, and needs that
+        report's permission too.
+      parameters:
+      - in: query
+        name: format
+        schema:
+          enum:
+          - pdf
+          - xlsx
+          type: string
+          minLength: 1
+        description: |-
+          * `pdf` - pdf
+          * `xlsx` - xlsx
+        required: true
+      - in: path
+        name: name
+        schema:
+          type: string
+          enum:
+          - dues
+          - expiry
+          - profit-loss
+          - sales
+          - sales-breakdown
+          - stock
+          - top-products
+          - vat
+        description: Which report
+        required: true
+      tags:
+      - reports
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: string
+                format: binary
+          description: A PDF or Excel (.xlsx) file
   /api/v1/reports/dashboard:
     get:
       operationId: reports_dashboard
@@ -4746,6 +4792,169 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DashboardOut'
+          description: ''
+  /api/v1/reports/dues:
+    get:
+      operationId: reports_dues
+      description: Customers also need customer.view; suppliers need supplier.manage.
+      parameters:
+      - in: query
+        name: as_of
+        schema:
+          type: string
+          format: date
+        description: End of that day; default today
+      - in: query
+        name: type
+        schema:
+          enum:
+          - customer
+          - supplier
+          type: string
+          minLength: 1
+        description: |-
+          * `customer` - customer
+          * `supplier` - supplier
+        required: true
+      tags:
+      - reports
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DuesOut'
+          description: ''
+  /api/v1/reports/expiry:
+    get:
+      operationId: reports_expiry
+      parameters:
+      - in: query
+        name: branch_id
+        schema:
+          type: string
+          format: uuid
+          nullable: true
+        description: 'Default: all yours'
+      - in: query
+        name: include_expired
+        schema:
+          type: boolean
+          default: true
+      - in: query
+        name: within_days
+        schema:
+          type: integer
+          maximum: 3650
+          minimum: 0
+        description: 'Default: expiry_warning_days (30)'
+      tags:
+      - reports
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ExpiryRow'
+          description: ''
+  /api/v1/reports/products/top:
+    get:
+      operationId: reports_top_products
+      parameters:
+      - in: query
+        name: branch_id
+        schema:
+          type: string
+          format: uuid
+          nullable: true
+        description: 'Default: all yours'
+      - in: query
+        name: date_from
+        schema:
+          type: string
+          format: date
+        required: true
+      - in: query
+        name: date_to
+        schema:
+          type: string
+          format: date
+        required: true
+      - in: query
+        name: limit
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 10
+      - in: query
+        name: order
+        schema:
+          enum:
+          - best
+          - worst
+          type: string
+          minLength: 1
+        description: |-
+          * `best` - best
+          * `worst` - worst
+        required: true
+      tags:
+      - reports
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TopRow'
+          description: ''
+  /api/v1/reports/profit-loss:
+    get:
+      operationId: reports_profit_loss
+      parameters:
+      - in: query
+        name: branch_id
+        schema:
+          type: string
+          format: uuid
+          nullable: true
+        description: 'Default: all yours'
+      - in: query
+        name: date_from
+        schema:
+          type: string
+          format: date
+        required: true
+      - in: query
+        name: date_to
+        schema:
+          type: string
+          format: date
+        required: true
+      tags:
+      - reports
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfitLossOut'
           description: ''
   /api/v1/reports/sales:
     get:
@@ -4808,6 +5017,59 @@ paths:
               schema:
                 $ref: '#/components/schemas/SalesReportOut'
           description: ''
+  /api/v1/reports/sales/breakdown:
+    get:
+      operationId: reports_sales_breakdown
+      parameters:
+      - in: query
+        name: branch_id
+        schema:
+          type: string
+          format: uuid
+          nullable: true
+        description: 'Default: all yours'
+      - in: query
+        name: by
+        schema:
+          enum:
+          - product
+          - category
+          - cashier
+          - branch
+          - payment_method
+          type: string
+          minLength: 1
+        description: |-
+          * `product` - product
+          * `category` - category
+          * `cashier` - cashier
+          * `branch` - branch
+          * `payment_method` - payment_method
+        required: true
+      - in: query
+        name: date_from
+        schema:
+          type: string
+          format: date
+        required: true
+      - in: query
+        name: date_to
+        schema:
+          type: string
+          format: date
+        required: true
+      tags:
+      - reports
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BreakdownOut'
+          description: ''
   /api/v1/reports/stock:
     get:
       operationId: reports_stock
@@ -4842,6 +5104,51 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/StockReportOut'
+          description: ''
+  /api/v1/reports/vat:
+    get:
+      operationId: reports_vat
+      parameters:
+      - in: query
+        name: branch_id
+        schema:
+          type: string
+          format: uuid
+          nullable: true
+        description: 'Default: all yours'
+      - in: query
+        name: month
+        schema:
+          type: string
+          pattern: ^\d{4}-(0[1-9]|1[0-2])$
+          minLength: 1
+        description: YYYY-MM
+        required: true
+      - in: query
+        name: register
+        schema:
+          enum:
+          - summary
+          - sales
+          - purchases
+          type: string
+          default: summary
+          minLength: 1
+        description: |-
+          * `summary` - summary
+          * `sales` - sales
+          * `purchases` - purchases
+      tags:
+      - reports
+      security:
+      - sessionCookie: []
+        bearerToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VatOut'
           description: ''
   /api/v1/returns:
     get:
@@ -7539,6 +7846,100 @@ components:
       - count
       - next
       - results
+    BreakdownOut:
+      type: object
+      properties:
+        by:
+          type: string
+        scope:
+          $ref: '#/components/schemas/ScopeEnum'
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/BreakdownRow'
+        totals:
+          $ref: '#/components/schemas/BreakdownTotals'
+      required:
+      - by
+      - rows
+      - scope
+      - totals
+    BreakdownRow:
+      type: object
+      properties:
+        key:
+          type: string
+          nullable: true
+          description: Variant, category, user, branch or payment method id
+        label:
+          type: string
+        code:
+          type: string
+          description: SKU, branch code or payment method code; empty otherwise
+        bills:
+          type: integer
+          description: Bills with this row in them
+        quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,11}(?:\.\d{0,3})?$
+          nullable: true
+          description: Base quantity sold; null by payment method
+        sales_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          description: Line totals (product, category), bill totals (cashier, branch)
+            or money taken (payment method)
+        discount_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          nullable: true
+          description: Null by payment method
+        profit:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          nullable: true
+          description: Without VAT and SD, less cost (D-100); null without report.profit
+            and by payment method
+      required:
+      - bills
+      - code
+      - discount_total
+      - key
+      - label
+      - profit
+      - quantity
+      - sales_total
+    BreakdownTotals:
+      type: object
+      properties:
+        quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,11}(?:\.\d{0,3})?$
+          nullable: true
+        sales_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        discount_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          nullable: true
+        profit:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          nullable: true
+      required:
+      - discount_total
+      - profit
+      - quantity
+      - sales_total
     BuyerIn:
       type: object
       properties:
@@ -8481,6 +8882,45 @@ components:
       required:
       - next
       - results
+    DueRow:
+      type: object
+      properties:
+        party:
+          $ref: '#/components/schemas/Party'
+        balance:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        oldest_date:
+          type: string
+          format: date
+          nullable: true
+          description: Day of the oldest amount still unpaid
+      required:
+      - balance
+      - oldest_date
+      - party
+    DuesOut:
+      type: object
+      properties:
+        type:
+          type: string
+        as_of:
+          type: string
+          format: date
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/DueRow'
+        total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+      required:
+      - as_of
+      - rows
+      - total
+      - type
     ExchangeSaleIn:
       type: object
       description: |-
@@ -8609,6 +9049,22 @@ components:
       - expense_category_id
       - expense_date
       - payment_method_id
+    ExpenseLine:
+      type: object
+      properties:
+        category_id:
+          type: string
+          format: uuid
+        category:
+          type: string
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+      required:
+      - amount
+      - category
+      - category_id
     ExpenseOut:
       type: object
       properties:
@@ -8668,6 +9124,40 @@ components:
       required:
       - next
       - results
+    ExpiryRow:
+      type: object
+      properties:
+        branch_id:
+          type: string
+          format: uuid
+        variant:
+          $ref: '#/components/schemas/DashboardVariant'
+        batch_no:
+          type: string
+        expiry_date:
+          type: string
+          format: date
+        days_to_expiry:
+          type: integer
+          description: Below zero once expired
+        quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,11}(?:\.\d{0,3})?$
+        value:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          nullable: true
+          description: product.cost.view
+      required:
+      - batch_no
+      - branch_id
+      - days_to_expiry
+      - expiry_date
+      - quantity
+      - value
+      - variant
     ExpiryStatusEnum:
       enum:
       - expired
@@ -9331,6 +9821,14 @@ components:
       - result_url
       - status
       - type
+    KindEnum:
+      enum:
+      - sale
+      - return
+      type: string
+      description: |-
+        * `sale` - sale
+        * `return` - return
     LabelOut:
       type: object
       properties:
@@ -10639,6 +11137,17 @@ components:
       description: |-
         * `58` - 58
         * `80` - 80
+    Party:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+      required:
+      - id
+      - name
     PatchedAttributeIn:
       type: object
       properties:
@@ -11715,6 +12224,61 @@ components:
         * `variable` - With variants
         * `combo` - Combo
         * `service` - Service
+    ProfitLossOut:
+      type: object
+      properties:
+        date_from:
+          type: string
+          format: date
+        date_to:
+          type: string
+          format: date
+        sales:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          description: Sold, without VAT and SD
+        returns:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          description: Refunded, without VAT and SD
+        net_sales:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        cost_of_goods:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          description: Cost of what sold less cost of what came back
+        gross_profit:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        expenses_by_category:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExpenseLine'
+        expenses_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        net_profit:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+      required:
+      - cost_of_goods
+      - date_from
+      - date_to
+      - expenses_by_category
+      - expenses_total
+      - gross_profit
+      - net_profit
+      - net_sales
+      - returns
+      - sales
     PromoTypeEnum:
       enum:
       - percent
@@ -11863,6 +12427,51 @@ components:
       required:
       - id
       - name
+    PurchaseRegisterRow:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        receipt_no:
+          type: string
+        supplier_invoice_no:
+          type: string
+        at:
+          type: string
+          format: date-time
+        supplier_name:
+          type: string
+        supplier_bin:
+          type: string
+        value:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          description: Subtotal less discount
+        sd:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        vat:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+      required:
+      - at
+      - id
+      - receipt_no
+      - sd
+      - supplier_bin
+      - supplier_invoice_no
+      - supplier_name
+      - total
+      - value
+      - vat
     PurchaseUnitRef:
       type: object
       properties:
@@ -13171,6 +13780,58 @@ components:
       required:
       - mismatches
       - stock_matches_sales
+    SalesRegisterRow:
+      type: object
+      properties:
+        kind:
+          $ref: '#/components/schemas/KindEnum'
+        id:
+          type: string
+          format: uuid
+        document_no:
+          type: string
+          description: Bill number or return number
+        credit_note_no:
+          type: string
+          nullable: true
+        bill_no:
+          type: string
+        at:
+          type: string
+          format: date-time
+        buyer_name:
+          type: string
+        buyer_bin:
+          type: string
+        taxable:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        sd:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        vat:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+      required:
+      - at
+      - bill_no
+      - buyer_bin
+      - buyer_name
+      - credit_note_no
+      - document_no
+      - id
+      - kind
+      - sd
+      - taxable
+      - total
+      - vat
     SalesReportOut:
       type: object
       properties:
@@ -14366,6 +15027,35 @@ components:
         * `reduced` - Reduced
         * `zero` - Zero-rated
         * `exempt` - Exempt
+    TaxTypeRow:
+      type: object
+      properties:
+        tax_type:
+          type: string
+        rate:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+        taxable:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          description: Line totals without VAT and SD
+        sd:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        vat:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          description: The lines' VAT before the bill rounding
+      required:
+      - rate
+      - sd
+      - tax_type
+      - taxable
+      - vat
     TemplateIn:
       type: object
       properties:
@@ -14462,6 +15152,24 @@ components:
           maxLength: 20
       required:
       - terms_version
+    TopRow:
+      type: object
+      properties:
+        variant:
+          $ref: '#/components/schemas/DashboardVariant'
+        quantity_sold:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,11}(?:\.\d{0,3})?$
+          description: Base units
+        sales_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+      required:
+      - quantity_sold
+      - sales_total
+      - variant
     TypeEnum:
       enum:
       - percent
@@ -14772,6 +15480,39 @@ components:
       - product_name_bn
       - sku
       - unit_code
+    VatOut:
+      type: object
+      properties:
+        month:
+          type: string
+        register:
+          type: string
+        vat_regime:
+          $ref: '#/components/schemas/VatRegimeEnum'
+        summary:
+          allOf:
+          - $ref: '#/components/schemas/VatSummary'
+          nullable: true
+          description: register=summary (Mushak 9.1)
+        sales:
+          type: array
+          items:
+            $ref: '#/components/schemas/SalesRegisterRow'
+          nullable: true
+          description: register=sales (Mushak 6.2)
+        purchases:
+          type: array
+          items:
+            $ref: '#/components/schemas/PurchaseRegisterRow'
+          nullable: true
+          description: register=purchases (Mushak 6.1)
+      required:
+      - month
+      - purchases
+      - register
+      - sales
+      - summary
+      - vat_regime
     VatRegimeEnum:
       enum:
       - standard
@@ -14784,6 +15525,113 @@ components:
         * `reduced_no_credit` - reduced_no_credit
         * `turnover_tax` - turnover_tax
         * `exempt` - exempt
+    VatSummary:
+      type: object
+      properties:
+        bills_count:
+          type: integer
+        sales_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          description: Bill totals
+        sales_by_tax_type:
+          type: array
+          items:
+            $ref: '#/components/schemas/TaxTypeRow'
+          description: Empty in the exempt regime
+        sd_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        sales_vat_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          description: VAT on the bills, rounded once per bill (D-026)
+        vat_rounding:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          description: sales_vat_total less the lines' VAT
+        returns_count:
+          type: integer
+        returns_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        returns_sd:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        returns_vat:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          description: VAT refunded on returns (credit notes, Mushak 6.7)
+        receipts_count:
+          type: integer
+        purchase_value:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        purchase_vat_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          description: VAT on supplier invoices received (B2-10)
+        input_credit:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          nullable: true
+          description: Standard regime only (D-060)
+        net_vat_payable:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          nullable: true
+          description: Standard and reduced regimes; null for turnover tax and exempt
+        net_sd_payable:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        turnover:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          description: Bill totals less refunds
+        turnover_tax_percent:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+          nullable: true
+        turnover_tax:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          nullable: true
+          description: Turnover-tax regime only
+      required:
+      - bills_count
+      - input_credit
+      - net_sd_payable
+      - net_vat_payable
+      - purchase_value
+      - purchase_vat_total
+      - receipts_count
+      - returns_count
+      - returns_sd
+      - returns_total
+      - returns_vat
+      - sales_by_tax_type
+      - sales_total
+      - sales_vat_total
+      - sd_total
+      - turnover
+      - turnover_tax
+      - turnover_tax_percent
+      - vat_rounding
     VerificationStatusEnum:
       enum:
       - failed

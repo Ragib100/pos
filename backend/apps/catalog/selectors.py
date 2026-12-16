@@ -519,3 +519,22 @@ def existing_variant_ids(variant_ids: Iterable[UUID]) -> set[UUID]:
 def existing_category_ids(category_ids: Iterable[UUID]) -> set[UUID]:
     """For `promotions` (B1-11): which of these categories exist in the shop."""
     return set(Category.objects.filter(id__in=set(category_ids)).values_list("id", flat=True))
+
+
+def variant_category(variant_ids: Iterable[UUID]) -> dict[UUID, tuple[UUID | None, str]]:
+    """For `reports.sales_breakdown` (B2-12): each variant's own category, id and name, or
+    (None, "") when its product has none."""
+    rows = ProductVariant.objects.filter(id__in=set(variant_ids)).values_list(
+        "id", "product__category_id", "product__category__name"
+    )
+    return {vid: (cid, name or "") for vid, cid, name in rows}
+
+
+def active_variant_ids() -> list[UUID]:
+    """Active variants of active products, for `reports.top_products` (B2-12): the worst sellers
+    include what sold nothing."""
+    return list(
+        ProductVariant.objects.filter(status="active", product__status="active")
+        .order_by("sku")
+        .values_list("id", flat=True)
+    )

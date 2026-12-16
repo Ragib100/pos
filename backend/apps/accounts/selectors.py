@@ -464,12 +464,18 @@ def alert_recipients(code: str, branch_id: UUID | None = None) -> list[UUID]:
     return list(members.values_list("user_id", flat=True).distinct())
 
 
-def recently_alerted(notification_type: str, entity_id: UUID, since: datetime) -> bool:
+def recently_alerted(
+    notification_type: str, entity_id: UUID, since: datetime, branch_id: UUID | None = None
+) -> bool:
     """Whether an alert of this type about this record was raised since `since` (so a daily job
-    does not repeat itself every day)."""
-    return Notification.objects.filter(
+    does not repeat itself every day), at this branch when one is given (B2-12: a variant low at
+    two branches is two alerts)."""
+    rows = Notification.objects.filter(
         notification_type=notification_type, entity_id=entity_id, created_at__gte=since
-    ).exists()
+    )
+    if branch_id is not None:
+        rows = rows.filter(branch_id=branch_id)
+    return rows.exists()
 
 
 @dataclass(frozen=True)
@@ -497,3 +503,12 @@ def open_shifts(branch_ids: list[UUID]) -> list[OpenShiftRow]:
 def existing_branch_ids(branch_ids: Iterable[UUID]) -> set[UUID]:
     """Which of these branches exist in the session's shop (RLS), for `promotions` (B1-11)."""
     return set(Branch.objects.filter(id__in=set(branch_ids)).values_list("id", flat=True))
+
+
+def active_branch_ids() -> list[UUID]:
+    """The session's shop's active branches (RLS), for the daily stock alerts (B2-12)."""
+    return list(
+        Branch.objects.filter(status=Branch.Status.ACTIVE)
+        .order_by("code")
+        .values_list("id", flat=True)
+    )

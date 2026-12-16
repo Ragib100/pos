@@ -21,5 +21,7 @@ class CelerySetupTests(SimpleTestCase):
             "apps.accounts.tasks.shift_difference_alert",
             "apps.accounts.tasks.purge_old_sessions",
             "apps.customers.tasks.due_overdue_alerts",
+            "apps.inventory.tasks.low_stock_alerts",
+            "apps.inventory.tasks.expiry_alerts",
         ):
             self.assertIn(task, app.tasks)
