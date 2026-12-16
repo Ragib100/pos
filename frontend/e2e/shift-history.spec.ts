@@ -214,6 +214,12 @@ test("approval dialog: a locked manager PIN says until when", async ({ page }) =
       body: JSON.stringify({ variant_id: "x", quantity_on_hand: "0", batches: [] }),
     }),
   );
+  await page.route("**/api/v1/sales?**", (route) =>
+    route.fulfill({
+      contentType: "application/json",
+      body: JSON.stringify({ results: [], next: null }),
+    }),
+  );
   await page.goto("/pos");
   await expect(page.getByRole("combobox", { name: "Search or scan a product" })).toBeFocused();
   await page.keyboard.press("F8");

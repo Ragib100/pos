@@ -60,9 +60,15 @@ async function sequence(
   return bodies;
 }
 
-test.beforeEach(async ({ context, baseURL }) => {
+test.beforeEach(async ({ context, baseURL, page }) => {
   await context.clearCookies();
   await context.addCookies([{ name: "NEXT_LOCALE", value: "en", url: baseURL! }]);
+  await page.route("**/api/v1/sales?**", (route) =>
+    route.fulfill({
+      contentType: "application/json",
+      body: JSON.stringify({ results: [], next: null }),
+    }),
+  );
 });
 
 test("without a shift the sales screen asks to open one; opening takes the opening cash once", async ({

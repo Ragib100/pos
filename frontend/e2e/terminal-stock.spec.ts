@@ -84,6 +84,50 @@ test.beforeEach(async ({ context, baseURL, page }) => {
   await context.addCookies([{ name: "NEXT_LOCALE", value: "en", url: baseURL! }]);
   // Selling needs an open shift (F1-04).
   await stub(page, "auth/me", 200, makeMe({ context: { open_shift_id: "sh1" } }));
+  await page.route("**/api/v1/sales?**", (route) =>
+    route.fulfill({
+      contentType: "application/json",
+      body: JSON.stringify({ results: [], next: null }),
+    }),
+  );
+  await page.route("**/api/v1/sales/preview", (route) => {
+    const body = route.request().postDataJSON() as {
+      lines: { variant_id: string; unit_id: string; quantity: string }[];
+    };
+    const previewLines = body.lines.map((line) => ({
+      variant_id: line.variant_id,
+      name: "Item",
+      name_bn: "পণ্য",
+      sku: "SKU",
+      unit: { id: line.unit_id, code: line.unit_id === "u-box" ? "box" : "pcs" },
+      quantity: line.quantity,
+      unit_price: line.unit_id === "u-box" ? "120.00" : "1.20",
+      discount_amount: "0.00",
+      tax_type: "exempt",
+      sd_percent: "0.00",
+      sd_amount: "0.00",
+      tax_rate_percent: "0.00",
+      tax_amount: "0.00",
+      line_total: line.unit_id === "u-box" ? "120.00" : "1.20",
+      promotions: [],
+    }));
+    const grand = previewLines[0]?.line_total ?? "0.00";
+    return route.fulfill({
+      contentType: "application/json",
+      body: JSON.stringify({
+        subtotal: grand,
+        discount_total: "0.00",
+        sd_total: "0.00",
+        tax_total: "0.00",
+        service_charge: "0.00",
+        grand_total: grand,
+        lines: previewLines,
+        coupon_code: null,
+        promotions: [],
+        warnings: [],
+      }),
+    });
+  });
 });
 
 test("a scanned batch item shows stock and sells from the first batch that has not expired", async ({
@@ -121,7 +165,7 @@ test("a pack barcode bigger than the stock warns the cashier", async ({ page }) 
   const box = page.getByRole("combobox", { name: "Search or scan a product" });
   await box.fill("8941000000024");
   await box.press("Enter");
-  await expect(page.getByTestId("last-item")).toContainText("box");
+  await expect(page.getByTestId("pos-cart")).toContainText("box");
   await expect(page.getByTestId("stock-hint").getByRole("status")).toHaveText(
     "The quantity is more than the stock here.",
   );
@@ -164,7 +208,7 @@ test("F4 checks stock without adding anything to the sale", async ({ page }) => 
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
-  await expect(page.getByTestId("last-item")).toContainText(
+  await expect(page.getByTestId("pos-cart")).toContainText(
     "Scan or search for a product to start.",
   );
 });
