@@ -15,6 +15,11 @@ type TabKey = keyof Messages["admin"];
 export const SHOP_ADMIN_TABS: { key: TabKey; href: string; anyOf: readonly string[] }[] = [
   { key: "tabShop", href: "/admin/settings/shop", anyOf: ["shop.settings.update"] },
   { key: "tabGeneral", href: "/admin/settings/general", anyOf: ["shop.settings.update"] },
+  {
+    key: "tabPaymentMethods",
+    href: "/admin/settings/payment-methods",
+    anyOf: ["shop.settings.update"],
+  },
   { key: "tabBranches", href: "/admin/branches", anyOf: ["branch.manage", "register.manage"] },
   { key: "tabRoles", href: "/admin/roles", anyOf: ["role.manage"] },
   { key: "tabMembers", href: "/admin/members", anyOf: ["member.manage", "member.unlock_pin"] },
