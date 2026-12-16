@@ -120,9 +120,12 @@ export function SaleDetailPanel({
               ? dates.dateTime(new Date(sale.sold_at), { dateStyle: "medium", timeStyle: "short" })
               : t("notCompleted")}
             {" · "}
-            {sale.cashier.name}
+            {sale.branch.name}
             {" · "}
             {sale.register.name}
+            {" · "}
+            {sale.cashier.name}
+            {sale.customer ? ` · ${sale.customer.name}` : ""}
           </p>
         </div>
         {canVoid && onVoid ? (
@@ -131,6 +134,16 @@ export function SaleDetailPanel({
           </Button>
         ) : null}
       </div>
+
+      {sale.promotions.length > 0 ? (
+        <div className="flex flex-wrap gap-1.5">
+          {sale.promotions.map((offer) => (
+            <Badge key={offer.promotion_id} variant="success">
+              {offer.name} (−{format.money(offer.discount_amount)})
+            </Badge>
+          ))}
+        </div>
+      ) : null}
 
       {sale.status === "voided" ? (
         <div className="rounded-md border border-destructive-border bg-destructive-soft px-3 py-2 text-sm text-destructive-text">

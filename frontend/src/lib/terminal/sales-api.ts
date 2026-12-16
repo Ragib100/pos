@@ -13,6 +13,10 @@ export type SaleStatusFilter = "held" | "completed" | "voided" | "partially_retu
 export type SalesListQuery = {
   mine?: boolean;
   status?: SaleStatusFilter;
+  branch_id?: string;
+  cashier_id?: string;
+  customer_id?: string;
+  shift_id?: string;
   date_from?: string;
   date_to?: string;
   q?: string;
@@ -90,6 +94,10 @@ export function useSalesList(query: SalesListQuery, enabled = true) {
             query: {
               mine: query.mine,
               status: query.status,
+              branch_id: query.branch_id || undefined,
+              cashier_id: query.cashier_id || undefined,
+              customer_id: query.customer_id || undefined,
+              shift_id: query.shift_id || undefined,
               date_from: query.date_from || undefined,
               date_to: query.date_to || undefined,
               q: query.q || undefined,

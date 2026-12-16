@@ -310,6 +310,7 @@ test("keyboard-first sale: weight prompt, discount over limit with approval, buy
 
   const approval = page.getByRole("dialog", { name: "Manager approval" });
   await expect(approval.getByRole("button", { name: "Approve" })).toBeVisible();
+  await expect(approval.locator(":focus")).toHaveCount(1);
   await page.keyboard.type("4321");
   await page.keyboard.press("Enter");
 
@@ -669,7 +670,9 @@ test("PG-41 Today's sales: inspect bill, mark MFS payment failed, and void with 
   const failDialog = page.getByRole("dialog", { name: "Mark payment as failed?" });
   await failDialog.getByLabel(/Reason payment failed/).fill("Fake SMS");
   await failDialog.getByRole("button", { name: "Mark failed" }).click();
-  await expect(page.getByRole("dialog", { name: "Manager approval" })).toBeVisible();
+  const failApproval = page.getByRole("dialog", { name: "Manager approval" });
+  await expect(failApproval.getByRole("button", { name: "Approve" })).toBeVisible();
+  await expect(failApproval.locator(":focus")).toHaveCount(1);
   await page.keyboard.type("4321");
   await page.keyboard.press("Enter");
   await expect(page.getByTestId("sales-feedback")).toHaveText("Payment marked as failed.");
@@ -680,7 +683,9 @@ test("PG-41 Today's sales: inspect bill, mark MFS payment failed, and void with 
   const voidDialog = page.getByRole("dialog", { name: "Void this bill?" });
   await voidDialog.getByLabel(/Reason for void/).fill("Wrong items billed");
   await voidDialog.getByRole("button", { name: "Void bill" }).click();
-  await expect(page.getByRole("dialog", { name: "Manager approval" })).toBeVisible();
+  const voidApproval = page.getByRole("dialog", { name: "Manager approval" });
+  await expect(voidApproval.getByRole("button", { name: "Approve" })).toBeVisible();
+  await expect(voidApproval.locator(":focus")).toHaveCount(1);
   await page.keyboard.type("4321");
   await page.keyboard.press("Enter");
   await expect(page.getByTestId("sales-feedback")).toHaveText("Bill voided.");

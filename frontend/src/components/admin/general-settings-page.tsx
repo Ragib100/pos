@@ -2,6 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useState, type ReactNode } from "react";
 import { useForm, useWatch, type Control } from "react-hook-form";
@@ -44,7 +45,20 @@ export function GeneralSettingsPage() {
     <div className="space-y-6">
       <div>
         <ShopAdminTabs />
-        <PageHeader title={t("generalTitle")} description={t("generalSubtitle")} />
+        <PageHeader
+          title={t("generalTitle")}
+          description={t("generalSubtitle")}
+          actions={
+            <>
+              <Button asChild variant="outline" size="sm">
+                <Link href="/admin/catalog/tax-rates">{t("taxRatesLink")}</Link>
+              </Button>
+              <Button asChild variant="outline" size="sm">
+                <Link href="/admin/settings/payment-methods">{t("paymentMethodsLink")}</Link>
+              </Button>
+            </>
+          }
+        />
       </div>
       {settings.isPending ? (
         <Skeleton className="h-96 w-full max-w-3xl" />
