@@ -8,7 +8,7 @@ from uuid import UUID
 from django.db.models import Count, DecimalField, F, Q, Sum
 from django.db.models.functions import ExtractHour, TruncDay, TruncMonth, TruncWeek
 
-from apps.sales.models import Expense, Payment, Sale, SaleItem
+from apps.sales.models import Expense, Payment, Sale, SaleItem, SaleReturn
 
 ZERO = Decimal("0.00")
 _SOLD = ~Q(status=Sale.Status.HELD)
@@ -20,7 +20,9 @@ def shift_totals(shift_id: UUID) -> dict[str, Any]:
     Sales count every bill completed on the shift, voided ones too; voids are counted again in
     `voids_*`, so net sales = sales_total - voids_total. VAT counts bills that were not voided.
     Payments: each method's money in less its money out (voids), without failed payments, which
-    are reported in `failed_payments` (a loss on the shift until customer due exists, B1-08)."""
+    are reported in `failed_payments` (a loss on the shift until customer due exists, B1-08).
+    Returns processed on the shift count in `returns_total` (their refund totals, whatever way
+    they were refunded); their cash refunds are money out of the drawer (D-103)."""
     sales = Sale.objects.filter(_SOLD, shift_id=shift_id).aggregate(
         sales_count=Count("id"),
         sales_total=Sum("grand_total"),
@@ -43,8 +45,10 @@ def shift_totals(shift_id: UUID) -> dict[str, Any]:
         s=Sum("amount")
     )
     drawer = Expense.objects.filter(shift_id=shift_id).aggregate(s=Sum("amount"))["s"]
+    returned = SaleReturn.objects.filter(shift_id=shift_id).aggregate(s=Sum("refund_total"))["s"]
     return {
         "drawer_expenses": drawer or ZERO,
+        "returns_total": returned or ZERO,
         "sales_count": sales["sales_count"],
         "sales_total": sales["sales_total"] or ZERO,
         "voids_count": sales["voids_count"],
@@ -75,7 +79,8 @@ def day_summary(
 ) -> dict[str, Any]:
     """Sales completed in [start, end) at these branches (optionally one cashier's): the total,
     the bills, the profit, the total per hour of the day (in `tz`) and the money per payment
-    method. Voided and held bills do not count; returns are not taken off yet (B1-09)."""
+    method. Voided and held bills do not count; returns are not taken off (the dashboard shows
+    what was sold, D-103)."""
     sales = Sale.objects.filter(
         branch_id__in=branch_ids, status__in=COUNTED, sold_at__gte=start, sold_at__lt=end
     )
@@ -128,7 +133,9 @@ def sales_by_period(
     payment_method_id: UUID | None = None,
 ) -> list[dict[str, Any]]:
     """Sales completed in [start, end), per business day, week (from Monday) or month in `tz`
-    (D-066). Voided and held bills do not count; returns are 0 until B1-09."""
+    (D-066). Voided and held bills do not count. Returns count in the period they were made in,
+    whenever their bill was sold, by their branch and the cashier who processed them; with a
+    payment method, the returns of bills paid with it (D-103). net = sales - returns."""
     sales = Sale.objects.filter(
         branch_id__in=branch_ids, status__in=COUNTED, sold_at__gte=start, sold_at__lt=end
     )
@@ -150,18 +157,42 @@ def sales_by_period(
         )
         .order_by("period")
     )
-    return [
-        {
-            "period": row["period"].astimezone(tz).date(),
-            "bills": row["bills"],
-            "sales_total": row["sales_total"],
-            "discount_total": row["discount_total"],
-            "tax_total": row["tax_total"],
-            "returns_total": ZERO,
-            "net_total": row["sales_total"],
-        }
-        for row in rows
-    ]
+    returned = SaleReturn.objects.filter(
+        branch_id__in=branch_ids, created_at__gte=start, created_at__lt=end
+    )
+    if cashier_id is not None:
+        returned = returned.filter(processed_by_id=cashier_id)
+    if payment_method_id is not None:
+        # A subquery, not a join, so a bill paid twice in the method counts its returns once.
+        returned = returned.filter(
+            sale_id__in=Payment.objects.filter(
+                payment_method_id=payment_method_id, direction=Payment.Direction.IN
+            ).values("sale_id")
+        )
+    returns_by_period = {
+        row["period"]: row["s"]
+        for row in returned.annotate(period=TRUNC[group_by]("created_at", tzinfo=tz))
+        .values("period")
+        .annotate(s=Sum("refund_total"))
+    }
+    by_period: dict[datetime, dict[str, Any]] = {row["period"]: dict(row) for row in rows}
+    out = []
+    for period in sorted({*by_period, *returns_by_period}):
+        row = by_period.get(period, {})
+        sold = row.get("sales_total") or ZERO
+        back = returns_by_period.get(period) or ZERO
+        out.append(
+            {
+                "period": period.astimezone(tz).date(),
+                "bills": row.get("bills", 0),
+                "sales_total": sold,
+                "discount_total": row.get("discount_total") or ZERO,
+                "tax_total": row.get("tax_total") or ZERO,
+                "returns_total": back,
+                "net_total": sold - back,
+            }
+        )
+    return out
 
 
 def sold_base_quantities(

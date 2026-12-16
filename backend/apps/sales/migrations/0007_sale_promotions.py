@@ -23,7 +23,7 @@ class Migration(migrations.Migration):
     dependencies = [
         ("accounts", "0013_purchasing_approvals"),
         ("promotions", "0001_initial"),
-        ("sales", "0005_customer_payment_methods"),
+        ("sales", "0006_sale_returns"),
     ]
 
     operations = [

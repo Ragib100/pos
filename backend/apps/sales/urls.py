@@ -1,5 +1,6 @@
 from django.urls import path
 
+from . import return_views as rv
 from . import views as v
 
 urlpatterns = [
@@ -10,6 +11,12 @@ urlpatterns = [
     path("sales/<uuid:sale_id>", v.SaleView.as_view(), name="sale"),
     path("sales/<uuid:sale_id>/complete", v.SaleCompleteView.as_view(), name="sale-complete"),
     path("sales/<uuid:sale_id>/void", v.SaleVoidView.as_view(), name="sale-void"),
+    path(
+        "sales/<uuid:sale_id>/returnable", rv.SaleReturnableView.as_view(), name="sale-returnable"
+    ),
+    path("returns", rv.ReturnsView.as_view(), name="returns"),
+    path("returns/<uuid:return_id>", rv.ReturnView.as_view(), name="return"),
+    path("returns/<uuid:return_id>/slip", rv.ReturnSlipView.as_view(), name="return-slip"),
     path("payments/<uuid:payment_id>", v.PaymentView.as_view(), name="payment"),
     path(
         "customers/<uuid:customer_id>/sales", v.CustomerSalesView.as_view(), name="customer-sales"

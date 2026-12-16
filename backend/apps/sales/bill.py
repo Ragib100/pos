@@ -104,7 +104,7 @@ def _discount(amount: Decimal, discount: Discount | None, field_name: str) -> De
     return value
 
 
-def _spread(total: Decimal, weights: list[Decimal]) -> list[Decimal]:
+def spread(total: Decimal, weights: list[Decimal]) -> list[Decimal]:
     """Split `total` over the lines in proportion to `weights` (D-047); the last line with a
     weight takes what rounding leaves, so the shares add up exactly."""
     base = sum(weights, ZERO)
@@ -156,7 +156,7 @@ def compute(
     ]
     after = [g - m for g, m in zip(offered, manual, strict=True)]
     bill_off = _discount(sum(after, ZERO), bill_discount, "bill_discount")
-    shares = _spread(bill_off, after)
+    shares = spread(bill_off, after)
 
     out: list[LineOut] = []
     exclusive_vat = ZERO

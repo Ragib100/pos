@@ -113,6 +113,8 @@ class Seller:
     discount_limit: Decimal | None = Decimal("0")  # None: no limit (owner)
     void_needs_approval: bool = True
     credit_needs_approval: bool = True  # credit over the customer's limit (customer.credit)
+    return_needs_approval: bool = True  # the role's return.create needs a manager (D-103)
+    late_return_needs_approval: bool = True  # past the return window: everyone but owners
     ip_address: str = ""
 
     @property
@@ -145,6 +147,7 @@ class PaymentRequest:
     confirmed: bool = False
     gift_card_code: str = ""  # with the gift_card method
     points: int | None = None  # with the loyalty method
+    sale_return_id: UUID | None = None  # an exchange's bill paid with its return's refund
 
 
 @dataclass(frozen=True)
@@ -582,6 +585,7 @@ def _take_payments(
                 transaction_ref=p.transaction_ref.strip(),
                 verification_status=verification,
                 paid_at=now,
+                sale_return_id=p.sale_return_id,
             )
         )
     if paid < sale.grand_total:
