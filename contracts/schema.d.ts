@@ -623,6 +623,73 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/coupons": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["coupons_list"];
+        put?: never;
+        post: operations["coupons_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/coupons/{coupon_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["coupons_get"];
+        put?: never;
+        post?: never;
+        /** @description Deactivates the coupon; its redemptions stay. */
+        delete: operations["coupons_delete"];
+        options?: never;
+        head?: never;
+        /** @description Only the fields sent change. A used coupon keeps its code and promotion. */
+        patch: operations["coupons_update"];
+        trace?: never;
+    };
+    "/api/v1/coupons/{coupon_id}/redemptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["coupons_redemptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/coupons/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Checks a code before the sale, at the session's branch. An unusable code answers `valid: false` with its `reason_code`; the sale itself refuses it with `COUPON_INVALID`. */
+        post: operations["coupons_validate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/customer-groups": {
         parameters: {
             query?: never;
@@ -1571,6 +1638,57 @@ export interface paths {
         };
         /** @description GET needs catalog.view, any change catalog.manage. */
         get: operations["products_import_template"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/promotions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["promotions_list"];
+        put?: never;
+        post: operations["promotions_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/promotions/{promotion_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["promotions_get"];
+        put?: never;
+        post?: never;
+        /** @description Deactivates the promotion; it is kept for the sales it was applied to. */
+        delete: operations["promotions_delete"];
+        options?: never;
+        head?: never;
+        /** @description Only the fields sent change. `targets`, when sent, replace the old ones. */
+        patch: operations["promotions_update"];
+        trace?: never;
+    };
+    "/api/v1/promotions/active": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The automatic offers on now at the branch, in the order they apply. Coupon offers are left out: they apply only with their code. */
+        get: operations["promotions_active"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2602,6 +2720,15 @@ export interface components {
          * @enum {string}
          */
         ActiveInactiveStatusEnum: "active" | "inactive";
+        ActivePromotionOut: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            promo_type: string;
+            scope: string;
+            /** Format: date-time */
+            ends_at: string | null;
+        };
         /**
          * @description * `active` - active
          *     * `suspended` - suspended
@@ -3014,6 +3141,40 @@ export interface components {
         };
         CountedItemsIn: {
             items: components["schemas"]["CountedIn"][];
+        };
+        CouponIn: {
+            /** Format: uuid */
+            promotion_id: string;
+            /** @description Stored upper-case */
+            code: string;
+            usage_limit?: number | null;
+            per_customer_limit?: number | null;
+            /** Format: date-time */
+            valid_from?: string | null;
+            /** Format: date-time */
+            expires_at?: string | null;
+            status?: components["schemas"]["ActiveInactiveStatusEnum"];
+        };
+        CouponOut: {
+            /** Format: uuid */
+            id: string;
+            promotion: components["schemas"]["NamedRef"];
+            code: string;
+            usage_limit: number | null;
+            per_customer_limit: number | null;
+            used_count: number;
+            /** Format: date-time */
+            valid_from: string | null;
+            /** Format: date-time */
+            expires_at: string | null;
+            status: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        CouponOutCursorPage: {
+            results: components["schemas"]["CouponOut"][];
+            /** @description Cursor of the next page, or null */
+            next: string | null;
         };
         CurrentShiftOut: {
             shift: components["schemas"]["ShiftOut"] | null;
@@ -3885,6 +4046,11 @@ export interface components {
             /** @description Cursor of the next page, or null */
             next: string | null;
         };
+        NamedRef: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
         NotificationOut: {
             /** Format: uuid */
             id: string;
@@ -3909,6 +4075,13 @@ export interface components {
         };
         /** @enum {unknown} */
         NullEnum: null;
+        OfferOut: {
+            /** Format: uuid */
+            promotion_id: string;
+            name: string;
+            /** Format: decimal */
+            discount_amount: string;
+        };
         OpenShiftOut: {
             /** Format: uuid */
             id: string;
@@ -4164,6 +4337,19 @@ export interface components {
             /** Format: decimal */
             sale_price?: string | null;
         };
+        PatchedCouponPatch: {
+            /** Format: uuid */
+            promotion_id?: string;
+            /** @description Stored upper-case */
+            code?: string;
+            usage_limit?: number | null;
+            per_customer_limit?: number | null;
+            /** Format: date-time */
+            valid_from?: string | null;
+            /** Format: date-time */
+            expires_at?: string | null;
+            status?: components["schemas"]["ActiveInactiveStatusEnum"];
+        };
         PatchedCustomerGroupIn: {
             name?: string;
             /** Format: decimal */
@@ -4260,6 +4446,23 @@ export interface components {
             base_unit_id?: string;
             name?: string;
             product_type?: components["schemas"]["ProductTypeEnum"];
+        };
+        PatchedPromotionPatch: {
+            name?: string;
+            promo_type?: components["schemas"]["PromoTypeEnum"];
+            scope?: components["schemas"]["PromotionScopeEnum"];
+            /** @description percent: {percent}; fixed: {amount}; bogo: {buy_qty, free_qty}; min_purchase: {min_amount, percent or amount}. Amounts as decimal strings. */
+            config?: unknown;
+            /** Format: date-time */
+            starts_at?: string;
+            /** Format: date-time */
+            ends_at?: string | null;
+            /** @description {weekdays: [1 (Monday) .. 7], from_time: HH:MM, to_time: HH:MM}, in the shop's time zone */
+            schedule?: unknown;
+            priority?: number;
+            is_stackable?: boolean;
+            status?: components["schemas"]["ActiveInactiveStatusEnum"];
+            targets?: components["schemas"]["TargetIn"][];
         };
         PatchedReasonIn: {
             name?: string;
@@ -4476,10 +4679,8 @@ export interface components {
             tax_amount: string;
             /** Format: decimal */
             line_total: string;
-            /** @description B1-11 */
-            promotions: {
-                [key: string]: unknown;
-            }[];
+            /** @description Item and category offers on this line (D-103) */
+            promotions: components["schemas"]["OfferOut"][];
         };
         PreviewOut: {
             /** Format: decimal */
@@ -4495,6 +4696,9 @@ export interface components {
             /** Format: decimal */
             grand_total: string;
             lines: components["schemas"]["PreviewLineOut"][];
+            coupon_code: string | null;
+            /** @description Every offer on the bill, with its total */
+            promotions: components["schemas"]["OfferOut"][];
             warnings: components["schemas"]["Warning"][];
         };
         /**
@@ -4573,6 +4777,66 @@ export interface components {
          * @enum {string}
          */
         ProductTypeEnum: "simple" | "variable" | "combo" | "service";
+        /**
+         * @description * `percent` - percent
+         *     * `fixed` - fixed
+         *     * `bogo` - bogo
+         *     * `min_purchase` - min_purchase
+         * @enum {string}
+         */
+        PromoTypeEnum: "percent" | "fixed" | "bogo" | "min_purchase";
+        PromotionIn: {
+            name: string;
+            promo_type: components["schemas"]["PromoTypeEnum"];
+            scope: components["schemas"]["PromotionScopeEnum"];
+            /** @description percent: {percent}; fixed: {amount}; bogo: {buy_qty, free_qty}; min_purchase: {min_amount, percent or amount}. Amounts as decimal strings. */
+            config: unknown;
+            /** Format: date-time */
+            starts_at: string;
+            /** Format: date-time */
+            ends_at?: string | null;
+            /** @description {weekdays: [1 (Monday) .. 7], from_time: HH:MM, to_time: HH:MM}, in the shop's time zone */
+            schedule?: unknown;
+            priority: number;
+            is_stackable?: boolean;
+            status?: components["schemas"]["ActiveInactiveStatusEnum"];
+            targets?: components["schemas"]["TargetIn"][];
+        };
+        PromotionOut: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            promo_type: string;
+            scope: string;
+            config: unknown;
+            /** Format: date-time */
+            starts_at: string;
+            /** Format: date-time */
+            ends_at: string | null;
+            schedule: unknown;
+            priority: number;
+            is_stackable: boolean;
+            status: string;
+            /** @description False once the promotion has a coupon: then it applies only with one */
+            is_automatic: boolean;
+            targets: components["schemas"]["TargetOut"][];
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        PromotionOutCursorPage: {
+            results: components["schemas"]["PromotionOut"][];
+            /** @description Cursor of the next page, or null */
+            next: string | null;
+        };
+        /**
+         * @description * `item` - item
+         *     * `category` - category
+         *     * `bill` - bill
+         * @enum {string}
+         */
+        PromotionScopeEnum: "item" | "category" | "bill";
         PurchaseRef: {
             /** Format: uuid */
             id: string;
@@ -4725,6 +4989,18 @@ export interface components {
             /** Format: decimal */
             due_amount: string;
         };
+        RedemptionOut: {
+            /** Format: uuid */
+            sale_id: string;
+            customer: components["schemas"]["NamedRef"] | null;
+            /** Format: date-time */
+            redeemed_at: string;
+        };
+        RedemptionOutCursorPage: {
+            results: components["schemas"]["RedemptionOut"][];
+            /** @description Cursor of the next page, or null */
+            next: string | null;
+        };
         Ref: {
             /** Format: uuid */
             id: string;
@@ -4867,10 +5143,8 @@ export interface components {
             tax_amount: string;
             /** Format: decimal */
             line_total: string;
-            /** @description B1-11 */
-            promotions: {
-                [key: string]: unknown;
-            }[];
+            /** @description Item and category offers on this line (D-103) */
+            promotions: components["schemas"]["OfferOut"][];
             /** Format: uuid */
             id: string;
             batch: components["schemas"]["SaleBatchRef"] | null;
@@ -4907,10 +5181,8 @@ export interface components {
             due_amount: string;
             payments: components["schemas"]["PaymentOut"][];
             coupon_code: string | null;
-            /** @description B1-11 */
-            promotions: {
-                [key: string]: unknown;
-            }[];
+            /** @description Every offer on the bill, with its total */
+            promotions: components["schemas"]["OfferOut"][];
             buyer: components["schemas"]["BuyerOut"] | null;
             print_count: number;
             note: string;
@@ -5357,6 +5629,22 @@ export interface components {
             /** @description Cursor of the next page, or null */
             next: string | null;
         };
+        TargetIn: {
+            /** Format: uuid */
+            variant_id?: string | null;
+            /** Format: uuid */
+            category_id?: string | null;
+            /** Format: uuid */
+            branch_id?: string | null;
+        };
+        TargetOut: {
+            /** Format: uuid */
+            variant_id: string | null;
+            /** Format: uuid */
+            category_id: string | null;
+            /** Format: uuid */
+            branch_id: string | null;
+        };
         TaxRateIn: {
             name: string;
             tax_type: components["schemas"]["TaxTypeEnum"];
@@ -5488,6 +5776,31 @@ export interface components {
             /** Format: uuid */
             id: string;
             full_name: string;
+        };
+        ValidateIn: {
+            code: string;
+            /** Format: uuid */
+            customer_id?: string | null;
+            lines?: components["schemas"]["ValidateLineIn"][];
+        };
+        ValidateLineIn: {
+            /** Format: uuid */
+            variant_id: string;
+            /** Format: uuid */
+            unit_id: string;
+            /** Format: decimal */
+            quantity: string;
+        };
+        ValidateOut: {
+            valid: boolean;
+            promotion: components["schemas"]["NamedRef"] | null;
+            /**
+             * Format: decimal
+             * @description With lines: what the coupon takes off them
+             */
+            estimated_discount: string | null;
+            /** @description NOT_FOUND, INACTIVE, NOT_STARTED, NOT_NOW, EXPIRED, USED_UP, CUSTOMER_REQUIRED, CUSTOMER_LIMIT or NOT_APPLICABLE */
+            reason_code: string | null;
         };
         /**
          * @description * `weight` - weight
@@ -6872,6 +7185,182 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CountOut"];
+                };
+            };
+        };
+    };
+    coupons_list: {
+        parameters: {
+            query?: {
+                /** @description The `next` value of the previous page */
+                cursor?: string;
+                /** @description Rows per page (default 50, at most 200) */
+                limit?: number;
+                promotion_id?: string;
+                /** @description Part of the code */
+                q?: string;
+                /**
+                 * @description * `active` - Active
+                 *     * `inactive` - Inactive
+                 */
+                status?: "active" | "inactive";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CouponOutCursorPage"];
+                };
+            };
+        };
+    };
+    coupons_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CouponIn"];
+                "application/x-www-form-urlencoded": components["schemas"]["CouponIn"];
+                "multipart/form-data": components["schemas"]["CouponIn"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CouponOut"];
+                };
+            };
+        };
+    };
+    coupons_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                coupon_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CouponOut"];
+                };
+            };
+        };
+    };
+    coupons_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                coupon_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deactivated */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    coupons_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                coupon_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedCouponPatch"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedCouponPatch"];
+                "multipart/form-data": components["schemas"]["PatchedCouponPatch"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CouponOut"];
+                };
+            };
+        };
+    };
+    coupons_redemptions: {
+        parameters: {
+            query?: {
+                /** @description The `next` value of the previous page */
+                cursor?: string;
+                /** @description Rows per page (default 50, at most 200) */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                coupon_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RedemptionOutCursorPage"];
+                };
+            };
+        };
+    };
+    coupons_validate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ValidateIn"];
+                "application/x-www-form-urlencoded": components["schemas"]["ValidateIn"];
+                "multipart/form-data": components["schemas"]["ValidateIn"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidateOut"];
                 };
             };
         };
@@ -8867,6 +9356,154 @@ export interface operations {
                 };
                 content: {
                     "application/octet-stream": string;
+                };
+            };
+        };
+    };
+    promotions_list: {
+        parameters: {
+            query?: {
+                /** @description On at some time that day */
+                active_on?: string;
+                /** @description The `next` value of the previous page */
+                cursor?: string;
+                /** @description Rows per page (default 50, at most 200) */
+                limit?: number;
+                /** @description Part of the name */
+                q?: string;
+                /**
+                 * @description * `active` - Active
+                 *     * `inactive` - Inactive
+                 */
+                status?: "active" | "inactive";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromotionOutCursorPage"];
+                };
+            };
+        };
+    };
+    promotions_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PromotionIn"];
+                "application/x-www-form-urlencoded": components["schemas"]["PromotionIn"];
+                "multipart/form-data": components["schemas"]["PromotionIn"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromotionOut"];
+                };
+            };
+        };
+    };
+    promotions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                promotion_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromotionOut"];
+                };
+            };
+        };
+    };
+    promotions_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                promotion_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deactivated */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    promotions_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                promotion_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedPromotionPatch"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedPromotionPatch"];
+                "multipart/form-data": components["schemas"]["PatchedPromotionPatch"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromotionOut"];
+                };
+            };
+        };
+    };
+    promotions_active: {
+        parameters: {
+            query?: {
+                /** @description Default: the session's branch */
+                branch_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivePromotionOut"][];
                 };
             };
         };
