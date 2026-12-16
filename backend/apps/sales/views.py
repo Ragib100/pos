@@ -45,7 +45,7 @@ from apps.customers.selectors import customer_exists
 from apps.inventory.services import Conflict as StockConflict
 from apps.inventory.services import InvalidInput as StockInvalid
 from apps.inventory.services import OutOfStock
-from apps.sales import bill, services
+from apps.sales import bill, returns, services
 from apps.sales import serializers as s
 from apps.sales.models import (
     Expense,
@@ -104,6 +104,15 @@ def _errors() -> Iterator[None]:
         ) from None
     except ApprovalRequired as exc:
         raise ApiError("APPROVAL_REQUIRED", str(exc), status.HTTP_403_FORBIDDEN) from None
+    except returns.NotFound as exc:
+        raise ApiError("NOT_FOUND", str(exc), status.HTTP_404_NOT_FOUND) from None
+    except returns.WindowExceeded as exc:
+        raise ApiError(
+            "RETURN_WINDOW_EXCEEDED",
+            str(exc),
+            UNPROCESSABLE,
+            {"window_ends_at": exc.window_ends_at.isoformat()},
+        ) from None
 
 
 def _valid(serializer: type[serializers.Serializer], data: Any) -> dict[str, Any]:
@@ -223,6 +232,7 @@ def _payment_out(p: Payment) -> dict[str, Any]:
         "sale_id": p.sale_id,
         "failed_at": p.failed_at,
         "failure_reason": p.failure_reason,
+        "sale_return_id": p.sale_return_id,
     }
 
 

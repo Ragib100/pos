@@ -1,7 +1,7 @@
 """Customer tables (DATA-DICTIONARY section 5, B2-08). `customer_ledger`, `loyalty_transactions`
 and `gift_card_transactions` are append-only ledgers (rule 5); the cached balances on `customers`
-and `gift_cards` change in the same transaction as their ledger row. `sale_return_id` columns
-come with `sale_returns` in B1-09 (D-093)."""
+and `gift_cards` change in the same transaction as their ledger row. Their `sale_return_id`
+columns name the return behind an entry (B1-09, D-039, D-103)."""
 
 from django.conf import settings
 from django.db import models
@@ -126,6 +126,9 @@ class CustomerLedger(TenantModel):
     sale = models.ForeignKey(
         "sales.Sale", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
     )
+    sale_return = models.ForeignKey(
+        "sales.SaleReturn", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
     due_collection = models.ForeignKey(
         DueCollection, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
     )
@@ -171,6 +174,9 @@ class LoyaltyTransaction(TenantModel):
     customer = models.ForeignKey(Customer, on_delete=models.PROTECT, related_name="+")
     sale = models.ForeignKey(
         "sales.Sale", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    sale_return = models.ForeignKey(
+        "sales.SaleReturn", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
     )
     entry_type = models.CharField(max_length=10, choices=EntryType.choices)
     points_delta = models.IntegerField()
@@ -247,6 +253,9 @@ class GiftCardTransaction(TenantModel):
     gift_card = models.ForeignKey(GiftCard, on_delete=models.PROTECT, related_name="transactions")
     sale = models.ForeignKey(
         "sales.Sale", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    sale_return = models.ForeignKey(
+        "sales.SaleReturn", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
     )
     entry_type = models.CharField(max_length=10, choices=EntryType.choices)
     amount_delta = models.DecimalField(max_digits=14, decimal_places=2)

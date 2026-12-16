@@ -602,7 +602,7 @@ Companion to `ER-DIAGRAM.md`. For each of the **73 tables** it explains **why th
 | branch_id | uuid FK | Branch |
 | shift_id | uuid FK | Shift that took/paid the money |
 | sale_id | uuid FK | Related sale (nullable) |
-| sale_return_id | uuid FK | Related return for refunds (nullable). Added with `sale_returns` in B1-09 |
+| sale_return_id | uuid FK | The return behind it (nullable, B1-09, D-103): a refund (`out`), or the cash `in` on an exchange's new bill that the refund paid |
 | payment_method_id | uuid FK | How it was paid |
 | direction | text | `in` (received) or `out` (refunded) |
 | amount | numeric | Amount applied |
@@ -630,7 +630,7 @@ Companion to `ER-DIAGRAM.md`. For each of the **73 tables** it explains **why th
 | approved_by | uuid FK | Approving manager (nullable) |
 | refund_type | text | `cash_back`, `store_credit` or `exchange` |
 | exchange_sale_id | uuid FK | New sale created for an exchange (nullable) |
-| refund_total | numeric | Total refund value |
+| refund_total | numeric | Total refund value: the lines' refunds; the last return of a bill also gives back its service charge and VAT rounding (D-103) |
 | client_request_id | text | Idempotency key, unique within the shop (D-032) |
 | reason | text | Reason for return (nullable) |
 | created_at | timestamptz | Return time |
@@ -647,7 +647,9 @@ Companion to `ER-DIAGRAM.md`. For each of the **73 tables** it explains **why th
 | variant_id | uuid FK | Variant returned |
 | batch_id | uuid FK | Batch (nullable) |
 | quantity | numeric | Quantity returned |
-| refund_amount | numeric | Refund value for this line |
+| refund_amount | numeric | Refund value for this line, VAT and SD included: its share of the sale line's `line_total` (D-026, D-103) |
+| sd_amount | numeric | Its share of the sale line's SD, never re-rounded (D-103) |
+| tax_amount | numeric | Its share of the sale line's VAT, never re-rounded (D-026, D-103) |
 | item_condition | text | `good` (back to stock) or `damaged` |
 
 ---
@@ -696,7 +698,7 @@ Companion to `ER-DIAGRAM.md`. For each of the **73 tables** it explains **why th
 | created_at | timestamptz | Creation time |
 
 ## 5.4 `customer_ledger`
-**Why:** Every change to what a customer owes or holds in credit. Makes dues auditable and the cached balance rebuildable. Append-only (rule 5, D-093); `sale_return_id` is added with `sale_returns` in B1-09.
+**Why:** Every change to what a customer owes or holds in credit. Makes dues auditable and the cached balance rebuildable. Append-only (rule 5, D-093); `sale_return_id` names the return behind an entry (B1-09, D-039).
 
 | Column | Type | Description |
 |---|---|---|

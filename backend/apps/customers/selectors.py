@@ -13,6 +13,7 @@ from apps.customers.models import (
     CustomerLedger,
     DueCollection,
     GiftCard,
+    GiftCardTransaction,
     LoyaltyTransaction,
 )
 
@@ -148,3 +149,38 @@ def gift_card_by_code(code: str) -> GiftCard | None:
 
 def customer_exists(customer_id: UUID) -> bool:
     return Customer.objects.filter(id=customer_id).exists()
+
+
+@dataclass(frozen=True)
+class SaleTakes:
+    """What a sale itself took from or gave a customer, before any return (B1-09, D-103): the
+    points it earned and the points it redeemed, and what it took from each gift card."""
+
+    points_earned: int
+    points_redeemed: int
+    gift_cards: dict[UUID, Decimal]
+
+
+def sale_takes(sale_id: UUID) -> SaleTakes:
+    own = Q(sale_id=sale_id, sale_return__isnull=True)
+    points = {
+        row["entry_type"]: row["total"] or 0
+        for row in LoyaltyTransaction.objects.filter(own)
+        .values("entry_type")
+        .annotate(total=Sum("points_delta"))
+    }
+    cards = {
+        row["gift_card_id"]: -row["total"]
+        for row in GiftCardTransaction.objects.filter(
+            own, entry_type=GiftCardTransaction.EntryType.REDEEM
+        )
+        .values("gift_card_id")
+        .annotate(total=Sum("amount_delta"))
+        .order_by("gift_card_id")
+        if row["total"]
+    }
+    return SaleTakes(
+        points_earned=int(points.get(LoyaltyTransaction.EntryType.EARN, 0)),
+        points_redeemed=-int(points.get(LoyaltyTransaction.EntryType.REDEEM, 0)),
+        gift_cards=cards,
+    )

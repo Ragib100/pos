@@ -1,9 +1,9 @@
-"""Sales tables (DATA-DICTIONARY 4.1, 4.2, 4.4, 4.5). A completed sale is never edited (rule 6):
+"""Sales tables (DATA-DICTIONARY 4.1, 4.2, 4.4 to 4.7). A completed sale is never edited (rule 6):
 mistakes are fixed with a void or a return. Lines snapshot name, price, cost and tax (rule 7).
 
 `sales.coupon_id` is a plain column until the promotions table exists; B1-11 adds its foreign
-key (D-090). `sales.customer_id` points at `customers` since B2-08 (D-093). `sale_promotions` and
-`payments.sale_return_id` come with B1-11 and B1-09."""
+key (D-090). `sales.customer_id` points at `customers` since B2-08 (D-093). Returns and
+`payments.sale_return_id` come with B1-09 (D-103); `sale_promotions` comes with B1-11."""
 
 from django.conf import settings
 from django.db import models
@@ -216,8 +216,122 @@ class SaleItem(TenantModel):
         ]
 
 
+class SaleReturn(TenantModel):
+    """A customer return of some or all of a sale's lines (FR-R-01, DATA-DICTIONARY 4.6, D-103).
+    Written once, in one transaction with its lines, refund, ledgers and stock; never edited."""
+
+    class RefundType(models.TextChoices):
+        CASH_BACK = "cash_back", _("Cash back")
+        STORE_CREDIT = "store_credit", _("Store credit")
+        EXCHANGE = "exchange", _("Exchange")
+
+    branch = models.ForeignKey("accounts.Branch", on_delete=models.PROTECT, related_name="+")
+    return_no = models.CharField(max_length=64)
+    credit_note_no = models.CharField(max_length=64, null=True, blank=True)  # noqa: DJ001 - buyer BIN only
+    sale = models.ForeignKey(Sale, on_delete=models.PROTECT, related_name="returns")
+    shift = models.ForeignKey("accounts.Shift", on_delete=models.PROTECT, related_name="+")
+    processed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+"
+    )
+    approved_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    refund_type = models.CharField(max_length=15, choices=RefundType.choices)
+    exchange_sale = models.ForeignKey(
+        Sale, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    refund_total = models.DecimalField(max_digits=14, decimal_places=2)
+    client_request_id = models.CharField(max_length=64)
+    reason = models.TextField(blank=True, default="")
+
+    class Meta:
+        db_table = "sale_returns"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["shop", "client_request_id"], name="sale_returns_client_request_unique"
+            ),
+            models.UniqueConstraint(
+                fields=["shop", "branch", "return_no"], name="sale_returns_return_no_unique"
+            ),
+            models.UniqueConstraint(
+                fields=["shop", "branch", "credit_note_no"],
+                condition=Q(credit_note_no__isnull=False),
+                name="sale_returns_credit_note_unique",
+            ),
+            _shop_id_unique("sale_returns"),
+            models.CheckConstraint(
+                condition=Q(refund_type__in=["cash_back", "store_credit", "exchange"]),
+                name="sale_returns_refund_type_valid",
+            ),
+            models.CheckConstraint(
+                condition=Q(refund_total__gte=0), name="sale_returns_refund_not_negative"
+            ),
+            models.CheckConstraint(
+                condition=Q(exchange_sale__isnull=True) | Q(refund_type="exchange"),
+                name="sale_returns_exchange_sale",
+            ),
+        ]
+        indexes = [
+            shop_index("sale", name="sale_returns_shop_sale_idx"),
+            shop_index("branch", "-created_at", name="sale_returns_shop_branch_idx"),
+            shop_index("shift", name="sale_returns_shop_shift_idx"),
+        ]
+
+    def __str__(self) -> str:
+        return self.return_no
+
+
+class SaleReturnItem(TenantModel):
+    """One returned line: how much of a sale line came back, in what condition, and what it
+    refunds. Amounts are shares of the sale line's recorded amounts, never re-rounded (D-026)."""
+
+    class Condition(models.TextChoices):
+        GOOD = "good", _("Good")
+        DAMAGED = "damaged", _("Damaged")
+
+    sale_return = models.ForeignKey(SaleReturn, on_delete=models.PROTECT, related_name="items")
+    sale_item = models.ForeignKey(SaleItem, on_delete=models.PROTECT, related_name="+")
+    variant = models.ForeignKey(
+        "catalog.ProductVariant", on_delete=models.PROTECT, related_name="+"
+    )
+    batch = models.ForeignKey(
+        "inventory.StockBatch", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    quantity = models.DecimalField(max_digits=14, decimal_places=3)
+    refund_amount = models.DecimalField(max_digits=14, decimal_places=2)
+    sd_amount = models.DecimalField(max_digits=14, decimal_places=2, default=0)
+    tax_amount = models.DecimalField(max_digits=14, decimal_places=2, default=0)
+    item_condition = models.CharField(max_length=10, choices=Condition.choices)
+
+    class Meta:
+        db_table = "sale_return_items"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["sale_return", "sale_item"], name="sale_return_items_line_unique"
+            ),
+            _shop_id_unique("sale_return_items"),
+            models.CheckConstraint(
+                condition=Q(quantity__gt=0), name="sale_return_items_quantity_positive"
+            ),
+            models.CheckConstraint(
+                condition=Q(refund_amount__gte=0, sd_amount__gte=0, tax_amount__gte=0),
+                name="sale_return_items_amounts_not_negative",
+            ),
+            models.CheckConstraint(
+                condition=Q(item_condition__in=["good", "damaged"]),
+                name="sale_return_items_condition_valid",
+            ),
+        ]
+        indexes = [
+            shop_index("sale_return", name="sale_ret_items_shop_ret_idx"),
+            shop_index("sale_item", name="sale_ret_items_shop_item_idx"),
+        ]
+
+
 class Payment(TenantModel):
-    """Money in (a sale) or out (a void or refund) on a shift (FR-P-02, D-042)."""
+    """Money in (a sale) or out (a void or a return's refund) on a shift (FR-P-02, D-042). A
+    refund (out) keeps the sale it gives money back for and names its return; an exchange's
+    bill paid with that refund has a cash payment in that names the same return (D-103)."""
 
     class Direction(models.TextChoices):
         IN = "in", _("In")
@@ -233,6 +347,9 @@ class Payment(TenantModel):
     shift = models.ForeignKey("accounts.Shift", on_delete=models.PROTECT, related_name="+")
     sale = models.ForeignKey(
         Sale, on_delete=models.PROTECT, null=True, blank=True, related_name="payments"
+    )
+    sale_return = models.ForeignKey(
+        SaleReturn, on_delete=models.PROTECT, null=True, blank=True, related_name="payments"
     )
     payment_method = models.ForeignKey(PaymentMethod, on_delete=models.PROTECT, related_name="+")
     direction = models.CharField(max_length=3, choices=Direction.choices)
@@ -272,6 +389,7 @@ class Payment(TenantModel):
         indexes = [
             shop_index("shift", name="payments_shop_shift_idx"),
             shop_index("sale", name="payments_shop_sale_idx"),
+            shop_index("sale_return", name="payments_shop_return_idx"),
         ]
 
 
