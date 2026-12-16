@@ -215,12 +215,68 @@ def coupon_codes(coupon_ids: Iterable[UUID]) -> dict[UUID, str]:
     return dict(Coupon.objects.filter(id__in=set(coupon_ids)).values_list("id", "code"))
 
 
+def coupon_promotions(coupon_ids: Iterable[UUID]) -> dict[UUID, tuple[str, UUID]]:
+    """For `reports` (B2-11): the code and the promotion of each of these coupons."""
+    return {
+        cid: (code, pid)
+        for cid, code, pid in Coupon.objects.filter(id__in=set(coupon_ids)).values_list(
+            "id", "code", "promotion_id"
+        )
+    }
+
+
+@dataclass(frozen=True)
+class PromotionSummary:
+    """What a promotion report says about each offer (B2-11)."""
+
+    id: UUID
+    name: str
+    promo_type: str
+    scope: str
+    is_automatic: bool  # False: applied only with one of its coupons
+    status: str
+    starts_at: datetime
+    ends_at: datetime | None
+
+
+def promotion_summaries(promotion_ids: Iterable[UUID]) -> dict[UUID, PromotionSummary]:
+    """For `reports` (B2-11): these promotions as a report shows them."""
+    return {
+        p.id: PromotionSummary(
+            p.id,
+            p.name,
+            p.promo_type,
+            p.scope,
+            not p.has_coupons,  # type: ignore[attr-defined]
+            p.status,
+            p.starts_at,
+            p.ends_at,
+        )
+        for p in promotions_with_flags().filter(id__in=set(promotion_ids))
+    }
+
+
 class LineError(ValueError):
     """A sale line `coupons.validate` cannot price. `field` names it."""
 
     def __init__(self, field_name: str, message: str) -> None:
         super().__init__(message)
         self.field = field_name
+
+
+QTY_STEP = Decimal("0.001")
+
+
+def _check_quantity(index: int, quantity: Decimal, allows_decimal: bool) -> None:
+    """The same quantity rules as a sale line (B2-11): `coupons.validate` must not estimate a
+    line the sale would refuse."""
+    where = f"lines[{index}].quantity"
+    if quantity <= 0:
+        raise LineError(where, "The quantity must be more than zero.")
+    if quantity != quantity.quantize(QTY_STEP):
+        raise LineError(where, "Use at most three decimals.")
+    if not allows_decimal and quantity != quantity.to_integral_value():
+        raise LineError(where, "This unit is sold in whole numbers.")
 
 
 @dataclass(frozen=True)
@@ -255,8 +311,7 @@ def estimate_coupon(
         unit = variant.units.get(line.unit_id)
         if unit is None:
             raise LineError(f"lines[{i}].unit_id", "This item is not sold in this unit.")
-        if line.quantity <= 0:
-            raise LineError(f"lines[{i}].quantity", "The quantity must be more than zero.")
+        _check_quantity(i, line.quantity, unit.allows_decimal)
         price = unit_price(variant.price, unit.factor_to_base, unit.pack_price)
         bill.append(
             BillLine(
