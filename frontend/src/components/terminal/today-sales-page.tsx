@@ -7,6 +7,7 @@ import { useFormatter, useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 
 import { isApprovalCancelled, useApproval } from "@/components/approvals/approval-dialog";
+import { ReceiptPreviewDialog } from "@/components/sales/receipt-print-view";
 import { SaleDetailPanel, saleStatusVariant } from "@/components/sales/sale-detail-panel";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { ErrorAlert } from "@/components/shared/error-state";
@@ -19,6 +20,7 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { api, call } from "@/lib/api/client";
 import { ApiError, isApiError } from "@/lib/api/errors";
+import { printSaleReceipt, type PrintSaleResult } from "@/lib/hardware/print-client";
 import { useNumberFormat } from "@/lib/number-format";
 import { useMe } from "@/lib/session/me";
 import { todayInTimeZone, type PaymentOut, type SaleOut } from "@/lib/terminal/pos-cart";
@@ -54,6 +56,7 @@ export function TodaySalesPage() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [voidTarget, setVoidTarget] = useState<SaleOut | null>(null);
   const [failTarget, setFailTarget] = useState<PaymentOut | null>(null);
+  const [printPreview, setPrintPreview] = useState<PrintSaleResult | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
 
   const sales = useSalesList(
@@ -113,6 +116,14 @@ export function TodaySalesPage() {
     onSuccess: async () => {
       setFailTarget(null);
       setFeedback(t("paymentMarkedFailed"));
+      await queryClient.invalidateQueries({ queryKey: salesKeys.all });
+    },
+  });
+
+  const reprintMutation = useMutation({
+    mutationFn: (saleId: string) => printSaleReceipt(saleId, { allowDrawer: false }),
+    onSuccess: async (result) => {
+      setPrintPreview(result);
       await queryClient.invalidateQueries({ queryKey: salesKeys.all });
     },
   });
@@ -205,6 +216,7 @@ export function TodaySalesPage() {
       ) : null}
 
       {sales.isError ? <ErrorAlert error={sales.error} onRetry={() => sales.refetch()} /> : null}
+      {reprintMutation.isError ? <ErrorAlert error={reprintMutation.error} /> : null}
 
       <div className="grid gap-4 lg:grid-cols-[22rem_1fr]">
         {/* Sales list */}
@@ -304,6 +316,11 @@ export function TodaySalesPage() {
                   failMutation.reset();
                   setFailTarget(payment);
                 }}
+                onReprint={(sale) => {
+                  setFeedback(null);
+                  reprintMutation.mutate(sale.id);
+                }}
+                reprinting={reprintMutation.isPending}
               />
             )}
           </CardContent>
@@ -365,6 +382,10 @@ export function TodaySalesPage() {
           if (failTarget) failMutation.mutate({ paymentId: failTarget.id, reason });
         }}
       />
+
+      {printPreview ? (
+        <ReceiptPreviewDialog result={printPreview} onClose={() => setPrintPreview(null)} />
+      ) : null}
 
       {voidApproval.dialog}
       {failApproval.dialog}

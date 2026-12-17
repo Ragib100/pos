@@ -1,0 +1,13 @@
+{
+  "name": "pos-print-service",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Local ESC/POS print service and emulator for POS terminals (D-027, D-059, D-065)",
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "engines": {
+    "node": ">=24 <25"
+  }
+}

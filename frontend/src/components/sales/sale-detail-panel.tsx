@@ -1,5 +1,6 @@
 "use client";
 
+import { PrinterIcon } from "lucide-react";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 
 import { Badge } from "@/components/ui/badge";
@@ -65,14 +66,19 @@ export function SaleDetailPanel({
   canVoid = false,
   onVoid,
   onMarkPaymentFailed,
+  onReprint,
+  reprinting = false,
 }: {
   sale: SaleOut;
   canVoid?: boolean;
   onVoid?: (sale: SaleOut) => void;
   onMarkPaymentFailed?: (payment: PaymentOut) => void;
+  onReprint?: (sale: SaleOut) => void;
+  reprinting?: boolean;
 }) {
   const t = useTranslations("posSales");
   const tSale = useTranslations("posSale");
+  const tHw = useTranslations("hardware");
   const locale = useLocale();
   const format = useNumberFormat();
   const dates = useFormatter();
@@ -128,11 +134,25 @@ export function SaleDetailPanel({
             {sale.customer ? ` · ${sale.customer.name}` : ""}
           </p>
         </div>
-        {canVoid && onVoid ? (
-          <Button type="button" variant="destructive" size="sm" onClick={() => onVoid(sale)}>
-            {t("voidSale")}
-          </Button>
-        ) : null}
+        <div className="flex flex-wrap items-center gap-2">
+          {onReprint && sale.status !== "held" ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={reprinting}
+              onClick={() => onReprint(sale)}
+            >
+              <PrinterIcon className="size-3.5" />
+              {reprinting ? tHw("printing") : tHw("reprintReceipt")}
+            </Button>
+          ) : null}
+          {canVoid && onVoid ? (
+            <Button type="button" variant="destructive" size="sm" onClick={() => onVoid(sale)}>
+              {t("voidSale")}
+            </Button>
+          ) : null}
+        </div>
       </div>
 
       {sale.promotions.length > 0 ? (

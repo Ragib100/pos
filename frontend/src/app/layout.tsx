@@ -13,6 +13,12 @@ import { defaultLocale } from "@/i18n/config";
 export const metadata: Metadata = {
   title: { default: "POS", template: "%s · POS" },
   description: "Point of sale and back office for Bangladesh retail shops",
+  applicationName: "POS",
+  appleWebApp: {
+    capable: true,
+    title: "POS",
+    statusBarStyle: "default",
+  },
 };
 
 export const viewport: Viewport = {
