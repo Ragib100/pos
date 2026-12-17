@@ -48,3 +48,7 @@ next-env.d.ts
 # local toolchain (scripts/setup-venv.*): Node.js, pnpm store, caches, browsers
 /.venv/
 
+# local print service runtime config & emulator output (D-059, D-065)
+/print-service/config.json
+/print-service/emulator-output/
+

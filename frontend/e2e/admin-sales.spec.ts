@@ -363,9 +363,9 @@ test("PG-47 sales list and bill detail: filters, load more, mark payment failed 
   await page.getByLabel("Status").selectOption("completed");
   await expect(page).toHaveURL(/branch_id=b1/);
   await expect(page).toHaveURL(/status=completed/);
-  expect(queries.some((q) => q.includes("branch_id=b1") && q.includes("status=completed"))).toBe(
-    true,
-  );
+  await expect
+    .poll(() => queries.some((q) => q.includes("branch_id=b1") && q.includes("status=completed")))
+    .toBe(true);
 
   // Open bill detail
   await page.getByRole("link", { name: "MIR-01-00051" }).click();

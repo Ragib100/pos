@@ -7,6 +7,7 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { isApprovalCancelled, useApproval } from "@/components/approvals/approval-dialog";
+import { ReceiptPreviewDialog } from "@/components/sales/receipt-print-view";
 import { SaleDetailPanel } from "@/components/sales/sale-detail-panel";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { ErrorAlert } from "@/components/shared/error-state";
@@ -16,6 +17,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api, call } from "@/lib/api/client";
 import { ApiError, isApiError } from "@/lib/api/errors";
+import { printSaleReceipt, type PrintSaleResult } from "@/lib/hardware/print-client";
 import { useNumberFormat } from "@/lib/number-format";
 import { can, useMe } from "@/lib/session/me";
 import type { PaymentOut, SaleOut } from "@/lib/terminal/pos-cart";
@@ -36,6 +38,7 @@ export function AdminSaleDetailPage({ saleId }: { saleId: string }) {
   const detail = useSaleDetail(saleId);
   const [voidTarget, setVoidTarget] = useState<SaleOut | null>(null);
   const [failTarget, setFailTarget] = useState<PaymentOut | null>(null);
+  const [printPreview, setPrintPreview] = useState<PrintSaleResult | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
 
   const voidApproval = useApproval(
@@ -80,6 +83,14 @@ export function AdminSaleDetailPage({ saleId }: { saleId: string }) {
     onSuccess: async () => {
       setFailTarget(null);
       setFeedback(tPos("paymentMarkedFailed"));
+      await queryClient.invalidateQueries({ queryKey: salesKeys.all });
+    },
+  });
+
+  const reprintMutation = useMutation({
+    mutationFn: (id: string) => printSaleReceipt(id, { allowDrawer: false }),
+    onSuccess: async (result) => {
+      setPrintPreview(result);
       await queryClient.invalidateQueries({ queryKey: salesKeys.all });
     },
   });
@@ -130,6 +141,7 @@ export function AdminSaleDetailPage({ saleId }: { saleId: string }) {
           {feedback}
         </Alert>
       ) : null}
+      {reprintMutation.isError ? <ErrorAlert error={reprintMutation.error} /> : null}
 
       {detail.isPending ? (
         <Skeleton className="h-96 w-full" />
@@ -151,6 +163,11 @@ export function AdminSaleDetailPage({ saleId }: { saleId: string }) {
                 failMutation.reset();
                 setFailTarget(payment);
               }}
+              onReprint={(sale) => {
+                setFeedback(null);
+                reprintMutation.mutate(sale.id);
+              }}
+              reprinting={reprintMutation.isPending}
             />
           </CardContent>
         </Card>
@@ -209,6 +226,10 @@ export function AdminSaleDetailPage({ saleId }: { saleId: string }) {
           if (failTarget) failMutation.mutate({ paymentId: failTarget.id, reason });
         }}
       />
+
+      {printPreview ? (
+        <ReceiptPreviewDialog result={printPreview} onClose={() => setPrintPreview(null)} />
+      ) : null}
 
       {voidApproval.dialog}
       {failApproval.dialog}

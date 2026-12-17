@@ -9,8 +9,10 @@ import {
   PauseCircleIcon,
   PercentIcon,
   PlusIcon,
+  PrinterIcon,
   ReceiptTextIcon,
   RotateCcwIcon,
+  SettingsIcon,
   Trash2Icon,
 } from "lucide-react";
 import Link from "next/link";
@@ -19,6 +21,7 @@ import { useCallback, useMemo, useState } from "react";
 
 import { isApprovalCancelled, useApproval } from "@/components/approvals/approval-dialog";
 import { ProductLookup } from "@/components/catalog/product-lookup";
+import { ReceiptPreviewDialog } from "@/components/sales/receipt-print-view";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { DecimalInput } from "@/components/shared/decimal-input";
 import { ErrorAlert } from "@/components/shared/error-state";
@@ -42,6 +45,12 @@ import { displayName, variantLabel, type PickedVariant } from "@/lib/catalog/loo
 import { MONEY_PLACES, QUANTITY_PLACES } from "@/lib/decimal";
 import { newClientRequestId } from "@/lib/draft/draft-store";
 import { useDraft } from "@/lib/draft/use-draft";
+import { isServiceConfigured, loadHardwareSettings } from "@/lib/hardware/device-settings";
+import {
+  openCashDrawer,
+  printSaleReceipt,
+  type PrintSaleResult,
+} from "@/lib/hardware/print-client";
 import { useNumberFormat } from "@/lib/number-format";
 import { can, meQueryKey, useMe } from "@/lib/session/me";
 import { formatShortcut } from "@/lib/shortcuts/keys";
@@ -90,6 +99,7 @@ function withRequestId(draft: PosDraft): PosDraft {
  */
 export function PosSaleScreen() {
   const t = useTranslations("posSale");
+  const tHw = useTranslations("hardware");
   const common = useTranslations("common");
   const locale = useLocale();
   const format = useNumberFormat();
@@ -120,6 +130,18 @@ export function PosSaleScreen() {
   const [cashOpen, setCashOpen] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [completedSale, setCompletedSale] = useState<SaleOut | null>(null);
+  const [printPreview, setPrintPreview] = useState<PrintSaleResult | null>(null);
+
+  const printReceiptMutation = useMutation({
+    mutationFn: (saleId: string) => printSaleReceipt(saleId, { allowDrawer: true }),
+    onSuccess: (result) => {
+      setPrintPreview(result);
+    },
+  });
+
+  const openDrawerMutation = useMutation({
+    mutationFn: () => openCashDrawer(loadHardwareSettings()),
+  });
 
   const activeLineId = useMemo(() => {
     if (draft.lines.length === 0) return null;
@@ -375,6 +397,12 @@ export function PosSaleScreen() {
             <Link href="/pos/sales">
               <ReceiptTextIcon className="size-4" />
               {t("todaySales")}
+            </Link>
+          </Button>
+          <Button asChild variant="outline" size="sm">
+            <Link href="/pos/settings/hardware">
+              <SettingsIcon className="size-4" />
+              {tHw("navLabel")}
             </Link>
           </Button>
           <Button asChild variant="outline" size="sm">
@@ -824,6 +852,12 @@ export function PosSaleScreen() {
             await clearDraft();
             setSelectedLineId(null);
             setCompletedSale(sale);
+            printReceiptMutation.reset();
+            openDrawerMutation.reset();
+            const hw = loadHardwareSettings();
+            if (hw.autoPrint && isServiceConfigured(hw)) {
+              printReceiptMutation.mutate(sale.id);
+            }
             await Promise.all([
               queryClient.invalidateQueries({ queryKey: salesKeys.all }),
               queryClient.invalidateQueries({ queryKey: ["stock", "lookup"] }),
@@ -881,7 +915,31 @@ export function PosSaleScreen() {
                 </div>
               ) : null}
             </dl>
-            <DialogFooter className="gap-2">
+            {printReceiptMutation.isError ? (
+              <ErrorAlert error={printReceiptMutation.error} />
+            ) : null}
+            {openDrawerMutation.isError ? <ErrorAlert error={openDrawerMutation.error} /> : null}
+            <DialogFooter className="flex-wrap gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={printReceiptMutation.isPending}
+                onClick={() => printReceiptMutation.mutate(completedSale.id)}
+                data-testid="print-receipt-btn"
+              >
+                <PrinterIcon className="size-4" />
+                {printReceiptMutation.isPending ? tHw("printing") : tHw("printReceipt")}
+              </Button>
+              {isServiceConfigured(loadHardwareSettings()) ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={openDrawerMutation.isPending}
+                  onClick={() => openDrawerMutation.mutate()}
+                >
+                  {tHw("openDrawer")}
+                </Button>
+              ) : null}
               <Button asChild variant="outline">
                 <Link href="/pos/sales">{t("todaySales")}</Link>
               </Button>
@@ -891,6 +949,10 @@ export function PosSaleScreen() {
             </DialogFooter>
           </DialogContent>
         </Dialog>
+      ) : null}
+
+      {printPreview ? (
+        <ReceiptPreviewDialog result={printPreview} onClose={() => setPrintPreview(null)} />
       ) : null}
 
       {holdApproval.dialog}
