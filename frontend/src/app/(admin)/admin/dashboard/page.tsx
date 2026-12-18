@@ -1,15 +1,10 @@
-import { useTranslations } from "next-intl";
+import type { Metadata } from "next";
 
-import { Card, CardContent } from "@/components/ui/card";
+import { DashboardPageView } from "@/components/reports/dashboard-page";
 
-/** Placeholder for PG-45, so the back-office landing page exists. Replaced by F2-07. */
+export const metadata: Metadata = { title: "Dashboard" };
+
+/** PG-45 · Dashboard (`/admin/dashboard`, F2-07). */
 export default function DashboardPage() {
-  const t = useTranslations("placeholder");
-  return (
-    <Card>
-      <CardContent className="py-10 text-center text-muted-foreground">
-        {t("dashboard")}
-      </CardContent>
-    </Card>
-  );
+  return <DashboardPageView />;
 }
