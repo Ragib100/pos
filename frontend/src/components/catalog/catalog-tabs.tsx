@@ -13,6 +13,7 @@ type TabKey = keyof Messages["catalog"];
 /** Catalog pages (PG-17 to PG-24). Lists need `catalog.view`; import needs `catalog.manage`. */
 export const CATALOG_TABS: { key: TabKey; href: string; permission: string }[] = [
   { key: "tabProducts", href: "/admin/catalog/products", permission: "catalog.view" },
+  { key: "tabLabels", href: "/admin/catalog/labels", permission: "catalog.view" },
   { key: "tabImport", href: "/admin/catalog/import", permission: "catalog.manage" },
   { key: "tabCategories", href: "/admin/catalog/categories", permission: "catalog.view" },
   { key: "tabBrands", href: "/admin/catalog/brands", permission: "catalog.view" },

@@ -101,7 +101,7 @@ test("categories: the tree is nested and a sub-category is saved under its paren
     name: "Oil",
   });
   await page.goto("/admin/catalog/categories");
-  await expect(page.getByRole("navigation", { name: "Catalog" }).getByRole("link")).toHaveCount(7);
+  await expect(page.getByRole("navigation", { name: "Catalog" }).getByRole("link")).toHaveCount(8);
   const names = page.getByRole("row").locator("td:first-child");
   await expect(names).toHaveText(["Food", "└ Rice", "Drinks"]);
 

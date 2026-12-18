@@ -115,7 +115,7 @@ test("Settings in the menu opens the first allowed tab; shop details save", asyn
   await expect(page).toHaveURL(/\/admin\/settings\/shop$/);
   await expect(
     page.getByRole("navigation", { name: "Shop administration" }).getByRole("link"),
-  ).toHaveCount(7);
+  ).toHaveCount(8);
   await page.getByLabel(/^Phone/).fill("+8802");
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("Saved.")).toBeVisible();

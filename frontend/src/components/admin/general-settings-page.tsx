@@ -56,6 +56,9 @@ export function GeneralSettingsPage() {
               <Button asChild variant="outline" size="sm">
                 <Link href="/admin/settings/payment-methods">{t("paymentMethodsLink")}</Link>
               </Button>
+              <Button asChild variant="outline" size="sm">
+                <Link href="/admin/settings/receipt">{t("receiptFormatLink")}</Link>
+              </Button>
             </>
           }
         />

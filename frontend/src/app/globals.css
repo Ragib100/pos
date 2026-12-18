@@ -133,4 +133,7 @@
     color: #000;
     background: #fff;
   }
+  .print-area.print-sheet {
+    width: 100%;
+  }
 }
