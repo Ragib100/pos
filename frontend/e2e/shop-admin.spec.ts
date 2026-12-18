@@ -103,6 +103,23 @@ test.beforeEach(async ({ context, baseURL, page }) => {
   await stub(page, "shop", 200, SHOP, "GET");
   await stub(page, "branches", 200, paged(BRANCHES), "GET");
   await stub(page, "roles", 200, paged(ROLES), "GET");
+  await page.route(/\/api\/v1\/reports\/dashboard(\?.*)?$/, (route) =>
+    route.fulfill({
+      contentType: "application/json",
+      body: JSON.stringify({
+        date: "2026-12-19",
+        scope: "all",
+        sales_total: "0.00",
+        bills_count: 0,
+        average_bill: "0.00",
+        profit: null,
+        sales_by_hour: [],
+        payment_split: [],
+        low_stock: [],
+        open_shifts: [],
+      }),
+    }),
+  );
 });
 
 test("Settings in the menu opens the first allowed tab; shop details save", async ({ page }) => {
