@@ -99,6 +99,7 @@ function withRequestId(draft: PosDraft): PosDraft {
  */
 export function PosSaleScreen() {
   const t = useTranslations("posSale");
+  const tShift = useTranslations("shift");
   const tHw = useTranslations("hardware");
   const common = useTranslations("common");
   const locale = useLocale();
@@ -398,6 +399,9 @@ export function PosSaleScreen() {
               <ReceiptTextIcon className="size-4" />
               {t("todaySales")}
             </Link>
+          </Button>
+          <Button asChild variant="outline" size="sm">
+            <Link href="/pos/summary">{tShift("shiftSummaryLink")}</Link>
           </Button>
           <Button asChild variant="outline" size="sm">
             <Link href="/pos/settings/hardware">

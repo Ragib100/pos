@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { api, call } from "@/lib/api/client";
+import { subMoney } from "@/lib/terminal/pos-cart";
 import type { components } from "@contracts/schema";
 
 type S = components["schemas"];
@@ -71,12 +72,28 @@ export function differenceKind(cashDifference: string | null | undefined): Diffe
 export const PAYMENT_METHODS = [
   "cash",
   "card",
+  "bkash",
+  "nagad",
+  "rocket",
   "mobile",
   "bank",
   "credit",
   "gift_card",
   "loyalty",
+  "store_credit",
 ] as const;
+
+/** Sales total less returns, using exact decimal math (PG-42). */
+export function netShiftSales(
+  summary: Pick<ShiftSummary, "sales_total" | "returns_total">,
+): string {
+  return subMoney(summary.sales_total, summary.returns_total);
+}
+
+/** Net drawer cash movement (`cash_in - cash_out`), using exact decimal math (PG-42). */
+export function netCashMovement(summary: Pick<ShiftSummary, "cash_in" | "cash_out">): string {
+  return subMoney(summary.cash_in, summary.cash_out);
+}
 
 export type ShiftListFilters = {
   branch_id?: string;

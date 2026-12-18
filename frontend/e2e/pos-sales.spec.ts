@@ -354,6 +354,7 @@ test("split payment (cash + bKash) requires TrxID and confirmed tick (D-042)", a
   const box = page.getByRole("combobox", { name: "Search or scan a product" });
   await box.fill("8901234567890");
   await box.press("Enter");
+  await expect(page.getByTestId("pos-grand-total")).toContainText("100.00");
   await box.fill("8901234567890");
   await box.press("Enter");
   await expect(page.getByTestId("pos-grand-total")).toContainText("200.00");
