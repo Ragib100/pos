@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import {
   countTotal,
   differenceKind,
+  netCashMovement,
+  netShiftSales,
   pieces,
   shiftListQuery,
   shiftPlace,
@@ -93,5 +95,13 @@ describe("shift history helpers", () => {
       "0.30",
     );
     expect(totalDifference([])).toBe("0.00");
+  });
+});
+
+describe("shift summary helpers (PG-42)", () => {
+  it("computes net sales and net cash movement without float drift", () => {
+    expect(netShiftSales({ sales_total: "18450.30", returns_total: "300.10" })).toBe("18150.20");
+    expect(netCashMovement({ cash_in: "500.00", cash_out: "1200.50" })).toBe("-700.50");
+    expect(netCashMovement({ cash_in: "500.00", cash_out: "200.00" })).toBe("300.00");
   });
 });
