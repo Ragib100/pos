@@ -16,9 +16,16 @@ export type PaymentIn = components["schemas"]["PaymentIn"];
 export type PaymentOut = components["schemas"]["PaymentOut"];
 export type BuyerIn = components["schemas"]["BuyerIn"];
 export type DiscountIn = components["schemas"]["DiscountIn"];
+export type CustomerLookupOut = components["schemas"]["CustomerLookupOut"];
 
-/** Payment method codes handled at the counter in M5 (credit/loyalty/gift card arrive in F1-08). */
+/** Core counter payment method codes (cash, card, MFS). */
 export const COUNTER_METHOD_CODES = new Set(["cash", "card", "bkash", "nagad", "rocket"]);
+
+export type CounterMethodOptions = {
+  hasCustomer?: boolean;
+  enabledModules?: Record<string, unknown>;
+  includeGiftCard?: boolean;
+};
 
 export type DiscountDraft = {
   type: "percent" | "amount";
@@ -52,6 +59,7 @@ export type PosDraft = {
   /** True when the recalled held bill was modified locally and needs `sales.update_held`. */
   heldDirty: boolean;
   lines: CartLine[];
+  customer?: CustomerLookupOut | null;
   billDiscount: DiscountDraft | null;
   buyer: BuyerDraft;
   note: string;
@@ -66,6 +74,10 @@ export type PaymentLineDraft = {
   transactionRef: string;
   /** Card / MFS: cashier checked the slip or MFS confirmation (D-042). */
   confirmed: boolean;
+  /** Gift card code (D-102). */
+  giftCardCode?: string;
+  /** Loyalty points to redeem (whole number, D-102). */
+  points?: string;
 };
 
 export type PaymentLineIssue =
@@ -73,7 +85,9 @@ export type PaymentLineIssue =
   | "amount_positive"
   | "tendered_short"
   | "reference_required"
-  | "confirm_required";
+  | "confirm_required"
+  | "gift_card_required"
+  | "points_positive";
 
 export type PaymentSummary = {
   paidTotal: string;
@@ -168,6 +182,7 @@ export function emptyPosDraft(clientRequestId = newClientRequestId()): PosDraft 
     heldSaleId: null,
     heldDirty: false,
     lines: [],
+    customer: null,
     billDiscount: null,
     buyer: emptyBuyer(),
     note: "",
@@ -334,6 +349,18 @@ export function draftFromHeldSale(sale: SaleOut): PosDraft {
     heldSaleId: sale.id,
     heldDirty: false,
     lines,
+    customer: sale.customer
+      ? {
+          id: sale.customer.id,
+          name: sale.customer.name,
+          phone: "",
+          group: null,
+          loyalty_points: 0,
+          due_balance: "0.00",
+          store_credit_balance: "0.00",
+          credit_limit: "0.00",
+        }
+      : null,
     billDiscount: null,
     buyer: sale.buyer
       ? {
@@ -390,6 +417,7 @@ export function toSaleLines(lines: CartLine[]): SaleLineIn[] {
 
 export function toPreviewBody(draft: PosDraft): PreviewIn {
   const body: PreviewIn = { lines: toSaleLines(draft.lines) };
+  if (draft.customer) body.customer_id = draft.customer.id;
   const billDiscount = toDiscountIn(draft.billDiscount);
   if (billDiscount) body.bill_discount = billDiscount;
   return body;
@@ -405,6 +433,7 @@ export function toSaleCreateBody(
     status,
     lines: toSaleLines(draft.lines),
   };
+  if (draft.customer) body.customer_id = draft.customer.id;
   const billDiscount = toDiscountIn(draft.billDiscount);
   if (billDiscount) body.bill_discount = billDiscount;
   const buyer = toBuyerIn(draft.buyer);
@@ -421,6 +450,7 @@ export function toSaleUpdateBody(draft: PosDraft, approvalId?: string | null): S
     bill_discount: toDiscountIn(draft.billDiscount),
     note: draft.note.trim(),
   };
+  if (draft.customer) body.customer_id = draft.customer.id;
   if (approvalId) body.approval_id = approvalId;
   return body;
 }
@@ -438,9 +468,22 @@ export function toSaleCompleteBody(
 // Payment calculation & validation (D-042, D-090)
 // ---------------------------------------------------------------------------
 
-/** Filters active payment methods to those supported at the counter in M5. */
-export function counterPaymentMethods(methods: PaymentMethodOut[]): PaymentMethodOut[] {
-  return methods.filter((m) => m.is_active && COUNTER_METHOD_CODES.has(m.code));
+/** Filters active payment methods allowed for the current counter context (D-102, PAGES.md 18). */
+export function counterPaymentMethods(
+  methods: PaymentMethodOut[],
+  options?: CounterMethodOptions,
+): PaymentMethodOut[] {
+  return methods.filter((m) => {
+    if (!m.is_active) return false;
+    if (COUNTER_METHOD_CODES.has(m.code)) return true;
+    if (!options) return false;
+    if (m.code === "gift_card" && options.includeGiftCard !== false) return true;
+    if (!options.hasCustomer) return false;
+    if (m.code === "store_credit") return true;
+    if (m.code === "credit" && options.enabledModules?.credit_sales === true) return true;
+    if (m.code === "loyalty" && options.enabledModules?.loyalty === true) return true;
+    return false;
+  });
 }
 
 export function summarizePayments(
@@ -480,6 +523,15 @@ export function summarizePayments(
     if (method?.requires_reference) {
       if (!line.transactionRef.trim()) issues.push("reference_required");
       if (!line.confirmed) issues.push("confirm_required");
+    }
+
+    if (method?.code === "gift_card") {
+      if (!(line.giftCardCode ?? "").trim()) issues.push("gift_card_required");
+    }
+
+    if (method?.code === "loyalty") {
+      const pts = (line.points ?? "").trim();
+      if (!/^[1-9]\d*$/.test(pts)) issues.push("points_positive");
     }
 
     if (issues.length > 0) {
@@ -525,6 +577,24 @@ export function toPaymentsIn(
         amount,
         transaction_ref: line.transactionRef.trim(),
         confirmed: true,
+      };
+    }
+
+    if (method?.code === "gift_card") {
+      return {
+        payment_method_id: line.methodId,
+        amount,
+        gift_card_code: (line.giftCardCode ?? "").trim().toUpperCase(),
+        confirmed: false,
+      };
+    }
+
+    if (method?.code === "loyalty") {
+      return {
+        payment_method_id: line.methodId,
+        amount,
+        points: Number((line.points ?? "").trim()),
+        confirmed: false,
       };
     }
 

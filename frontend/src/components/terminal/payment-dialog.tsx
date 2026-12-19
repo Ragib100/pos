@@ -3,13 +3,19 @@
 import { useMutation } from "@tanstack/react-query";
 import { PlusIcon, Trash2Icon } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 
-import { isApprovalCancelled, useApproval } from "@/components/approvals/approval-dialog";
+import {
+  ApprovalCancelled,
+  ApprovalDialog,
+  isApprovalCancelled,
+  useApproval,
+} from "@/components/approvals/approval-dialog";
 import { MoneyInput } from "@/components/shared/decimal-input";
 import { ErrorAlert } from "@/components/shared/error-state";
 import { Field } from "@/components/shared/field";
 import { Alert } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -24,10 +30,18 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { api, call } from "@/lib/api/client";
 import { isApiError } from "@/lib/api/errors";
-import { MONEY_PLACES } from "@/lib/decimal";
+import { MONEY_PLACES, toAsciiDigits } from "@/lib/decimal";
 import { useNumberFormat } from "@/lib/number-format";
 import { useShortcut } from "@/lib/shortcuts/shortcut-provider";
 import {
+  isCreditOverLimit,
+  lookupGiftCard,
+  loyaltyPointsWorth,
+  maxRedeemablePoints,
+  type GiftCardLookup,
+} from "@/lib/terminal/customers";
+import {
+  addMoney,
   compareMoney,
   counterPaymentMethods,
   isPositiveDecimal,
@@ -44,6 +58,11 @@ import {
 import { useActivePaymentMethods } from "@/lib/terminal/sales-api";
 import { cn } from "@/lib/utils";
 
+type GiftCardCheckState =
+  | { status: "loading" }
+  | { status: "ok"; data: GiftCardLookup }
+  | { status: "error"; error: unknown };
+
 function methodDisplayName(method: PaymentMethodOut, locale: string): string {
   return locale === "bn" && method.name_bn ? method.name_bn : method.name;
 }
@@ -56,22 +75,35 @@ function makePaymentLine(id: string, methodId: string, amount: string): PaymentL
     tendered: "",
     transactionRef: "",
     confirmed: false,
+    giftCardCode: "",
+    points: "",
   };
 }
 
+function capToAvailable(balance: string, remaining: string, currentLineAmount: string): string {
+  const budget = addMoney(remaining, currentLineAmount || "0.00");
+  if (!isPositiveDecimal(budget, MONEY_PLACES)) return balance;
+  return compareMoney(balance, budget) <= 0 ? balance : budget;
+}
+
 /**
- * Pay dialog (PG-40): single or split payments across cash (with tendered & change) and
- * card/MFS (required transaction_ref + confirmed tick, D-042). No pending state at the counter.
+ * Pay dialog (PG-40): single or split payments across cash (with tendered & change), card/MFS
+ * (required transaction_ref + confirmed tick, D-042), gift cards, loyalty points, store credit,
+ * and customer credit with manager approval on `CREDIT_LIMIT_EXCEEDED` (D-102).
  */
 export function PaymentDialog({
   draft,
   grandTotal,
+  enabledModules,
+  pointValue = "1.00",
   onCompleted,
   onShiftRequired,
   onClose,
 }: {
   draft: PosDraft;
   grandTotal: string;
+  enabledModules?: Record<string, unknown>;
+  pointValue?: string;
   onCompleted: (sale: SaleOut) => void;
   onShiftRequired: () => void;
   onClose: () => void;
@@ -80,10 +112,16 @@ export function PaymentDialog({
   const common = useTranslations("common");
   const locale = useLocale();
   const format = useNumberFormat();
+  const customer = draft.customer ?? null;
   const methodsQuery = useActivePaymentMethods(true);
   const methods = useMemo(
-    () => counterPaymentMethods(methodsQuery.data ?? []),
-    [methodsQuery.data],
+    () =>
+      counterPaymentMethods(methodsQuery.data ?? [], {
+        hasCustomer: Boolean(customer),
+        enabledModules,
+        includeGiftCard: true,
+      }),
+    [methodsQuery.data, customer, enabledModules],
   );
   const methodsById = useMemo(
     () => new Map(methods.map((method) => [method.id, method])),
@@ -98,6 +136,7 @@ export function PaymentDialog({
   const [customLines, setCustomLines] = useState<PaymentLineDraft[] | null>(null);
   const [nextSeq, setNextSeq] = useState(2);
   const [tried, setTried] = useState(false);
+  const [giftCardChecks, setGiftCardChecks] = useState<Record<string, GiftCardCheckState>>({});
 
   const lines = useMemo(() => {
     if (customLines !== null) return customLines;
@@ -110,12 +149,17 @@ export function PaymentDialog({
     [grandTotal, lines, methodsById],
   );
 
-  const approval = useApproval("discount_over_limit");
+  const discountApproval = useApproval("discount_over_limit");
+  const creditWaiting = useRef<{
+    resolve: (id: string) => void;
+    reject: (error: Error) => void;
+  } | null>(null);
+  const [creditApprovalOpen, setCreditApprovalOpen] = useState(false);
 
   const complete = useMutation({
-    mutationFn: () => {
+    mutationFn: async () => {
       const payments = toPaymentsIn(lines, methodsById);
-      return approval.run(async (approvalId) => {
+      const execute = async (approvalId?: string) => {
         if (draft.heldSaleId) {
           if (draft.heldDirty) {
             await call(
@@ -137,7 +181,18 @@ export function PaymentDialog({
             body: toSaleCreateBody(draft, "completed", { payments, approvalId }),
           }),
         );
-      });
+      };
+
+      try {
+        return await discountApproval.run(execute);
+      } catch (error) {
+        if (!isApiError(error, "CREDIT_LIMIT_EXCEEDED") || !customer) throw error;
+        const approvalId = await new Promise<string>((resolve, reject) => {
+          creditWaiting.current = { resolve, reject };
+          setCreditApprovalOpen(true);
+        });
+        return execute(approvalId);
+      }
     },
     onSuccess: (sale) => onCompleted(sale),
     onError: (error) => {
@@ -166,7 +221,25 @@ export function PaymentDialog({
 
   const removeLine = (id: string) => {
     setCustomLines(lines.filter((line) => line.id !== id));
+    setGiftCardChecks((prev) => {
+      if (!(id in prev)) return prev;
+      const next = { ...prev };
+      delete next[id];
+      return next;
+    });
     complete.reset();
+  };
+
+  const checkGiftCard = async (lineId: string, rawCode: string) => {
+    const code = toAsciiDigits(rawCode).trim().toUpperCase();
+    if (!code) return;
+    setGiftCardChecks((prev) => ({ ...prev, [lineId]: { status: "loading" } }));
+    try {
+      const data = await lookupGiftCard(code);
+      setGiftCardChecks((prev) => ({ ...prev, [lineId]: { status: "ok", data } }));
+    } catch (error) {
+      setGiftCardChecks((prev) => ({ ...prev, [lineId]: { status: "error", error } }));
+    }
   };
 
   const addSplitLine = () => {
@@ -182,12 +255,20 @@ export function PaymentDialog({
 
   const remainingCompare = compareMoney(summary.remaining, "0.00");
 
+  const giftCardStatusText = (status: string) => {
+    if (status === "active") return t("giftCardStatus_active");
+    if (status === "expired") return t("giftCardStatus_expired");
+    if (status === "cancelled") return t("giftCardStatus_cancelled");
+    return status;
+  };
+
   const errorMessage = () => {
     if (!complete.isError || isApprovalCancelled(complete.error)) return null;
     if (isApiError(complete.error, "SHIFT_REQUIRED")) return t("errorShiftRequired");
     if (isApiError(complete.error, "OUT_OF_STOCK")) return t("errorOutOfStock");
     if (isApiError(complete.error, "PAYMENT_NOT_COMPLETE")) return t("errorPaymentIncomplete");
     if (isApiError(complete.error, "CONFLICT")) return t("errorSaleConflict");
+    if (isApiError(complete.error, "CREDIT_LIMIT_EXCEEDED")) return t("errorCreditLimit");
     return null;
   };
   const mappedError = errorMessage();
@@ -255,7 +336,12 @@ export function PaymentDialog({
                 const issues = summary.lineIssues[line.id] ?? [];
                 const isCash = method?.code === "cash";
                 const needsRef = Boolean(method?.requires_reference);
+                const isGiftCard = method?.code === "gift_card";
+                const isLoyalty = method?.code === "loyalty";
+                const isStoreCredit = method?.code === "store_credit";
+                const isCredit = method?.code === "credit";
                 const confirmId = `confirm-${line.id}`;
+                const gcCheck = giftCardChecks[line.id];
 
                 return (
                   <div
@@ -270,14 +356,22 @@ export function PaymentDialog({
                             <NativeSelect
                               {...props}
                               value={line.methodId}
-                              onChange={(e) =>
+                              onChange={(e) => {
                                 updateLine(line.id, {
                                   methodId: e.target.value,
                                   tendered: "",
                                   transactionRef: "",
                                   confirmed: false,
-                                })
-                              }
+                                  giftCardCode: "",
+                                  points: "",
+                                });
+                                setGiftCardChecks((prev) => {
+                                  if (!(line.id in prev)) return prev;
+                                  const next = { ...prev };
+                                  delete next[line.id];
+                                  return next;
+                                });
+                              }}
                             >
                               {methods.map((m) => (
                                 <option key={m.id} value={m.id}>
@@ -410,6 +504,230 @@ export function PaymentDialog({
                         </div>
                       </div>
                     ) : null}
+
+                    {isGiftCard ? (
+                      <div className="space-y-2">
+                        <div className="flex items-end gap-2">
+                          <div className="flex-1">
+                            <Field
+                              label={t("giftCardCode")}
+                              required
+                              error={
+                                tried && issues.includes("gift_card_required")
+                                  ? t("giftCardCodeRequired")
+                                  : undefined
+                              }
+                            >
+                              {(props) => (
+                                <Input
+                                  {...props}
+                                  maxLength={40}
+                                  placeholder={t("giftCardPlaceholder")}
+                                  value={line.giftCardCode ?? ""}
+                                  onChange={(e) => {
+                                    updateLine(line.id, { giftCardCode: e.target.value });
+                                    setGiftCardChecks((prev) => {
+                                      if (!(line.id in prev)) return prev;
+                                      const next = { ...prev };
+                                      delete next[line.id];
+                                      return next;
+                                    });
+                                  }}
+                                />
+                              )}
+                            </Field>
+                          </div>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            disabled={
+                              !(line.giftCardCode ?? "").trim() || gcCheck?.status === "loading"
+                            }
+                            onClick={() => void checkGiftCard(line.id, line.giftCardCode ?? "")}
+                          >
+                            {gcCheck?.status === "loading" ? common("loading") : t("giftCardCheck")}
+                          </Button>
+                        </div>
+                        {gcCheck?.status === "ok" ? (
+                          <div
+                            className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-muted/50 px-3 py-2 text-xs"
+                            data-testid={`gift-card-info-${index}`}
+                          >
+                            <div className="flex items-center gap-2">
+                              <Badge
+                                variant={
+                                  gcCheck.data.status === "active" ? "success" : "destructive"
+                                }
+                              >
+                                {giftCardStatusText(gcCheck.data.status)}
+                              </Badge>
+                              <span className="tabular font-medium">
+                                {t("giftCardBalance", {
+                                  amount: format.money(gcCheck.data.balance),
+                                })}
+                              </span>
+                            </div>
+                            {gcCheck.data.status === "active" &&
+                            isPositiveDecimal(gcCheck.data.balance, MONEY_PLACES) ? (
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                onClick={() =>
+                                  updateLine(line.id, {
+                                    amount: capToAvailable(
+                                      gcCheck.data.balance,
+                                      summary.remaining,
+                                      line.amount,
+                                    ),
+                                  })
+                                }
+                              >
+                                {t("applyBalance")}
+                              </Button>
+                            ) : null}
+                          </div>
+                        ) : gcCheck?.status === "error" ? (
+                          isApiError(gcCheck.error, "NOT_FOUND") ? (
+                            <p className="text-xs text-destructive" role="alert">
+                              {t("giftCardNotFound")}
+                            </p>
+                          ) : (
+                            <ErrorAlert error={gcCheck.error} />
+                          )
+                        ) : null}
+                      </div>
+                    ) : null}
+
+                    {isLoyalty && customer ? (
+                      <div className="space-y-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+                          <span className="tabular">
+                            {t("loyaltyAvailable", {
+                              points: format.number(customer.loyalty_points, 0),
+                              worth: format.money(
+                                loyaltyPointsWorth(customer.loyalty_points, pointValue),
+                              ),
+                            })}
+                          </span>
+                          {customer.loyalty_points > 0 ? (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              onClick={() => {
+                                const budget = addMoney(summary.remaining, line.amount || "0.00");
+                                const maxPts = maxRedeemablePoints(
+                                  customer.loyalty_points,
+                                  isPositiveDecimal(budget, MONEY_PLACES) ? budget : grandTotal,
+                                  pointValue,
+                                );
+                                if (maxPts > 0) {
+                                  updateLine(line.id, {
+                                    points: String(maxPts),
+                                    amount: loyaltyPointsWorth(maxPts, pointValue),
+                                  });
+                                }
+                              }}
+                            >
+                              {t("useMaxPoints")}
+                            </Button>
+                          ) : null}
+                        </div>
+                        <Field
+                          label={t("loyaltyPoints")}
+                          required
+                          error={
+                            tried && issues.includes("points_positive")
+                              ? t("loyaltyPointsRequired")
+                              : undefined
+                          }
+                        >
+                          {(props) => (
+                            <Input
+                              {...props}
+                              inputMode="numeric"
+                              value={line.points ?? ""}
+                              onChange={(e) => {
+                                const digits = toAsciiDigits(e.target.value).replace(/\D/g, "");
+                                const pts = digits ? Number(digits) : 0;
+                                updateLine(line.id, {
+                                  points: digits,
+                                  amount: pts > 0 ? loyaltyPointsWorth(pts, pointValue) : "",
+                                });
+                              }}
+                            />
+                          )}
+                        </Field>
+                        {Number(line.points || "0") > customer.loyalty_points ? (
+                          <p className="text-xs text-destructive" role="alert">
+                            {t("loyaltyPointsExceeded")}
+                          </p>
+                        ) : null}
+                      </div>
+                    ) : null}
+
+                    {isStoreCredit && customer ? (
+                      <div className="space-y-1.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-muted/50 px-3 py-2 text-xs">
+                          <span className="tabular font-medium">
+                            {t("storeCreditAvailable", {
+                              amount: format.money(customer.store_credit_balance),
+                            })}
+                          </span>
+                          {isPositiveDecimal(customer.store_credit_balance, MONEY_PLACES) ? (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              onClick={() =>
+                                updateLine(line.id, {
+                                  amount: capToAvailable(
+                                    customer.store_credit_balance,
+                                    summary.remaining,
+                                    line.amount,
+                                  ),
+                                })
+                              }
+                            >
+                              {t("applyBalance")}
+                            </Button>
+                          ) : null}
+                        </div>
+                        {isPositiveDecimal(line.amount, MONEY_PLACES) &&
+                        compareMoney(line.amount, customer.store_credit_balance) > 0 ? (
+                          <p className="text-xs text-destructive" role="alert">
+                            {t("storeCreditExceeded")}
+                          </p>
+                        ) : null}
+                      </div>
+                    ) : null}
+
+                    {isCredit && customer ? (
+                      <div className="space-y-1.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-muted/50 px-3 py-2 tabular text-xs">
+                          <span>
+                            {t("creditCurrentDue", {
+                              amount: format.money(customer.due_balance),
+                            })}
+                          </span>
+                          <span>
+                            {t("creditLimitLabel", {
+                              amount: format.money(customer.credit_limit),
+                            })}
+                          </span>
+                        </div>
+                        {isPositiveDecimal(line.amount, MONEY_PLACES) &&
+                        isCreditOverLimit(customer, line.amount) ? (
+                          <p
+                            className="rounded-md bg-warning-soft px-2.5 py-1.5 text-xs font-medium text-warning-text"
+                            role="status"
+                          >
+                            {t("creditOverLimitWarning")}
+                          </p>
+                        ) : null}
+                      </div>
+                    ) : null}
                   </div>
                 );
               })}
@@ -459,7 +777,23 @@ export function PaymentDialog({
             </DialogFooter>
           </form>
         )}
-        {approval.dialog}
+        {discountApproval.dialog}
+        {creditApprovalOpen && customer ? (
+          <ApprovalDialog
+            action="credit_limit"
+            entity={{ type: "customer", id: customer.id }}
+            onApproved={(id) => {
+              setCreditApprovalOpen(false);
+              creditWaiting.current?.resolve(id);
+              creditWaiting.current = null;
+            }}
+            onCancel={() => {
+              setCreditApprovalOpen(false);
+              creditWaiting.current?.reject(new ApprovalCancelled());
+              creditWaiting.current = null;
+            }}
+          />
+        ) : null}
       </DialogContent>
     </Dialog>
   );

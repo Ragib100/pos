@@ -54,9 +54,40 @@ const CREDIT: PaymentMethodOut = {
   is_active: true,
 };
 
+const GIFT_CARD: PaymentMethodOut = {
+  id: "pm-gc",
+  code: "gift_card",
+  name: "Gift card",
+  name_bn: "গিফট কার্ড",
+  requires_reference: false,
+  is_active: true,
+};
+
+const LOYALTY: PaymentMethodOut = {
+  id: "pm-loyalty",
+  code: "loyalty",
+  name: "Loyalty points",
+  name_bn: "লয়্যালটি পয়েন্ট",
+  requires_reference: false,
+  is_active: true,
+};
+
+const STORE_CREDIT: PaymentMethodOut = {
+  id: "pm-sc",
+  code: "store_credit",
+  name: "Store credit",
+  name_bn: "স্টোর ক্রেডিট",
+  requires_reference: false,
+  is_active: true,
+};
+
 const methodsById = new Map<string, PaymentMethodOut>([
   [CASH.id, CASH],
   [BKASH.id, BKASH],
+  [CREDIT.id, CREDIT],
+  [GIFT_CARD.id, GIFT_CARD],
+  [LOYALTY.id, LOYALTY],
+  [STORE_CREDIT.id, STORE_CREDIT],
 ]);
 
 describe("exact decimal helpers", () => {
@@ -318,6 +349,94 @@ describe("payment summary and D-042 rules", () => {
         amount: "100.00",
         transaction_ref: "TRX998877",
         confirmed: true,
+      },
+    ]);
+  });
+
+  it("gates M8 payment methods on attached customer and enabled modules (D-102)", () => {
+    const all = [CASH, BKASH, CREDIT, GIFT_CARD, LOYALTY, STORE_CREDIT];
+    expect(
+      counterPaymentMethods(all, {
+        hasCustomer: false,
+        enabledModules: { credit_sales: true, loyalty: true },
+        includeGiftCard: true,
+      }).map((m) => m.code),
+    ).toEqual(["cash", "bkash", "gift_card"]);
+
+    expect(
+      counterPaymentMethods(all, {
+        hasCustomer: true,
+        enabledModules: { credit_sales: true, loyalty: false },
+        includeGiftCard: true,
+      }).map((m) => m.code),
+    ).toEqual(["cash", "bkash", "credit", "gift_card", "store_credit"]);
+
+    expect(
+      counterPaymentMethods(all, {
+        hasCustomer: true,
+        enabledModules: { credit_sales: true, loyalty: true },
+        includeGiftCard: true,
+      }).map((m) => m.code),
+    ).toEqual(["cash", "bkash", "credit", "gift_card", "loyalty", "store_credit"]);
+  });
+
+  it("validates and serializes gift_card, loyalty, store_credit and credit payments (D-102)", () => {
+    const missing: PaymentLineDraft[] = [
+      {
+        id: "p1",
+        methodId: GIFT_CARD.id,
+        amount: "50.00",
+        tendered: "",
+        transactionRef: "",
+        confirmed: false,
+        giftCardCode: "",
+      },
+      {
+        id: "p2",
+        methodId: LOYALTY.id,
+        amount: "30.00",
+        tendered: "",
+        transactionRef: "",
+        confirmed: false,
+        points: "0",
+      },
+    ];
+    const invalid = summarizePayments("80.00", missing, methodsById);
+    expect(invalid.canSubmit).toBe(false);
+    expect(invalid.lineIssues.p1).toContain("gift_card_required");
+    expect(invalid.lineIssues.p2).toContain("points_positive");
+
+    const valid: PaymentLineDraft[] = [
+      { ...missing[0], giftCardCode: "gc-100" },
+      { ...missing[1], points: "30" },
+      {
+        id: "p3",
+        methodId: CREDIT.id,
+        amount: "20.00",
+        tendered: "",
+        transactionRef: "",
+        confirmed: false,
+      },
+    ];
+    const ok = summarizePayments("100.00", valid, methodsById);
+    expect(ok.canSubmit).toBe(true);
+    expect(toPaymentsIn(valid, methodsById)).toEqual([
+      {
+        payment_method_id: "pm-gc",
+        amount: "50.00",
+        gift_card_code: "GC-100",
+        confirmed: false,
+      },
+      {
+        payment_method_id: "pm-loyalty",
+        amount: "30.00",
+        points: 30,
+        confirmed: false,
+      },
+      {
+        payment_method_id: "pm-credit",
+        amount: "20.00",
+        confirmed: false,
       },
     ]);
   });
