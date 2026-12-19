@@ -14,6 +14,9 @@ import {
   RotateCcwIcon,
   SettingsIcon,
   Trash2Icon,
+  UserIcon,
+  UsersIcon,
+  XIcon,
 } from "lucide-react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
@@ -73,10 +76,12 @@ import {
   type PosDraft,
   type SaleOut,
 } from "@/lib/terminal/pos-cart";
+import { customerKeys } from "@/lib/terminal/customers";
 import { salesKeys, useHeldSales, useSalePreview } from "@/lib/terminal/sales-api";
 import { cn } from "@/lib/utils";
 
 import { BuyerDetailsDialog } from "./buyer-details-dialog";
+import { CustomerAttachDialog } from "./customer-attach-dialog";
 import { DiscountDialog } from "./discount-dialog";
 import { PaymentDialog } from "./payment-dialog";
 import { RecallDialog } from "./recall-dialog";
@@ -112,6 +117,8 @@ export function PosSaleScreen() {
   const registerId = me?.context?.register?.id ?? "reg";
   const maxDiscountPercent = me?.context?.role.max_discount_percent;
   const allowPriceOverride = can(me, "sale.price_override");
+  const enabledModules = me?.context?.shop.enabled_modules;
+  const loyaltyOn = enabledModules?.loyalty === true;
 
   const draftKey = `sale:${shopId}:${registerId}`;
   const [draft, setDraft, { ready: draftReady, clear: clearDraft }] = useDraft<PosDraft>(
@@ -123,6 +130,7 @@ export function PosSaleScreen() {
   const [selectedLineId, setSelectedLineId] = useState<string | null>(null);
   const [pendingWeighted, setPendingWeighted] = useState<PickedVariant | null>(null);
   const [discountTarget, setDiscountTarget] = useState<"bill" | string | null>(null);
+  const [customerOpen, setCustomerOpen] = useState(false);
   const [buyerOpen, setBuyerOpen] = useState(false);
   const [recallOpen, setRecallOpen] = useState(false);
   const [payOpen, setPayOpen] = useState(false);
@@ -285,6 +293,11 @@ export function PosSaleScreen() {
     allowInInputs: true,
     enabled: Boolean(shiftId) && draft.lines.length > 0,
   });
+  useShortcut("Alt+C", () => setCustomerOpen(true), {
+    description: t("attachCustomer"),
+    allowInInputs: true,
+    enabled: Boolean(shiftId),
+  });
   useShortcut("Alt+B", () => setBuyerOpen(true), {
     description: t("buyerDetails"),
     allowInInputs: true,
@@ -350,6 +363,7 @@ export function PosSaleScreen() {
       <div className="flex flex-wrap items-start gap-2">
         <ProductLookup
           className="min-w-64 flex-1"
+          customerId={draft.customer?.id ?? null}
           onPick={handlePick}
           focusKey="F3"
           autoFocus
@@ -393,6 +407,12 @@ export function PosSaleScreen() {
           <Button type="button" variant="outline" size="sm" onClick={() => setCashOpen(true)}>
             {t("cashInOut")}
             <kbd className="font-mono text-xs text-muted-foreground">{formatShortcut("F8")}</kbd>
+          </Button>
+          <Button asChild variant="outline" size="sm">
+            <Link href="/pos/customers">
+              <UsersIcon className="size-4" />
+              {t("customersLink")}
+            </Link>
           </Button>
           <Button asChild variant="outline" size="sm">
             <Link href="/pos/sales">
@@ -641,8 +661,91 @@ export function PosSaleScreen() {
           </CardContent>
         </Card>
 
-        {/* Right: Totals & Payment Actions */}
+        {/* Right: Customer, Totals & Payment Actions */}
         <div className="flex flex-col gap-3">
+          <Card>
+            <CardContent className="p-3">
+              {draft.customer ? (
+                <div className="space-y-2" data-testid="attached-customer">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <UserIcon className="size-4 shrink-0 text-primary" />
+                        <span className="truncate font-semibold">{draft.customer.name}</span>
+                        {draft.customer.group ? <Badge>{draft.customer.group.name}</Badge> : null}
+                      </div>
+                      <p className="font-mono text-xs text-muted-foreground">
+                        {draft.customer.phone}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setCustomerOpen(true)}
+                      >
+                        {t("changeCustomer")}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        aria-label={t("removeCustomer")}
+                        onClick={() =>
+                          setDraft((prev) => ({
+                            ...prev,
+                            heldDirty: prev.heldSaleId ? true : prev.heldDirty,
+                            customer: null,
+                          }))
+                        }
+                      >
+                        <XIcon className="size-4" />
+                      </Button>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-x-3 gap-y-1 tabular text-xs text-muted-foreground">
+                    {loyaltyOn ? (
+                      <span>
+                        {t("customerPoints", {
+                          points: format.number(draft.customer.loyalty_points, 0),
+                        })}
+                      </span>
+                    ) : null}
+                    {isPositiveDecimal(draft.customer.due_balance, MONEY_PLACES) ? (
+                      <span className="font-semibold text-destructive">
+                        {t("customerDue", { amount: format.money(draft.customer.due_balance) })}
+                      </span>
+                    ) : null}
+                    {isPositiveDecimal(draft.customer.store_credit_balance, MONEY_PLACES) ? (
+                      <span className="text-success-text">
+                        {t("customerStoreCredit", {
+                          amount: format.money(draft.customer.store_credit_balance),
+                        })}
+                      </span>
+                    ) : null}
+                  </div>
+                </div>
+              ) : (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="w-full justify-between"
+                  onClick={() => setCustomerOpen(true)}
+                  data-testid="attach-customer-btn"
+                >
+                  <span className="flex items-center gap-2">
+                    <UserIcon className="size-4" />
+                    {t("attachCustomer")}
+                  </span>
+                  <kbd className="font-mono text-xs text-muted-foreground">
+                    {formatShortcut("Alt+C")}
+                  </kbd>
+                </Button>
+              )}
+            </CardContent>
+          </Card>
+
           <Card data-testid="pos-totals">
             <CardHeader className="pb-3">
               <CardTitle className="text-base">{t("totalsTitle")}</CardTitle>
@@ -817,6 +920,21 @@ export function PosSaleScreen() {
         />
       ) : null}
 
+      {customerOpen ? (
+        <CustomerAttachDialog
+          selectedId={draft.customer?.id ?? null}
+          onSelect={(customer) => {
+            setDraft((prev) => ({
+              ...withRequestId(prev),
+              heldDirty: prev.heldSaleId ? true : prev.heldDirty,
+              customer,
+            }));
+            setCustomerOpen(false);
+          }}
+          onClose={() => setCustomerOpen(false)}
+        />
+      ) : null}
+
       {buyerOpen ? (
         <BuyerDetailsDialog
           initialBuyer={draft.buyer}
@@ -851,6 +969,7 @@ export function PosSaleScreen() {
         <PaymentDialog
           draft={withRequestId(draft)}
           grandTotal={previewData.grand_total}
+          enabledModules={enabledModules}
           onCompleted={async (sale) => {
             setPayOpen(false);
             await clearDraft();
@@ -864,6 +983,7 @@ export function PosSaleScreen() {
             }
             await Promise.all([
               queryClient.invalidateQueries({ queryKey: salesKeys.all }),
+              queryClient.invalidateQueries({ queryKey: customerKeys.all }),
               queryClient.invalidateQueries({ queryKey: ["stock", "lookup"] }),
             ]);
           }}
