@@ -1,7 +1,8 @@
 import type { PickedVariant } from "@/lib/catalog/lookup";
-import { MONEY_PLACES, QUANTITY_PLACES, toFixedPlaces } from "@/lib/decimal";
+import { MONEY_PLACES, QUANTITY_PLACES, toAsciiDigits, toFixedPlaces } from "@/lib/decimal";
 import {
   addMoney,
+  compareMoney,
   formatScaled,
   isPositiveDecimal,
   lineUnits,
@@ -12,11 +13,20 @@ import {
 import type { components } from "@contracts/schema";
 
 export type SupplierOut = components["schemas"]["SupplierOut"];
+export type SupplierIn = components["schemas"]["SupplierIn"];
+export type SupplierLedgerOut = components["schemas"]["SupplierLedgerOut"];
+export type SupplierPaymentOut = components["schemas"]["SupplierPaymentOut"];
 export type POOut = components["schemas"]["POOut"];
+export type POIn = components["schemas"]["POIn"];
+export type POItemIn = components["schemas"]["POItemIn"];
 export type POItemOut = components["schemas"]["POItemOut"];
+export type POPrintOut = components["schemas"]["POPrintOut"];
 export type GRIn = components["schemas"]["GRIn"];
 export type GRItemIn = components["schemas"]["GRItemIn"];
 export type GROut = components["schemas"]["GROut"];
+export type PRIn = components["schemas"]["PRIn"];
+export type PRItemIn = components["schemas"]["PRItemIn"];
+export type PROut = components["schemas"]["PROut"];
 
 export type GRUnitOption = {
   id: string;
@@ -227,4 +237,234 @@ export function toGRCreateBody(args: {
     body.vat_total = toFixedPlaces(args.vatTotal, MONEY_PLACES);
   }
   return body;
+}
+
+// ---------------------------------------------------------------------------
+// Suppliers, Purchase Orders & Purchase Returns helpers (F2-10)
+// ---------------------------------------------------------------------------
+
+export type SupplierFormValues = {
+  name: string;
+  contactPerson: string;
+  phone: string;
+  email: string;
+  address: string;
+  binNumber: string;
+  status: "active" | "inactive";
+};
+
+export function emptySupplierForm(): SupplierFormValues {
+  return {
+    name: "",
+    contactPerson: "",
+    phone: "",
+    email: "",
+    address: "",
+    binNumber: "",
+    status: "active",
+  };
+}
+
+export function supplierFormFromOut(s: SupplierOut): SupplierFormValues {
+  return {
+    name: s.name,
+    contactPerson: s.contact_person,
+    phone: s.phone,
+    email: s.email,
+    address: s.address,
+    binNumber: s.bin_number,
+    status: s.status === "inactive" ? "inactive" : "active",
+  };
+}
+
+export function toSupplierBody(v: SupplierFormValues): SupplierIn {
+  return {
+    name: v.name.trim(),
+    contact_person: v.contactPerson.trim(),
+    phone: toAsciiDigits(v.phone).trim(),
+    email: v.email.trim(),
+    address: v.address.trim(),
+    bin_number: toAsciiDigits(v.binNumber).trim(),
+    status: v.status,
+  };
+}
+
+/** True when a supplier payment exceeds their current payable balance (triggers `supplier_overpay`, D-097). */
+export function isSupplierOverpay(payableBalance: string, paymentAmount: string): boolean {
+  return compareMoney(paymentAmount, payableBalance) > 0;
+}
+
+export type POLineDraft = {
+  lineId: string;
+  variantId: string;
+  sku: string;
+  name: string;
+  unitId: string;
+  unitCode: string;
+  units: GRUnitOption[];
+  qtyOrdered: string;
+  unitCost: string;
+};
+
+export function poLinesFromOut(po: POOut): POLineDraft[] {
+  return po.items.map((item) => ({
+    lineId: item.id,
+    variantId: item.variant.id,
+    sku: item.variant.sku,
+    name: item.variant.name,
+    unitId: item.unit.id,
+    unitCode: item.unit.code,
+    units: [{ id: item.unit.id, code: item.unit.code, allowsDecimal: true }],
+    qtyOrdered: item.qty_ordered,
+    unitCost: item.unit_cost,
+  }));
+}
+
+export function poLineFromPicked(picked: PickedVariant, seq: number): POLineDraft {
+  const units = lineUnits(picked.item).map((u) => ({
+    id: u.id,
+    code: u.code,
+    allowsDecimal: u.allowsDecimal,
+  }));
+  const chosen = units.find((u) => u.id === picked.unitId) ?? units[0];
+  return {
+    lineId: `po-line-${seq}-${picked.item.variant_id}`,
+    variantId: picked.item.variant_id,
+    sku: picked.item.sku,
+    name: picked.item.name,
+    unitId: chosen.id,
+    unitCode: chosen.code,
+    units,
+    qtyOrdered: picked.quantity ?? "1",
+    unitCost: "",
+  };
+}
+
+export function poTotal(lines: POLineDraft[]): string {
+  let total = "0.00";
+  for (const line of lines) {
+    if (!isPositiveDecimal(line.qtyOrdered, QUANTITY_PLACES)) continue;
+    total = addMoney(total, grLineTotal(line.qtyOrdered, line.unitCost));
+  }
+  return total;
+}
+
+export function toPOBody(args: {
+  supplierId: string;
+  orderDate: string;
+  expectedDate?: string;
+  note?: string;
+  lines: POLineDraft[];
+}): POIn {
+  const items: POItemIn[] = args.lines.map((line) => ({
+    variant_id: line.variantId,
+    unit_id: line.unitId,
+    qty_ordered: line.qtyOrdered.trim(),
+    unit_cost: toFixedPlaces(line.unitCost, MONEY_PLACES),
+  }));
+  return {
+    supplier_id: args.supplierId,
+    order_date: args.orderDate,
+    expected_date: args.expectedDate?.trim() || null,
+    note: args.note?.trim() || "",
+    items,
+  };
+}
+
+/** Formats an English printable Purchase Order sheet (D-040, PG-60). */
+export function formatPOPrintText(po: POPrintOut, width = 56): string {
+  const hr = "-".repeat(width);
+  const pad = (left: string, right: string) => {
+    const space = Math.max(1, width - left.length - right.length);
+    return `${left}${" ".repeat(space)}${right}`;
+  };
+  const out: string[] = [];
+  out.push(po.shop.name.toUpperCase());
+  if (po.branch.name) out.push(`Branch: ${po.branch.name}`);
+  if (po.shop.bin_number) out.push(`BIN: ${po.shop.bin_number}`);
+  out.push(hr);
+  out.push("PURCHASE ORDER");
+  out.push(pad("PO #:", po.po_no));
+  out.push(pad("Status:", po.status));
+  out.push(pad("Order Date:", po.order_date));
+  if (po.expected_date) out.push(pad("Expected:", po.expected_date));
+  out.push(hr);
+  out.push(`Supplier: ${po.supplier.name}`);
+  if (po.supplier.contact_person) out.push(`Contact: ${po.supplier.contact_person}`);
+  if (po.supplier.phone) out.push(`Phone: ${po.supplier.phone}`);
+  if (po.supplier.address) out.push(`Address: ${po.supplier.address}`);
+  out.push(hr);
+  for (const line of po.lines) {
+    out.push(`${line.variant.name} (${line.variant.sku})`);
+    out.push(
+      pad(`  ${line.qty_ordered} ${line.unit.code} x ${line.unit_cost}`, `Tk ${line.line_total}`),
+    );
+  }
+  out.push(hr);
+  out.push(pad("ORDER TOTAL:", `Tk ${po.total}`));
+  if (po.note) {
+    out.push(hr);
+    out.push(`Note: ${po.note}`);
+  }
+  return out.join("\n");
+}
+
+export type PRLineDraft = {
+  lineId: string;
+  variantId: string;
+  sku: string;
+  name: string;
+  batchId: string | null;
+  batchNo: string;
+  maxQty: string | null;
+  quantity: string;
+  unitCost: string;
+};
+
+/** Pre-fills purchase return lines in base units from a goods receipt (D-094, PG-62). */
+export function prLinesFromGR(gr: GROut): PRLineDraft[] {
+  return gr.items.map((item) => ({
+    lineId: `pr-${item.id}`,
+    variantId: item.variant.id,
+    sku: item.variant.sku,
+    name: item.variant.name,
+    batchId: item.batch_id,
+    batchNo: item.batch_no,
+    maxQty: item.base_quantity,
+    quantity: "",
+    unitCost: item.landed_unit_cost,
+  }));
+}
+
+export function prTotal(lines: PRLineDraft[]): string {
+  let total = "0.00";
+  for (const line of lines) {
+    if (!isPositiveDecimal(line.quantity, QUANTITY_PLACES)) continue;
+    total = addMoney(total, grLineTotal(line.quantity, line.unitCost));
+  }
+  return total;
+}
+
+export function toPRCreateBody(args: {
+  supplierId: string;
+  goodsReceiptId?: string | null;
+  reason?: string;
+  approvalId?: string | null;
+  lines: PRLineDraft[];
+}): PRIn {
+  const items: PRItemIn[] = args.lines
+    .filter((line) => isPositiveDecimal(line.quantity, QUANTITY_PLACES))
+    .map((line) => ({
+      variant_id: line.variantId,
+      ...(line.batchId ? { batch_id: line.batchId } : {}),
+      quantity: line.quantity.trim(),
+      unit_cost: toFixedPlaces(line.unitCost, MONEY_PLACES),
+    }));
+  return {
+    supplier_id: args.supplierId,
+    ...(args.goodsReceiptId ? { goods_receipt_id: args.goodsReceiptId } : {}),
+    items,
+    ...(args.reason?.trim() ? { reason: args.reason.trim() } : {}),
+    ...(args.approvalId ? { approval_id: args.approvalId } : {}),
+  };
 }
