@@ -8,6 +8,7 @@ import { useMemo } from "react";
 
 import { useBranches } from "@/components/admin/branches-page";
 import { saleStatusVariant } from "@/components/sales/sale-detail-panel";
+import { SalesTabs } from "@/components/sales/sales-tabs";
 import { DataTable, type DataTableColumn } from "@/components/shared/data-table";
 import { ErrorAlert } from "@/components/shared/error-state";
 import { Field } from "@/components/shared/field";
@@ -137,6 +138,7 @@ export function AdminSalesPage() {
 
   return (
     <div className="space-y-4">
+      <SalesTabs />
       <PageHeader title={t("title")} description={t("subtitle")} />
 
       {/* Filters */}

@@ -1,5 +1,6 @@
 import { MONEY_PLACES, QUANTITY_PLACES } from "@/lib/decimal";
 import {
+  addMoney,
   formatScaled,
   isPositiveDecimal,
   parseScaled,
@@ -209,4 +210,31 @@ export function formatSlipText(slip: SlipOut, width = 42): string {
     out.push(`Reason: ${slip.reason}`);
   }
   return out.join("\n");
+}
+
+/** Exact BigInt summary over a list of returns for PG-56 report tiles. */
+export function returnsTotals(rows: ReturnSummaryOut[]): {
+  count: number;
+  refundTotal: string;
+  cashBackCount: number;
+  storeCreditCount: number;
+  exchangeCount: number;
+} {
+  let refundTotal = "0.00";
+  let cashBackCount = 0;
+  let storeCreditCount = 0;
+  let exchangeCount = 0;
+  for (const row of rows) {
+    refundTotal = addMoney(refundTotal, row.refund_total);
+    if (row.refund_type === "cash_back") cashBackCount += 1;
+    else if (row.refund_type === "store_credit") storeCreditCount += 1;
+    else if (row.refund_type === "exchange") exchangeCount += 1;
+  }
+  return {
+    count: rows.length,
+    refundTotal,
+    cashBackCount,
+    storeCreditCount,
+    exchangeCount,
+  };
 }
