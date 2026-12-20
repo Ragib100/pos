@@ -30,7 +30,11 @@ export const adminNav: NavItem[] = [
   { key: "sales", href: "/admin/sales", permission: "sale.view_all" },
   { key: "shifts", href: "/admin/shifts", permission: "shift.view_all" },
   { key: "customers", href: "/admin/customers", permission: "customer.view" },
-  { key: "purchasing", href: "/admin/purchase-orders", permission: "purchase.manage" },
+  {
+    key: "purchasing",
+    href: "/admin/purchase-orders",
+    anyOf: ["purchase.manage", "purchase.receive", "supplier.manage"],
+  },
   { key: "reports", href: "/admin/reports/sales", permission: "report.sales" },
   { key: "settings", href: "/admin/settings", anyOf: SHOP_ADMIN_PERMISSIONS },
 ];

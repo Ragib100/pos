@@ -4,14 +4,24 @@ import { pickFromSearch } from "@/lib/catalog/lookup";
 import { makeLookupItem } from "@/test/fixtures";
 
 import {
+  formatPOPrintText,
   grLineFromPicked,
   grLinesFromPO,
   grLineTotal,
   grTotals,
   isReceivablePO,
+  isSupplierOverpay,
+  poTotal,
+  prLinesFromGR,
+  prTotal,
   toGRCreateBody,
+  toPOBody,
+  toPRCreateBody,
+  toSupplierBody,
   validateGRLines,
+  type GROut,
   type POOut,
+  type POPrintOut,
 } from "./goods-receipt";
 
 describe("goods receipt helpers", () => {
@@ -117,6 +127,154 @@ describe("goods receipt helpers", () => {
           expiry_date: "2027-06-30",
         },
       ],
+    });
+  });
+
+  it("normalizes suppliers, detects overpay, computes PO/PR totals and formats PO print", () => {
+    expect(
+      toSupplierBody({
+        name: " Square ",
+        contactPerson: " Kamal ",
+        phone: " ০১৭১১০০০০০১ ",
+        email: "",
+        address: " Dhaka ",
+        binNumber: " ০০১২৩ ",
+        status: "active",
+      }),
+    ).toMatchObject({ name: "Square", phone: "01711000001", bin_number: "00123" });
+
+    expect(isSupplierOverpay("500.00", "500.00")).toBe(false);
+    expect(isSupplierOverpay("500.00", "500.01")).toBe(true);
+
+    expect(
+      poTotal([
+        {
+          lineId: "l1",
+          variantId: "v1",
+          sku: "RICE",
+          name: "Rice",
+          unitId: "u1",
+          unitCode: "kg",
+          units: [],
+          qtyOrdered: "10",
+          unitCost: "70.00",
+        },
+      ]),
+    ).toBe("700.00");
+
+    expect(
+      toPOBody({
+        supplierId: "sup-1",
+        orderDate: "2026-12-20",
+        lines: [
+          {
+            lineId: "l1",
+            variantId: "v1",
+            sku: "RICE",
+            name: "Rice",
+            unitId: "u1",
+            unitCode: "kg",
+            units: [],
+            qtyOrdered: "5",
+            unitCost: "70",
+          },
+        ],
+      }),
+    ).toMatchObject({
+      supplier_id: "sup-1",
+      order_date: "2026-12-20",
+      items: [{ variant_id: "v1", unit_id: "u1", qty_ordered: "5", unit_cost: "70.00" }],
+    });
+
+    const printDoc: POPrintOut = {
+      shop: {
+        name: "Bismillah Store",
+        name_bn: "বিসমিল্লাহ",
+        bin_number: "00123",
+        phone: "017",
+        address: "Dhaka",
+      },
+      branch: {
+        name: "Mirpur",
+        name_bn: "মিরপুর",
+        bin_number: "",
+        phone: "",
+        address: "",
+      },
+      supplier: {
+        name: "Square",
+        contact_person: "Kamal",
+        phone: "01711",
+        address: "Dhaka",
+        bin_number: "",
+      },
+      po_no: "PO-0001",
+      status: "sent",
+      order_date: "2026-12-20",
+      expected_date: "2026-12-22",
+      lines: [
+        {
+          id: "i1",
+          variant: { id: "v1", sku: "RICE", name: "Rice" },
+          unit: { id: "u1", code: "kg" },
+          qty_ordered: "10.000",
+          qty_received: "0.000",
+          unit_cost: "70.00",
+          line_total: "700.00",
+        },
+      ],
+      total: "700.00",
+      note: "Urgent",
+    };
+    expect(formatPOPrintText(printDoc)).toContain("PURCHASE ORDER");
+    expect(formatPOPrintText(printDoc)).toContain("PO-0001");
+
+    const gr: GROut = {
+      id: "gr-1",
+      receipt_no: "GR-1",
+      branch: { id: "b1", name: "Mirpur" },
+      supplier: { id: "sup-1", name: "Square" },
+      purchase_order_id: null,
+      supplier_invoice_no: "INV-1",
+      subtotal: "700.00",
+      discount_total: "0.00",
+      sd_total: "0.00",
+      vat_total: "0.00",
+      total: "700.00",
+      received_by: { id: "u1", name: "Owner" },
+      received_at: "2026-12-20T10:00:00Z",
+      items: [
+        {
+          id: "gi-1",
+          variant: { id: "v1", sku: "RICE", name: "Rice" },
+          unit: { id: "u1", code: "kg" },
+          purchase_order_item_id: null,
+          batch_id: "bat-1",
+          batch_no: "B1",
+          expiry_date: "2027-01-01",
+          quantity: "10.000",
+          base_quantity: "10.000",
+          unit_cost: "70.00",
+          line_total: "700.00",
+          landed_unit_cost: "70.00",
+        },
+      ],
+    };
+    const prLines = prLinesFromGR(gr);
+    prLines[0].quantity = "2";
+    expect(prTotal(prLines)).toBe("140.00");
+    expect(
+      toPRCreateBody({
+        supplierId: "sup-1",
+        goodsReceiptId: "gr-1",
+        reason: "Damaged",
+        lines: prLines,
+      }),
+    ).toEqual({
+      supplier_id: "sup-1",
+      goods_receipt_id: "gr-1",
+      reason: "Damaged",
+      items: [{ variant_id: "v1", batch_id: "bat-1", quantity: "2", unit_cost: "70.00" }],
     });
   });
 });
