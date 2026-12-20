@@ -414,6 +414,14 @@ export function PosSaleScreen() {
               {t("customersLink")}
             </Link>
           </Button>
+          {can(me, "return.create") ? (
+            <Button asChild variant="outline" size="sm">
+              <Link href="/pos/returns">
+                <RotateCcwIcon className="size-4" />
+                {t("returnsLink")}
+              </Link>
+            </Button>
+          ) : null}
           <Button asChild variant="outline" size="sm">
             <Link href="/pos/sales">
               <ReceiptTextIcon className="size-4" />
