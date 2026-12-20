@@ -10,8 +10,10 @@ import {
   estimateReturnTotal,
   exchangeDifference,
   formatSlipText,
+  returnsTotals,
   toReturnCreateBody,
   validateReturnLines,
+  type ReturnSummaryOut,
   type SlipOut,
 } from "./returns";
 
@@ -184,5 +186,39 @@ describe("returns calculations and payload builders", () => {
     expect(text).toContain("CN-0001");
     expect(text).toContain("Buyer BIN: 009876543-0101");
     expect(text).toContain("Tk 115.00");
+  });
+
+  it("aggregates return totals and refund type counts exactly", () => {
+    const rows: ReturnSummaryOut[] = [
+      {
+        id: "r1",
+        return_no: "RET-1",
+        credit_note_no: null,
+        sale_id: "s1",
+        bill_no: "B-1",
+        refund_total: "120.50",
+        refund_type: "cash_back",
+        processed_by: { id: "u1", name: "Rahim" },
+        created_at: "2026-12-20T10:00:00Z",
+      },
+      {
+        id: "r2",
+        return_no: "RET-2",
+        credit_note_no: "CN-1",
+        sale_id: "s2",
+        bill_no: "B-2",
+        refund_total: "79.50",
+        refund_type: "exchange",
+        processed_by: { id: "u1", name: "Rahim" },
+        created_at: "2026-12-20T11:00:00Z",
+      },
+    ];
+    expect(returnsTotals(rows)).toEqual({
+      count: 2,
+      refundTotal: "200.00",
+      cashBackCount: 1,
+      storeCreditCount: 0,
+      exchangeCount: 1,
+    });
   });
 });
