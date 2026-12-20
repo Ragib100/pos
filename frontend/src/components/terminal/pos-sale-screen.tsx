@@ -6,6 +6,7 @@ import {
   CheckCircle2Icon,
   FileTextIcon,
   MinusIcon,
+  PackagePlusIcon,
   PauseCircleIcon,
   PercentIcon,
   PlusIcon,
@@ -419,6 +420,14 @@ export function PosSaleScreen() {
               <Link href="/pos/returns">
                 <RotateCcwIcon className="size-4" />
                 {t("returnsLink")}
+              </Link>
+            </Button>
+          ) : null}
+          {can(me, "purchase.receive") ? (
+            <Button asChild variant="outline" size="sm">
+              <Link href="/pos/receive">
+                <PackagePlusIcon className="size-4" />
+                {t("receiveLink")}
               </Link>
             </Button>
           ) : null}
