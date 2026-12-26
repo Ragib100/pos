@@ -14,6 +14,8 @@ import {
   ReceiptTextIcon,
   RotateCcwIcon,
   SettingsIcon,
+  SparklesIcon,
+  TagIcon,
   Trash2Icon,
   UserIcon,
   UsersIcon,
@@ -42,6 +44,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { api, call } from "@/lib/api/client";
 import { isApiError } from "@/lib/api/errors";
@@ -78,6 +81,12 @@ import {
   type SaleOut,
 } from "@/lib/terminal/pos-cart";
 import { customerKeys } from "@/lib/terminal/customers";
+import {
+  couponReasonKey,
+  normalizeCouponCode,
+  toCouponValidateBody,
+  useActivePromotions,
+} from "@/lib/terminal/offers";
 import { salesKeys, useHeldSales, useSalePreview } from "@/lib/terminal/sales-api";
 import { cn } from "@/lib/utils";
 
@@ -141,6 +150,51 @@ export function PosSaleScreen() {
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [completedSale, setCompletedSale] = useState<SaleOut | null>(null);
   const [printPreview, setPrintPreview] = useState<PrintSaleResult | null>(null);
+  const [couponInput, setCouponInput] = useState("");
+  const [couponNotice, setCouponNotice] = useState<{
+    promotionName: string;
+    estimatedDiscount: string | null;
+  } | null>(null);
+  const [couponError, setCouponError] = useState<string | null>(null);
+
+  const activePromotions = useActivePromotions(me?.context?.branch?.id, Boolean(shiftId));
+
+  const validateCoupon = useMutation({
+    mutationFn: (rawCode: string) =>
+      call(
+        api.POST("/api/v1/coupons/validate", {
+          body: toCouponValidateBody(rawCode, draft),
+        }),
+      ),
+    onSuccess: (res, rawCode) => {
+      if (res.valid) {
+        const normalized = normalizeCouponCode(rawCode);
+        setDraft((prev) => ({
+          ...withRequestId(prev),
+          heldDirty: prev.heldSaleId ? true : prev.heldDirty,
+          couponCode: normalized,
+        }));
+        setCouponInput("");
+        setCouponError(null);
+        setCouponNotice({
+          promotionName: res.promotion?.name ?? normalized,
+          estimatedDiscount: res.estimated_discount,
+        });
+      } else {
+        setCouponNotice(null);
+        setCouponError(t(couponReasonKey(res.reason_code)));
+      }
+    },
+    onError: (err) => {
+      setCouponNotice(null);
+      if (isApiError(err, "COUPON_INVALID")) {
+        const code = typeof err.details?.reason_code === "string" ? err.details.reason_code : null;
+        setCouponError(t(couponReasonKey(code)));
+      } else {
+        setCouponError(t("couponReason_INVALID"));
+      }
+    },
+  });
 
   const printReceiptMutation = useMutation({
     mutationFn: (saleId: string) => printSaleReceipt(saleId, { allowDrawer: true }),
@@ -198,6 +252,8 @@ export function PosSaleScreen() {
     onSuccess: async () => {
       await clearDraft();
       setSelectedLineId(null);
+      setCouponNotice(null);
+      setCouponError(null);
       setStatusMessage(t("billHeld"));
       await queryClient.invalidateQueries({ queryKey: salesKeys.all });
     },
@@ -360,6 +416,26 @@ export function PosSaleScreen() {
 
   return (
     <div className="mx-auto flex max-w-7xl flex-col gap-4">
+      {/* Active automatic offers banner (PG-40, M11) */}
+      {(activePromotions.data?.length ?? 0) > 0 ? (
+        <div
+          className="flex flex-wrap items-center gap-2 rounded-lg border border-success-border bg-success-soft px-3 py-2 text-xs text-success-text"
+          role="region"
+          aria-label={t("activeOffersTitle")}
+          data-testid="active-offers-banner"
+        >
+          <span className="flex items-center gap-1.5 font-semibold">
+            <SparklesIcon className="size-3.5 shrink-0" />
+            {t("activeOffersTitle")}:
+          </span>
+          {activePromotions.data!.map((promo) => (
+            <Badge key={promo.id} variant="success">
+              {promo.name}
+            </Badge>
+          ))}
+        </div>
+      ) : null}
+
       {/* Top search & counter actions */}
       <div className="flex flex-wrap items-start gap-2">
         <ProductLookup
@@ -535,6 +611,18 @@ export function PosSaleScreen() {
                             ) : null}
                             {line.unitPriceOverride ? (
                               <Badge variant="warning">{t("priceOverridden")}</Badge>
+                            ) : null}
+                            {(previewLine?.promotions?.length ?? 0) > 0 ? (
+                              <span
+                                className="flex flex-wrap items-center gap-1"
+                                data-testid="line-promotions"
+                              >
+                                {previewLine!.promotions.map((promo) => (
+                                  <Badge key={promo.promotion_id} variant="success">
+                                    {promo.name} −{format.money(promo.discount_amount)}
+                                  </Badge>
+                                ))}
+                              </span>
                             ) : null}
                           </div>
                         </div>
@@ -763,6 +851,93 @@ export function PosSaleScreen() {
             </CardContent>
           </Card>
 
+          <Card data-testid="coupon-box">
+            <CardContent className="space-y-2 p-3">
+              {draft.couponCode ? (
+                <div className="space-y-1">
+                  <div
+                    className="flex items-center justify-between gap-2 rounded-md border border-success-border bg-success-soft px-2.5 py-1.5 text-xs text-success-text"
+                    data-testid="applied-coupon"
+                  >
+                    <span className="flex items-center gap-1.5 font-semibold">
+                      <TagIcon className="size-3.5 shrink-0" />
+                      <span className="font-mono">{draft.couponCode}</span>
+                      {couponNotice ? <span>· {couponNotice.promotionName}</span> : null}
+                    </span>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="size-6"
+                      aria-label={t("removeCoupon")}
+                      data-testid="remove-coupon-btn"
+                      onClick={() => {
+                        setDraft((prev) => ({
+                          ...prev,
+                          heldDirty: prev.heldSaleId ? true : prev.heldDirty,
+                          couponCode: null,
+                        }));
+                        setCouponNotice(null);
+                        setCouponError(null);
+                      }}
+                    >
+                      <XIcon className="size-3.5" />
+                    </Button>
+                  </div>
+                  {couponNotice?.estimatedDiscount ? (
+                    <p className="text-xs text-success-text" data-testid="coupon-estimate">
+                      {t("couponEstimatedDiscount", {
+                        amount: format.money(couponNotice.estimatedDiscount),
+                      })}
+                    </p>
+                  ) : null}
+                </div>
+              ) : (
+                <form
+                  className="flex items-center gap-2"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    const normalized = normalizeCouponCode(couponInput);
+                    if (!normalized || validateCoupon.isPending) return;
+                    setCouponError(null);
+                    validateCoupon.mutate(normalized);
+                  }}
+                >
+                  <Input
+                    aria-label={t("couponLabel")}
+                    placeholder={t("couponPlaceholder")}
+                    maxLength={50}
+                    className="h-9 flex-1 font-mono text-xs uppercase"
+                    value={couponInput}
+                    onChange={(e) => {
+                      setCouponInput(e.target.value);
+                      setCouponError(null);
+                    }}
+                    data-testid="coupon-input"
+                  />
+                  <Button
+                    type="submit"
+                    size="sm"
+                    variant="outline"
+                    disabled={!couponInput.trim() || validateCoupon.isPending}
+                    data-testid="apply-coupon-btn"
+                  >
+                    {t("apply")}
+                  </Button>
+                </form>
+              )}
+              {couponError ? (
+                <p
+                  className="text-xs font-medium text-destructive"
+                  role="alert"
+                  data-testid="coupon-error"
+                >
+                  {couponError}
+                </p>
+              ) : null}
+            </CardContent>
+          </Card>
+
           <Card data-testid="pos-totals">
             <CardHeader className="pb-3">
               <CardTitle className="text-base">{t("totalsTitle")}</CardTitle>
@@ -779,6 +954,22 @@ export function PosSaleScreen() {
                   <div className="flex justify-between text-success-text">
                     <dt>{t("discount")}</dt>
                     <dd className="tabular">−{format.money(previewData.discount_total)}</dd>
+                  </div>
+                ) : null}
+                {(previewData?.promotions?.length ?? 0) > 0 ? (
+                  <div
+                    className="space-y-1 rounded-md bg-success-soft/60 px-2.5 py-2 text-xs text-success-text"
+                    data-testid="applied-promotions"
+                  >
+                    <div className="font-semibold">{t("appliedOffersLabel")}</div>
+                    {previewData!.promotions.map((promo) => (
+                      <div key={promo.promotion_id} className="flex justify-between gap-2">
+                        <span className="truncate">{promo.name}</span>
+                        <span className="tabular font-medium">
+                          −{format.money(promo.discount_amount)}
+                        </span>
+                      </div>
+                    ))}
                   </div>
                 ) : null}
                 {previewData && isPositiveDecimal(previewData.sd_total, MONEY_PLACES) ? (
@@ -991,6 +1182,8 @@ export function PosSaleScreen() {
             setPayOpen(false);
             await clearDraft();
             setSelectedLineId(null);
+            setCouponNotice(null);
+            setCouponError(null);
             setCompletedSale(sale);
             printReceiptMutation.reset();
             openDrawerMutation.reset();
@@ -1020,6 +1213,8 @@ export function PosSaleScreen() {
           setClearConfirm(false);
           await clearDraft();
           setSelectedLineId(null);
+          setCouponNotice(null);
+          setCouponError(null);
           setStatusMessage(null);
         }}
       />

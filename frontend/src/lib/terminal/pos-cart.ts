@@ -60,6 +60,7 @@ export type PosDraft = {
   heldDirty: boolean;
   lines: CartLine[];
   customer?: CustomerLookupOut | null;
+  couponCode?: string | null;
   billDiscount: DiscountDraft | null;
   buyer: BuyerDraft;
   note: string;
@@ -183,6 +184,7 @@ export function emptyPosDraft(clientRequestId = newClientRequestId()): PosDraft 
     heldDirty: false,
     lines: [],
     customer: null,
+    couponCode: null,
     billDiscount: null,
     buyer: emptyBuyer(),
     note: "",
@@ -361,6 +363,7 @@ export function draftFromHeldSale(sale: SaleOut): PosDraft {
           credit_limit: "0.00",
         }
       : null,
+    couponCode: sale.coupon_code ?? null,
     billDiscount: null,
     buyer: sale.buyer
       ? {
@@ -418,6 +421,7 @@ export function toSaleLines(lines: CartLine[]): SaleLineIn[] {
 export function toPreviewBody(draft: PosDraft): PreviewIn {
   const body: PreviewIn = { lines: toSaleLines(draft.lines) };
   if (draft.customer) body.customer_id = draft.customer.id;
+  if (draft.couponCode?.trim()) body.coupon_code = draft.couponCode.trim().toUpperCase();
   const billDiscount = toDiscountIn(draft.billDiscount);
   if (billDiscount) body.bill_discount = billDiscount;
   return body;
@@ -434,6 +438,7 @@ export function toSaleCreateBody(
     lines: toSaleLines(draft.lines),
   };
   if (draft.customer) body.customer_id = draft.customer.id;
+  if (draft.couponCode?.trim()) body.coupon_code = draft.couponCode.trim().toUpperCase();
   const billDiscount = toDiscountIn(draft.billDiscount);
   if (billDiscount) body.bill_discount = billDiscount;
   const buyer = toBuyerIn(draft.buyer);
@@ -451,6 +456,7 @@ export function toSaleUpdateBody(draft: PosDraft, approvalId?: string | null): S
     note: draft.note.trim(),
   };
   if (draft.customer) body.customer_id = draft.customer.id;
+  if (draft.couponCode?.trim()) body.coupon_code = draft.couponCode.trim().toUpperCase();
   if (approvalId) body.approval_id = approvalId;
   return body;
 }
