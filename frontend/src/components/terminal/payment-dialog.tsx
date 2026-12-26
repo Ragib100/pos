@@ -40,6 +40,7 @@ import {
   maxRedeemablePoints,
   type GiftCardLookup,
 } from "@/lib/terminal/customers";
+import { couponReasonKey } from "@/lib/terminal/offers";
 import {
   addMoney,
   compareMoney,
@@ -263,12 +264,17 @@ export function PaymentDialog({
   };
 
   const errorMessage = () => {
-    if (!complete.isError || isApprovalCancelled(complete.error)) return null;
-    if (isApiError(complete.error, "SHIFT_REQUIRED")) return t("errorShiftRequired");
-    if (isApiError(complete.error, "OUT_OF_STOCK")) return t("errorOutOfStock");
-    if (isApiError(complete.error, "PAYMENT_NOT_COMPLETE")) return t("errorPaymentIncomplete");
-    if (isApiError(complete.error, "CONFLICT")) return t("errorSaleConflict");
-    if (isApiError(complete.error, "CREDIT_LIMIT_EXCEEDED")) return t("errorCreditLimit");
+    const err: unknown = complete.error;
+    if (!complete.isError || isApprovalCancelled(err) || !isApiError(err)) return null;
+    if (err.code === "SHIFT_REQUIRED") return t("errorShiftRequired");
+    if (err.code === "OUT_OF_STOCK") return t("errorOutOfStock");
+    if (err.code === "PAYMENT_NOT_COMPLETE") return t("errorPaymentIncomplete");
+    if (err.code === "CONFLICT") return t("errorSaleConflict");
+    if (err.code === "CREDIT_LIMIT_EXCEEDED") return t("errorCreditLimit");
+    if (err.code === "COUPON_INVALID") {
+      const code = typeof err.details?.reason_code === "string" ? err.details.reason_code : null;
+      return t(couponReasonKey(code));
+    }
     return null;
   };
   const mappedError = errorMessage();
