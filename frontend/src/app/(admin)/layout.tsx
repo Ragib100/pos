@@ -6,6 +6,7 @@ import { AppHeader, AppToolbar } from "@/components/shell/app-header";
 import { LanguageToggle } from "@/components/shell/language-toggle";
 import { MainNav } from "@/components/shell/main-nav";
 import { adminNav } from "@/components/shell/nav-config";
+import { NotificationBell } from "@/components/shell/notification-bell";
 import { ContextSummary, PosLink, UserControls } from "@/components/shell/session-bar";
 import { ShortcutHelp } from "@/components/shared/shortcut-help";
 
@@ -22,6 +23,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
             action={<PosLink />}
           />
           <AppToolbar context={<ContextSummary />}>
+            <NotificationBell size="sm" />
             <ShortcutHelp />
             <LanguageToggle />
             <UserControls />
