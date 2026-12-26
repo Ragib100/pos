@@ -19,6 +19,7 @@ import {
   Trash2Icon,
   UserIcon,
   UsersIcon,
+  WalletIcon,
   XIcon,
 } from "lucide-react";
 import Link from "next/link";
@@ -504,6 +505,14 @@ export function PosSaleScreen() {
               <Link href="/pos/receive">
                 <PackagePlusIcon className="size-4" />
                 {t("receiveLink")}
+              </Link>
+            </Button>
+          ) : null}
+          {can(me, "expense.manage") ? (
+            <Button asChild variant="outline" size="sm">
+              <Link href="/pos/expenses">
+                <WalletIcon className="size-4" />
+                {t("expensesLink")}
               </Link>
             </Button>
           ) : null}
