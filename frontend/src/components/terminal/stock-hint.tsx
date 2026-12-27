@@ -3,7 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { AlertTriangleIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useId } from "react";
+import { useEffect, useId, useRef } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -33,15 +33,18 @@ export function useStockLookup(variantId: string | null) {
 }
 
 /**
- * Stock and batch hint (PG-40, F1-03): stock on hand here, the batch to sell from (first
- * expiring by default) and a warning when the quantity is more than the stock.
+ * Stock and batch hint (PG-40, F1-03 / F1-13): stock on hand here, and when
+ * `batchExpiryEnabled` (`enabled_modules.batch_expiry`) is on, the batch to sell from
+ * (first-expiring by default), expiry badges, and warnings.
  */
 export function StockHint({
   item,
   unitId,
   quantity,
   batchId,
+  batchExpiryEnabled = true,
   onBatchChange,
+  onDefaultBatchResolved,
 }: {
   item: LookupItem;
   unitId: string;
@@ -49,19 +52,34 @@ export function StockHint({
   quantity: string | null;
   /** Chosen batch; empty or undefined means the default (first expiring). */
   batchId?: string;
+  /** Gates batch choice and expiry warnings on `enabled_modules.batch_expiry` (PAGES.md section 18). */
+  batchExpiryEnabled?: boolean;
   onBatchChange?: (batchId: string) => void;
+  /** Called once when the default FEFO batch is resolved for an unbound cart line. */
+  onDefaultBatchResolved?: (batchId: string) => void;
 }) {
   const t = useTranslations("stockHint");
   const format = useNumberFormat();
   const selectId = useId();
   const lookup = useStockLookup(item.variant_id);
-  const batches = hintBatches(lookup.data);
-  const suggested = defaultBatch(batches);
-  const chosen =
-    batches.find((b) => b.batch_id === batchId) ?? (item.track_batches ? suggested : null);
+  const showBatches = batchExpiryEnabled && item.track_batches;
+  const batches = showBatches ? hintBatches(lookup.data) : [];
+  const suggested = showBatches ? defaultBatch(batches) : null;
+  const chosen = showBatches ? (batches.find((b) => b.batch_id === batchId) ?? suggested) : null;
   const onHand = lookup.data?.quantity_on_hand ?? item.stock_on_hand;
   const warning = stockWarning(item, onHand, toBaseQuantity(item, unitId, quantity), chosen);
   const unit = item.unit.code;
+
+  const onDefaultRef = useRef(onDefaultBatchResolved);
+  useEffect(() => {
+    onDefaultRef.current = onDefaultBatchResolved;
+  }, [onDefaultBatchResolved]);
+
+  useEffect(() => {
+    if (showBatches && !batchId && suggested?.batch_id) {
+      onDefaultRef.current?.(suggested.batch_id);
+    }
+  }, [showBatches, batchId, suggested?.batch_id]);
 
   if (item.stock_on_hand === null && !lookup.data) {
     return <p className="text-sm text-muted-foreground">{t("notTracked")}</p>;
@@ -79,7 +97,7 @@ export function StockHint({
         ) : null}
       </div>
 
-      {item.track_batches && batches.length > 0 ? (
+      {showBatches && batches.length > 0 ? (
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2 text-sm">
             <label htmlFor={selectId} className="text-muted-foreground">

@@ -13,6 +13,8 @@ import {
 } from "@/components/ui/dialog";
 import { displayName, variantLabel, type LookupItem } from "@/lib/catalog/lookup";
 import { useNumberFormat } from "@/lib/number-format";
+import { useMe } from "@/lib/session/me";
+import { counterModules } from "@/lib/session/modules";
 
 import { StockHint } from "./stock-hint";
 
@@ -25,6 +27,8 @@ export function StockCheckDialog({ onClose }: { onClose: () => void }) {
   const common = useTranslations("common");
   const locale = useLocale();
   const format = useNumberFormat();
+  const { data: me } = useMe();
+  const modules = counterModules(me?.context?.shop.enabled_modules);
   const [item, setItem] = useState<LookupItem | null>(null);
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
@@ -33,7 +37,11 @@ export function StockCheckDialog({ onClose }: { onClose: () => void }) {
           <DialogTitle>{t("checkTitle")}</DialogTitle>
           <DialogDescription>{t("checkHint")}</DialogDescription>
         </DialogHeader>
-        <ProductLookup autoFocus onPick={({ item: picked }) => setItem(picked)} />
+        <ProductLookup
+          autoFocus
+          variantsEnabled={modules.variants}
+          onPick={({ item: picked }) => setItem(picked)}
+        />
         {item ? (
           <div className="space-y-3 rounded-lg border p-3" data-testid="stock-check-result">
             <div>
@@ -50,7 +58,13 @@ export function StockCheckDialog({ onClose }: { onClose: () => void }) {
                 </span>
               </div>
             </div>
-            <StockHint key={item.variant_id} item={item} unitId={item.unit.id} quantity="0" />
+            <StockHint
+              key={item.variant_id}
+              item={item}
+              unitId={item.unit.id}
+              quantity="0"
+              batchExpiryEnabled={modules.batchExpiry}
+            />
           </div>
         ) : null}
       </DialogContent>

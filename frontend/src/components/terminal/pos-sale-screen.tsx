@@ -61,6 +61,7 @@ import {
 } from "@/lib/hardware/print-client";
 import { useNumberFormat } from "@/lib/number-format";
 import { can, meQueryKey, useMe } from "@/lib/session/me";
+import { counterModules } from "@/lib/session/modules";
 import { formatShortcut } from "@/lib/shortcuts/keys";
 import { useShortcut } from "@/lib/shortcuts/shortcut-provider";
 import {
@@ -129,7 +130,8 @@ export function PosSaleScreen() {
   const maxDiscountPercent = me?.context?.role.max_discount_percent;
   const allowPriceOverride = can(me, "sale.price_override");
   const enabledModules = me?.context?.shop.enabled_modules;
-  const loyaltyOn = enabledModules?.loyalty === true;
+  const modules = counterModules(enabledModules);
+  const loyaltyOn = modules.loyalty;
 
   const draftKey = `sale:${shopId}:${registerId}`;
   const [draft, setDraft, { ready: draftReady, clear: clearDraft }] = useDraft<PosDraft>(
@@ -267,7 +269,7 @@ export function PosSaleScreen() {
     (picked: PickedVariant) => {
       if (!draftReady) return;
       setStatusMessage(null);
-      if (picked.item.is_weighted && picked.quantity === null) {
+      if (modules.weighted && picked.item.is_weighted && picked.quantity === null) {
         setPendingWeighted(picked);
         return;
       }
@@ -275,7 +277,7 @@ export function PosSaleScreen() {
       setDraft(result.draft);
       setSelectedLineId(result.selectedLineId);
     },
-    [draft, draftReady, setDraft],
+    [draft, draftReady, modules.weighted, setDraft],
   );
 
   const handleWeightedConfirm = (weight: string) => {
@@ -446,6 +448,7 @@ export function PosSaleScreen() {
           focusKey="F3"
           autoFocus
           size="touch"
+          variantsEnabled={modules.variants}
         />
         <Button type="button" variant="outline" className="h-14" onClick={() => setChecking(true)}>
           {t("checkStock")}
@@ -762,7 +765,11 @@ export function PosSaleScreen() {
                           unitId={line.unitId}
                           quantity={line.quantity}
                           batchId={line.batchId}
+                          batchExpiryEnabled={modules.batchExpiry}
                           onBatchChange={(batchId) =>
+                            setDraft((prev) => updateCartLine(prev, line.lineId, { batchId }))
+                          }
+                          onDefaultBatchResolved={(batchId) =>
                             setDraft((prev) => updateCartLine(prev, line.lineId, { batchId }))
                           }
                         />

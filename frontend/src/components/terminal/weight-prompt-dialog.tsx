@@ -16,10 +16,16 @@ import {
 } from "@/components/ui/dialog";
 import { displayName, type LookupItem } from "@/lib/catalog/lookup";
 import { QUANTITY_PLACES } from "@/lib/decimal";
+import { useNumberFormat } from "@/lib/number-format";
 import { useShortcut } from "@/lib/shortcuts/shortcut-provider";
-import { isPositiveDecimal } from "@/lib/terminal/pos-cart";
+import { isPositiveDecimal, multiplyPriceQuantity } from "@/lib/terminal/pos-cart";
 
-/** Prompts for weight when a weighted item is picked without a scale label (PG-40). */
+const QUICK_WEIGHTS = ["0.25", "0.5", "1", "2"] as const;
+
+/**
+ * Prompts for weight when a weighted item is picked without a scale label (PG-40, F1-13).
+ * Shows unit price, quick touch weight chips, and an exact-decimal live line total.
+ */
 export function WeightPromptDialog({
   item,
   unitCode,
@@ -34,6 +40,7 @@ export function WeightPromptDialog({
   const t = useTranslations("posSale");
   const common = useTranslations("common");
   const locale = useLocale();
+  const format = useNumberFormat();
   const [weight, setWeight] = useState<string | null>(null);
   const [tried, setTried] = useState(false);
 
@@ -41,14 +48,15 @@ export function WeightPromptDialog({
 
   const valid = isPositiveDecimal(weight, QUANTITY_PLACES);
   const error = tried && !valid ? t("weightPositive") : undefined;
+  const estimatedTotal = valid && weight ? multiplyPriceQuantity(item.price, weight) : null;
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent closeLabel={common("close")} className="sm:max-w-sm">
+      <DialogContent closeLabel={common("close")} className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>{t("weightPromptTitle")}</DialogTitle>
           <DialogDescription>
-            {displayName(item, locale)} ({unitCode})
+            {displayName(item, locale)} · {format.money(item.price)} / {unitCode}
           </DialogDescription>
         </DialogHeader>
         <form
@@ -60,7 +68,12 @@ export function WeightPromptDialog({
             if (valid && weight) onConfirm(weight);
           }}
         >
-          <Field label={t("weightLabel", { unit: unitCode })} required error={error}>
+          <Field
+            label={t("weightLabel", { unit: unitCode })}
+            description={t("weightScaleHint")}
+            required
+            error={error}
+          >
             {(props) => (
               <QuantityInput
                 {...props}
@@ -71,6 +84,34 @@ export function WeightPromptDialog({
               />
             )}
           </Field>
+
+          <div className="flex flex-wrap gap-2" data-testid="quick-weights">
+            {QUICK_WEIGHTS.map((preset) => (
+              <Button
+                key={preset}
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setWeight(preset);
+                  setTried(false);
+                }}
+              >
+                {format.quantity(preset)} {unitCode}
+              </Button>
+            ))}
+          </div>
+
+          {estimatedTotal ? (
+            <div
+              className="flex items-center justify-between rounded-lg border border-border bg-secondary/40 px-3 py-2 text-sm"
+              data-testid="weight-estimated-total"
+            >
+              <span className="text-muted-foreground">{t("weightEstimatedTotal")}</span>
+              <span className="tabular font-bold">{format.money(estimatedTotal)}</span>
+            </div>
+          ) : null}
+
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>
               {common("cancel")}

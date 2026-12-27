@@ -93,6 +93,44 @@ export function variantLabel(item: LookupItem): string {
     .join(" / ");
 }
 
+export type VariantOptionDimension = { name: string; values: string[] };
+
+/**
+ * Extracts ordered option dimensions (e.g. `size: ["S", "M", "L"]`, `colour: ["Red", "Blue"]`)
+ * from a product's variants so the counter variant picker can filter by size/colour or any
+ * custom option keys without shop-type hardcoding (D-007, PG-40).
+ */
+export function extractVariantOptions(variants: readonly LookupItem[]): VariantOptionDimension[] {
+  const map = new Map<string, Set<string>>();
+  for (const variant of variants) {
+    for (const [key, raw] of Object.entries(variant.option_values ?? {})) {
+      const value = typeof raw === "string" ? raw.trim() : "";
+      if (!value) continue;
+      let set = map.get(key);
+      if (!set) {
+        set = new Set<string>();
+        map.set(key, set);
+      }
+      set.add(value);
+    }
+  }
+  return [...map.entries()]
+    .map(([name, values]) => ({ name, values: [...values] }))
+    .filter((dim) => dim.values.length > 0);
+}
+
+/** Filters variants by selected option values (e.g. `{ size: "M", colour: "Blue" }`). */
+export function filterVariantsByOptions(
+  variants: readonly LookupItem[],
+  selected: Record<string, string>,
+): LookupItem[] {
+  const entries = Object.entries(selected).filter(([, value]) => Boolean(value));
+  if (entries.length === 0) return [...variants];
+  return variants.filter((variant) =>
+    entries.every(([key, value]) => (variant.option_values?.[key] ?? "").trim() === value),
+  );
+}
+
 /** Name in the interface language, falling back to the English name. */
 export function displayName(item: LookupItem, locale: string): string {
   return locale === "bn" && item.name_bn ? item.name_bn : item.name;
