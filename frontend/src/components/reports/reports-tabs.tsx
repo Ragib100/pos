@@ -10,9 +10,25 @@ import { cn } from "@/lib/utils";
 
 type ReportTabKey = keyof Messages["reports"];
 
-export const REPORT_TABS: { key: ReportTabKey; href: string; anyOf: readonly string[] }[] = [
+export const REPORT_TABS: {
+  key: ReportTabKey;
+  href: string;
+  anyOf: readonly string[];
+  extraAnyOf?: readonly string[];
+}[] = [
   { key: "tabSales", href: "/admin/reports/sales", anyOf: ["report.sales"] },
+  { key: "tabSalesBreakdown", href: "/admin/reports/sales-breakdown", anyOf: ["report.sales"] },
+  { key: "tabTopProducts", href: "/admin/reports/top-products", anyOf: ["report.sales"] },
+  { key: "tabProfitLoss", href: "/admin/reports/profit-loss", anyOf: ["report.profit"] },
+  {
+    key: "tabDues",
+    href: "/admin/reports/dues",
+    anyOf: ["report.sales"],
+    extraAnyOf: ["customer.view", "supplier.manage"],
+  },
+  { key: "tabVat", href: "/admin/reports/vat", anyOf: ["report.vat"] },
   { key: "tabStock", href: "/admin/reports/stock", anyOf: ["report.stock", "stock.view"] },
+  { key: "tabExpiry", href: "/admin/reports/expiry", anyOf: ["report.stock"] },
 ];
 
 export function ReportsTabs() {
@@ -23,9 +39,13 @@ export function ReportsTabs() {
   return (
     <nav
       aria-label={t("sectionLabel")}
-      className="mb-5 flex gap-1 overflow-x-auto border-b border-border"
+      className="mb-5 flex gap-1 overflow-x-auto border-b border-border print:hidden"
     >
-      {REPORT_TABS.filter((tab) => tab.anyOf.some((perm) => can(me, perm))).map((tab) => {
+      {REPORT_TABS.filter(
+        (tab) =>
+          tab.anyOf.some((perm) => can(me, perm)) &&
+          (!tab.extraAnyOf || tab.extraAnyOf.some((perm) => can(me, perm))),
+      ).map((tab) => {
         const active = isActivePath(pathname, tab.href);
         return (
           <Link

@@ -36,7 +36,12 @@ export const adminNav: NavItem[] = [
     anyOf: ["purchase.manage", "purchase.receive", "supplier.manage"],
   },
   { key: "promotions", href: "/admin/promotions", permission: "promotion.manage" },
-  { key: "reports", href: "/admin/reports/sales", permission: "report.sales" },
+  { key: "expenses", href: "/admin/expenses", permission: "expense.manage" },
+  {
+    key: "reports",
+    href: "/admin/reports/sales",
+    anyOf: ["report.sales", "report.stock", "report.profit", "report.vat"],
+  },
   { key: "settings", href: "/admin/settings", anyOf: SHOP_ADMIN_PERMISSIONS },
 ];
 
