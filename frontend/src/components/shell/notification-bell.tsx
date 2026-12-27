@@ -2,6 +2,7 @@
 
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { BellIcon, CheckCheckIcon, ExternalLinkIcon } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useFormatter, useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
@@ -304,6 +305,12 @@ export function NotificationBell({ size = "sm" }: { size?: ButtonProps["size"] }
                 </Button>
               </div>
             ) : null}
+
+            <div className="flex justify-end border-t border-border pt-3">
+              <Button asChild variant="ghost" size="sm" onClick={() => setOpen(false)}>
+                <Link href="/admin/notifications">{t("viewAllAlerts")}</Link>
+              </Button>
+            </div>
           </div>
         </DialogContent>
       </Dialog>

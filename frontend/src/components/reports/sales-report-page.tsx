@@ -6,6 +6,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { useMemo } from "react";
 
 import { useBranches } from "@/components/admin/branches-page";
+import { ReportActions } from "@/components/reports/report-actions";
 import { ReportsTabs } from "@/components/reports/reports-tabs";
 import { ErrorAlert } from "@/components/shared/error-state";
 import { Field } from "@/components/shared/field";
@@ -82,7 +83,11 @@ export function SalesReportPage() {
     <div className="space-y-5">
       <div>
         <ReportsTabs />
-        <PageHeader title={t("salesReportTitle")} description={t("salesReportSubtitle")} />
+        <PageHeader
+          title={t("salesReportTitle")}
+          description={t("salesReportSubtitle")}
+          actions={<ReportActions name="sales" params={query} />}
+        />
       </div>
 
       {/* Filters */}

@@ -3,7 +3,9 @@ import { addMoney, isPositiveDecimal } from "@/lib/terminal/pos-cart";
 import type { components } from "@contracts/schema";
 
 export type ExpenseCategoryOut = components["schemas"]["ExpenseCategoryOut"];
+export type ExpenseCategoryIn = components["schemas"]["ExpenseCategoryIn"];
 export type ExpenseIn = components["schemas"]["ExpenseIn"];
+export type PatchedExpensePatch = components["schemas"]["PatchedExpensePatch"];
 export type ExpenseOut = components["schemas"]["ExpenseOut"];
 export type ExpenseOutCursorPage = components["schemas"]["ExpenseOutCursorPage"];
 export type PaymentMethodOut = components["schemas"]["PaymentMethodOut"];
@@ -11,6 +13,7 @@ export type PaymentMethodOut = components["schemas"]["PaymentMethodOut"];
 export const expenseKeys = {
   all: ["expenses"] as const,
   categories: ["expense-categories"] as const,
+  detail: (id: string) => ["expenses", "detail", id] as const,
   list: (filters?: Record<string, string | undefined>) =>
     ["expenses", "list", filters ?? {}] as const,
 };
@@ -29,6 +32,15 @@ export function findCashMethod(methods: readonly PaymentMethodOut[]): PaymentMet
     methods.find((method) => method.is_active && method.code.trim().toLowerCase() === "cash") ??
     null
   );
+}
+
+/** Finds the payment method matching a stored method code (case-insensitive). */
+export function findMethodByCode(
+  methods: readonly PaymentMethodOut[],
+  code: string,
+): PaymentMethodOut | null {
+  const normalized = code.trim().toLowerCase();
+  return methods.find((method) => method.code.trim().toLowerCase() === normalized) ?? null;
 }
 
 export type DrawerExpenseErrors = {
@@ -80,6 +92,73 @@ export function toDrawerExpenseBody(input: {
     payment_method_id: input.paymentMethodId,
     from_drawer: true,
     ...(note ? { note } : {}),
+  };
+}
+
+export type ExpenseListFilters = {
+  branch_id?: string;
+  expense_category_id?: string;
+  date_from?: string;
+  date_to?: string;
+};
+
+/** Maps PG-67 URL filters to `expenses.list` query parameters. */
+export function expenseListQuery(
+  filters: Record<"branch_id" | "expense_category_id" | "date_from" | "date_to", string>,
+): ExpenseListFilters {
+  return {
+    branch_id: filters.branch_id || undefined,
+    expense_category_id: filters.expense_category_id || undefined,
+    date_from: filters.date_from || undefined,
+    date_to: filters.date_to || undefined,
+  };
+}
+
+export type AdminExpenseErrors = {
+  branch?: "branchRequired";
+  category?: "categoryRequired";
+  amount?: "amountPositive";
+  date?: "dateRequired";
+  paymentMethod?: "paymentMethodRequired";
+};
+
+/** Validates inputs for the PG-67 create/edit expense dialog. */
+export function validateAdminExpense(input: {
+  branchId: string;
+  categoryId: string;
+  amount: string | null;
+  expenseDate: string;
+  paymentMethodId: string;
+}): AdminExpenseErrors {
+  const errors: AdminExpenseErrors = {};
+  if (!input.branchId) errors.branch = "branchRequired";
+  if (!input.categoryId) errors.category = "categoryRequired";
+  if (!input.amount || !isPositiveDecimal(input.amount, MONEY_PLACES)) {
+    errors.amount = "amountPositive";
+  }
+  if (!input.expenseDate) errors.date = "dateRequired";
+  if (!input.paymentMethodId) errors.paymentMethod = "paymentMethodRequired";
+  return errors;
+}
+
+/** Builds an `ExpenseIn` body for PG-67 back-office create/update. */
+export function toAdminExpenseBody(input: {
+  branchId: string;
+  categoryId: string;
+  amount: string;
+  expenseDate: string;
+  paymentMethodId: string;
+  fromDrawer: boolean;
+  note: string;
+}): ExpenseIn {
+  return {
+    branch_id: input.branchId,
+    expense_category_id: input.categoryId,
+    amount: input.amount,
+    expense_date: input.expenseDate,
+    payment_method_id: input.paymentMethodId,
+    from_drawer: input.fromDrawer,
+    note: input.note.trim(),
   };
 }
 
