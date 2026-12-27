@@ -20,6 +20,8 @@ import { isApiError } from "@/lib/api/errors";
 import {
   displayName,
   exactSkuMatch,
+  extractVariantOptions,
+  filterVariantsByOptions,
   groupByProduct,
   lookupBarcode,
   lookupKeys,
@@ -54,17 +56,22 @@ export type ProductLookupProps = {
   autoFocus?: boolean;
   /** Touch sizes on the terminal (D-023). */
   size?: "default" | "touch";
+  /** Enables the multi-variant picker when `enabled_modules.variants` is on (PAGES.md section 18). */
+  variantsEnabled?: boolean;
   className?: string;
 };
 
 /**
- * Search and scan box (PG-40) and product picker (PAGES.md section 19), F1-02.
+ * Search and scan box (PG-40) and product picker (PAGES.md section 19), F1-02 / F1-13.
  *
  * Keyboard first:
  * - typing searches by name or SKU after a short pause; ↑ ↓ move, Enter picks;
- * - Enter on a code (a scanner ends with Enter) looks the barcode up first and picks the match at
- *   once, including weighing-scale labels with their weight (D-046), then falls back to an exact SKU;
- * - a product with several variants opens the variant picker (Enter or →); ← or Esc goes back;
+ * - Enter on a code (a scanner ends with Enter) looks the barcode up first and picks a single
+ *   match at once (including weighing-scale labels with their weight, D-046); when `variantsEnabled`
+ *   and a barcode matches several variants, opens the variant picker directly; otherwise falls back
+ *   to an exact SKU;
+ * - a product with several variants opens the variant picker (Enter or →) with option filter chips
+ *   derived from `option_values` (e.g. size, colour); ← or Esc goes back;
  * - Esc clears the box; `focusKey` brings the cursor back from anywhere.
  */
 export function ProductLookup({
@@ -73,6 +80,7 @@ export function ProductLookup({
   focusKey,
   autoFocus,
   size = "default",
+  variantsEnabled = true,
   className,
 }: ProductLookupProps) {
   const t = useTranslations("lookup");
@@ -90,6 +98,12 @@ export function ProductLookup({
    */
   const [cursor, setCursor] = useState({ key: "", index: -1, navigated: false });
   const [openProductId, setOpenProductId] = useState<string | null>(null);
+  /** Multi-variant barcode matches open the variant picker directly (PAGES.md section 18). */
+  const [barcodePicker, setBarcodePicker] = useState<{
+    code: string;
+    variants: LookupItem[];
+  } | null>(null);
+  const [selectedOptions, setSelectedOptions] = useState<Record<string, string>>({});
   const [notFound, setNotFound] = useState<string | null>(null);
   const [scanning, setScanning] = useState(0);
   const [scanError, setScanError] = useState(false);
@@ -119,16 +133,37 @@ export function ProductLookup({
   const current = query === typed && query.length >= MIN_SEARCH_LENGTH;
   const results = useMemo(() => (current ? (search.data ?? []) : []), [current, search.data]);
   const groups = useMemo(() => groupByProduct(results), [results]);
-  const openGroup = groups.find((group) => group.productId === openProductId);
-  const rows: Row[] = openGroup
-    ? openGroup.variants.map((item) => ({ kind: "variant", item }))
-    : groups.map((group) =>
-        group.variants.length === 1
-          ? { kind: "variant", item: group.variants[0] }
-          : { kind: "group", group },
-      );
+  const openGroup = variantsEnabled
+    ? groups.find((group) => group.productId === openProductId)
+    : undefined;
 
-  const listKey = `${current ? query : ""}|${openProductId ?? ""}|${search.dataUpdatedAt}`;
+  const pickerVariants = barcodePicker?.variants ?? openGroup?.variants ?? null;
+  const optionDimensions = useMemo(
+    () =>
+      pickerVariants && pickerVariants.length > 1 ? extractVariantOptions(pickerVariants) : [],
+    [pickerVariants],
+  );
+  const filteredPickerVariants = useMemo(
+    () => (pickerVariants ? filterVariantsByOptions(pickerVariants, selectedOptions) : null),
+    [pickerVariants, selectedOptions],
+  );
+
+  const inVariantPicker = Boolean(pickerVariants);
+  const rows: Row[] = filteredPickerVariants
+    ? filteredPickerVariants.map((item) => ({ kind: "variant", item }))
+    : variantsEnabled
+      ? groups.map((group) =>
+          group.variants.length === 1
+            ? { kind: "variant", item: group.variants[0] }
+            : { kind: "group", group },
+        )
+      : results.map((item) => ({ kind: "variant", item }));
+
+  const optionKey = Object.entries(selectedOptions)
+    .filter(([, value]) => Boolean(value))
+    .map(([k, v]) => `${k}=${v}`)
+    .join("&");
+  const listKey = `${barcodePicker?.code ?? (current ? query : "")}|${openProductId ?? ""}|${optionKey}|${search.dataUpdatedAt}`;
   const fresh = cursor.key === listKey;
   const highlight = fresh ? cursor.index : rows.length > 0 ? 0 : -1;
   const navigated = fresh && cursor.navigated;
@@ -146,13 +181,19 @@ export function ProductLookup({
     allowInInputs: true,
   });
 
+  const closeVariantPicker = useCallback(() => {
+    setOpenProductId(null);
+    setBarcodePicker(null);
+    setSelectedOptions({});
+  }, []);
+
   const reset = useCallback(() => {
     updateText("");
     setQuery("");
-    setOpenProductId(null);
+    closeVariantPicker();
     setNotFound(null);
     setScanError(false);
-  }, [updateText]);
+  }, [updateText, closeVariantPicker]);
 
   const pick = useCallback(
     (picked: PickedVariant, typedWhenAsked?: string) => {
@@ -168,10 +209,16 @@ export function ProductLookup({
 
   const choose = useCallback(
     (row: Row) => {
-      if (row.kind === "group") setOpenProductId(row.group.productId);
-      else pick(pickFromSearch(row.item));
+      if (row.kind === "group") {
+        setSelectedOptions({});
+        setOpenProductId(row.group.productId);
+      } else if (barcodePicker) {
+        pick(pickFromBarcode(row.item), barcodePicker.code);
+      } else {
+        pick(pickFromSearch(row.item));
+      }
     },
-    [pick],
+    [pick, barcodePicker],
   );
 
   async function submitCode(code: string) {
@@ -184,7 +231,16 @@ export function ProductLookup({
         queryFn: () => lookupBarcode(code, customerId),
         staleTime: 0,
       });
-      if (byBarcode.length > 0) return pick(pickFromBarcode(byBarcode[0]), code);
+      if (byBarcode.length === 1 || (byBarcode.length > 1 && !variantsEnabled)) {
+        return pick(pickFromBarcode(byBarcode[0]), code);
+      }
+      if (byBarcode.length > 1 && variantsEnabled) {
+        if (normalizeInput(textRef.current) !== code) return;
+        setSelectedOptions({});
+        setOpenProductId(null);
+        setBarcodePicker({ code, variants: byBarcode });
+        return;
+      }
 
       const byText = await queryClient.fetchQuery({
         queryKey: lookupKeys.search(code, customerId),
@@ -224,27 +280,28 @@ export function ProductLookup({
         const row = rows[highlight];
         if (row?.kind === "group" && navigated) {
           event.preventDefault();
+          setSelectedOptions({});
           setOpenProductId(row.group.productId);
         }
         return;
       }
       case "ArrowLeft": {
-        if (openProductId) {
+        if (inVariantPicker) {
           event.preventDefault();
-          setOpenProductId(null);
+          closeVariantPicker();
         }
         return;
       }
       case "Escape": {
         event.preventDefault();
-        if (openProductId) setOpenProductId(null);
+        if (inVariantPicker) closeVariantPicker();
         else reset();
         return;
       }
       case "Enter": {
         event.preventDefault();
         const row = rows[highlight];
-        if (row && (navigated || openProductId || !looksLikeCode(typed))) return choose(row);
+        if (row && (navigated || inVariantPicker || !looksLikeCode(typed))) return choose(row);
         if (looksLikeCode(typed)) return void submitCode(typed);
         if (typed.length >= MIN_SEARCH_LENGTH) setQuery(typed);
         return;
@@ -253,10 +310,15 @@ export function ProductLookup({
   }
 
   const touch = size === "touch";
-  const showList = rows.length > 0;
+  const showList = rows.length > 0 || inVariantPicker;
   const searching = search.isFetching && query === typed && query.length >= MIN_SEARCH_LENGTH;
   const noResults =
-    current && search.isSuccess && results.length === 0 && !looksLikeCode(typed) && !notFound;
+    !inVariantPicker &&
+    current &&
+    search.isSuccess &&
+    results.length === 0 &&
+    !looksLikeCode(typed) &&
+    !notFound;
   const activeId = highlight >= 0 ? `${listId}-${highlight}` : undefined;
 
   return (
@@ -282,7 +344,7 @@ export function ProductLookup({
           placeholder={t("placeholder")}
           onChange={(event) => {
             updateText(event.target.value);
-            setOpenProductId(null);
+            closeVariantPicker();
             setNotFound(null);
             setScanError(false);
           }}
@@ -316,58 +378,109 @@ export function ProductLookup({
       ) : null}
 
       {showList ? (
-        <div className="mt-2 overflow-hidden rounded-lg border bg-card shadow-sm">
-          {openGroup ? (
-            <div className="flex items-center gap-2 border-b bg-muted/50 px-3 py-2 text-sm">
-              <button
-                type="button"
-                className="inline-flex items-center gap-1 text-muted-foreground hover:text-foreground"
-                onClick={() => {
-                  setOpenProductId(null);
-                  inputRef.current?.focus();
-                }}
-              >
-                <ChevronLeft aria-hidden className="size-4" />
-                {t("back")}
-              </button>
-              <span className="font-medium">
-                {t("chooseVariant", { name: displayName(openGroup.variants[0], locale) })}
-              </span>
+        <div
+          className="mt-2 overflow-hidden rounded-lg border bg-card shadow-sm"
+          data-testid={inVariantPicker ? "variant-picker" : undefined}
+        >
+          {pickerVariants ? (
+            <div className="space-y-2 border-b bg-muted/50 px-3 py-2 text-sm">
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  className="inline-flex items-center gap-1 text-muted-foreground hover:text-foreground"
+                  onClick={() => {
+                    closeVariantPicker();
+                    inputRef.current?.focus();
+                  }}
+                >
+                  <ChevronLeft aria-hidden className="size-4" />
+                  {t("back")}
+                </button>
+                <span className="font-medium">
+                  {t("chooseVariant", { name: displayName(pickerVariants[0], locale) })}
+                </span>
+              </div>
+
+              {optionDimensions.length > 0 ? (
+                <div className="space-y-1.5" data-testid="variant-option-filters">
+                  {optionDimensions.map((dim) => (
+                    <div key={dim.name} className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-xs font-medium text-muted-foreground capitalize">
+                        {dim.name}:
+                      </span>
+                      {dim.values.map((val) => {
+                        const active = selectedOptions[dim.name] === val;
+                        return (
+                          <button
+                            key={val}
+                            type="button"
+                            aria-pressed={active}
+                            data-testid="variant-option-chip"
+                            onMouseDown={(event) => event.preventDefault()}
+                            onClick={() =>
+                              setSelectedOptions((prev) => ({
+                                ...prev,
+                                [dim.name]: prev[dim.name] === val ? "" : val,
+                              }))
+                            }
+                            className={cn(
+                              "rounded-md border px-2.5 py-1 text-xs font-semibold transition-colors",
+                              touch && "min-h-9 px-3 text-sm",
+                              active
+                                ? "border-primary bg-primary text-primary-foreground"
+                                : "border-border bg-card text-foreground hover:bg-secondary",
+                            )}
+                          >
+                            {val}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ))}
+                </div>
+              ) : null}
             </div>
           ) : null}
+
           <ul
             id={listId}
             role="listbox"
             aria-label={t("results")}
             className="max-h-96 overflow-y-auto"
           >
-            {rows.map((row, index) => (
-              <li
-                key={row.kind === "group" ? row.group.productId : row.item.variant_id}
-                id={`${listId}-${index}`}
-                role="option"
-                aria-selected={index === highlight}
-                className={cn(
-                  "flex cursor-pointer items-center gap-3 border-b px-3 last:border-b-0",
-                  touch ? "py-3" : "py-2",
-                  index === highlight ? "bg-primary/10" : "hover:bg-muted/60",
-                )}
-                onMouseEnter={() => setHighlight(index, false)}
-                onMouseDown={(event) => event.preventDefault()}
-                onClick={() => choose(row)}
-              >
-                {row.kind === "group" ? (
-                  <GroupRow group={row.group} locale={locale} />
-                ) : (
-                  <VariantRow
-                    item={row.item}
-                    locale={locale}
-                    format={format}
-                    inGroup={Boolean(openGroup)}
-                  />
-                )}
+            {rows.length === 0 ? (
+              <li className="px-3 py-4 text-center text-sm text-muted-foreground">
+                {t("noVariantMatch")}
               </li>
-            ))}
+            ) : (
+              rows.map((row, index) => (
+                <li
+                  key={row.kind === "group" ? row.group.productId : row.item.variant_id}
+                  id={`${listId}-${index}`}
+                  role="option"
+                  aria-selected={index === highlight}
+                  className={cn(
+                    "flex cursor-pointer items-center gap-3 border-b px-3 last:border-b-0",
+                    touch ? "py-3" : "py-2",
+                    index === highlight ? "bg-primary/10" : "hover:bg-muted/60",
+                  )}
+                  onMouseEnter={() => setHighlight(index, false)}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => choose(row)}
+                >
+                  {row.kind === "group" ? (
+                    <GroupRow group={row.group} locale={locale} />
+                  ) : (
+                    <VariantRow
+                      item={row.item}
+                      locale={locale}
+                      format={format}
+                      inGroup={inVariantPicker}
+                    />
+                  )}
+                </li>
+              ))
+            )}
           </ul>
           <p className="border-t bg-muted/30 px-3 py-1.5 text-xs text-muted-foreground">
             {t("keys")}

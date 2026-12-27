@@ -12,6 +12,7 @@ import {
   draftFromHeldSale,
   emptyPosDraft,
   lineUnits,
+  multiplyPriceQuantity,
   removeCartLine,
   subMoney,
   subQuantity,
@@ -446,5 +447,13 @@ describe("todayInTimeZone", () => {
   it("formats a UTC timestamp into the shop timezone date", () => {
     // 2026-12-16T20:30:00Z is already 2026-12-17 02:30 in Asia/Dhaka (+06:00).
     expect(todayInTimeZone("Asia/Dhaka", new Date("2026-12-16T20:30:00Z"))).toBe("2026-12-17");
+  });
+});
+
+describe("multiplyPriceQuantity", () => {
+  it("computes exact half-up totals for weighed items without float rounding drift", () => {
+    expect(multiplyPriceQuantity("78.00", "1.250")).toBe("97.50");
+    expect(multiplyPriceQuantity("199.99", "0.333")).toBe("66.60");
+    expect(multiplyPriceQuantity("120.00", "0.5")).toBe("60.00");
   });
 });

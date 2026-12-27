@@ -158,6 +158,25 @@ export function subQuantity(a: string, b: string): string {
   return trimTrailingZeros(formatScaled(left - right, QUANTITY_PLACES));
 }
 
+const QTY_SCALE = BigInt(1000);
+const HALF_QTY_SCALE = BigInt(500);
+
+/**
+ * Multiplies a 2-decimal unit price by a 3-decimal quantity using exact BigInt arithmetic
+ * (half-up rounding to 2 decimals) for live weighted-item totals in PG-40.
+ */
+export function multiplyPriceQuantity(unitPrice: string, quantity: string): string {
+  const priceUnits = parseScaled(unitPrice, MONEY_PLACES);
+  const qtyUnits = parseScaled(quantity, QUANTITY_PLACES);
+  if (priceUnits === null || qtyUnits === null) return "0.00";
+  const product = priceUnits * qtyUnits;
+  const rounded =
+    product >= ZERO
+      ? (product + HALF_QTY_SCALE) / QTY_SCALE
+      : -((-product + HALF_QTY_SCALE) / QTY_SCALE);
+  return formatScaled(rounded, MONEY_PLACES);
+}
+
 export function isPositiveDecimal(value: string | null | undefined, places: number): boolean {
   if (!value) return false;
   const scaled = parseScaled(value, places);

@@ -5,6 +5,8 @@ import { makeLookupItem } from "@/test/fixtures";
 import {
   displayName,
   exactSkuMatch,
+  extractVariantOptions,
+  filterVariantsByOptions,
   groupByProduct,
   looksLikeCode,
   moveHighlight,
@@ -88,6 +90,22 @@ describe("groupByProduct and labels", () => {
     const items = [shirt("M", "Red"), makeLookupItem()];
     expect(exactSkuMatch(items, "rice-1kg")?.variant_id).toBe("v-rice");
     expect(exactSkuMatch(items, "RICE")).toBeUndefined();
+  });
+
+  it("extracts ordered option dimensions and filters variants by selected options", () => {
+    const variants = [shirt("S", "Red"), shirt("M", "Red"), shirt("M", "Blue"), shirt("L", "Blue")];
+    expect(extractVariantOptions(variants)).toEqual([
+      { name: "size", values: ["S", "M", "L"] },
+      { name: "color", values: ["Red", "Blue"] },
+    ]);
+    expect(filterVariantsByOptions(variants, { size: "M" }).map((v) => v.variant_id)).toEqual([
+      "v-M-Red",
+      "v-M-Blue",
+    ]);
+    expect(
+      filterVariantsByOptions(variants, { size: "M", color: "Blue" }).map((v) => v.variant_id),
+    ).toEqual(["v-M-Blue"]);
+    expect(filterVariantsByOptions(variants, {}).length).toBe(4);
   });
 });
 
