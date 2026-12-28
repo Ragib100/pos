@@ -43,6 +43,7 @@ import {
   type ScaleBarcodeConfig,
 } from "@/lib/hardware/scanner";
 import { useMe } from "@/lib/session/me";
+import { runHardwareDiagnosticMatrix, type WidthDiagnostic } from "@/lib/terminal/perf";
 
 import { normalizePaperWidth, type PaperWidth } from "../../../print-service/escpos.mjs";
 
@@ -91,6 +92,7 @@ export function HardwareSettingsPage() {
     classified: ClassifiedBarcode;
     rapid: boolean;
   } | null>(null);
+  const [qaMatrix, setQaMatrix] = useState<WidthDiagnostic[] | null>(null);
 
   const effectivePaperWidth: PaperWidth =
     !widthOverridden && template.data?.paper_width
@@ -481,6 +483,58 @@ export function HardwareSettingsPage() {
             </div>
           ) : null}
         </CardContent>
+      </Card>
+
+      {/* 58 mm & 80 mm ESC/POS diagnostic check (D-059, F1-14) */}
+      <Card>
+        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
+          <div>
+            <CardTitle className="text-base">{t("qaMatrixTitle")}</CardTitle>
+            <CardDescription>{t("qaMatrixHint")}</CardDescription>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="touch"
+            data-testid="run-hardware-qa-btn"
+            onClick={() => setQaMatrix(runHardwareDiagnosticMatrix(me?.context?.shop.name))}
+          >
+            <CheckCircle2Icon className="size-4" />
+            {t("qaRunButton")}
+          </Button>
+        </CardHeader>
+        {qaMatrix ? (
+          <CardContent className="grid gap-4 md:grid-cols-2" data-testid="hardware-qa-matrix">
+            {qaMatrix.map((row) => (
+              <div
+                key={row.paperWidth}
+                className="space-y-2 rounded-lg border p-3"
+                data-testid={`hardware-qa-${row.paperWidth}`}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-sm font-semibold">
+                    {row.paperWidth} ({row.columns} cols · {row.bytesLength} B)
+                  </span>
+                  <Badge variant={row.passed ? "success" : "destructive"}>
+                    {row.passed ? t("qaPassed") : t("qaFailed")}
+                  </Badge>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  <Badge variant={row.asciiOk ? "success" : "destructive"}>{t("qaAscii")}</Badge>
+                  <Badge variant={row.columnsOk ? "success" : "destructive"}>
+                    {t("qaColumns")}
+                  </Badge>
+                  <Badge variant={row.qrOk ? "success" : "destructive"}>{t("qaQr")}</Badge>
+                  <Badge variant={row.cutOk ? "success" : "destructive"}>{t("qaCut")}</Badge>
+                  <Badge variant={row.drawerOk ? "success" : "destructive"}>{t("qaDrawer")}</Badge>
+                </div>
+                <pre className="max-h-48 overflow-auto rounded border bg-white p-2 font-mono text-[11px] text-black">
+                  {row.previewText}
+                </pre>
+              </div>
+            ))}
+          </CardContent>
+        ) : null}
       </Card>
 
       {/* Launch hardware policy notes (D-065) */}
