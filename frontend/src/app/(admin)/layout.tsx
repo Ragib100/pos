@@ -13,10 +13,17 @@ import { ShortcutHelp } from "@/components/shared/shortcut-help";
 /** Back office for owners and managers (/admin/**, F2 tasks). Signed-in sessions only. */
 export default function AdminLayout({ children }: { children: ReactNode }) {
   const t = useTranslations("nav");
+  const shell = useTranslations("shell");
   return (
     <Suspense>
       <SessionGuard>
         <div className="flex min-h-screen flex-col">
+          <a
+            href="#main-content"
+            className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-primary-foreground"
+          >
+            {shell("skipToContent")}
+          </a>
           <AppHeader
             homeHref="/admin/dashboard"
             nav={<MainNav items={adminNav} label={t("dashboard")} />}
@@ -28,7 +35,13 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
             <LanguageToggle />
             <UserControls />
           </AppToolbar>
-          <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-5">{children}</main>
+          <main
+            id="main-content"
+            tabIndex={-1}
+            className="mx-auto w-full max-w-7xl flex-1 px-4 py-5 outline-none"
+          >
+            {children}
+          </main>
         </div>
       </SessionGuard>
     </Suspense>

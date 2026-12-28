@@ -29,6 +29,7 @@ export const SHOP_ADMIN_TABS: { key: TabKey; href: string; anyOf: readonly strin
   { key: "tabRoles", href: "/admin/roles", anyOf: ["role.manage"] },
   { key: "tabMembers", href: "/admin/members", anyOf: ["member.manage", "member.unlock_pin"] },
   { key: "tabAudit", href: "/admin/audit-log", anyOf: ["audit.view"] },
+  { key: "tabDataExport", href: "/admin/settings/data-export", anyOf: ["data.export"] },
 ];
 
 export function allowedTabs(me: Me | undefined) {

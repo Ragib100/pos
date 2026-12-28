@@ -20,6 +20,7 @@ export const SHOP_ADMIN_PERMISSIONS = [
   "member.manage",
   "member.unlock_pin",
   "audit.view",
+  "data.export",
 ] as const;
 
 /** Back office (/admin/**), routes from PAGES.md. */

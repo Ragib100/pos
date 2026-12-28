@@ -20,12 +20,20 @@ export function ErrorAlert({ error, onRetry }: { error: unknown; onRetry?: () =>
   if (isApiError(error)) {
     if (error.code === "THROTTLED") message = t("throttled");
     else if (error.code === "NETWORK_ERROR") message = t("network");
-    else if (error.code !== "UNEXPECTED_RESPONSE") message = error.message;
+    else if (error.code === "PERMISSION_DENIED" && error.message === "PERMISSION_DENIED") {
+      message = t("permissionDenied");
+    } else if (error.code === "NOT_FOUND" && error.message === "NOT_FOUND") {
+      message = t("notFound");
+    } else if (error.code !== "UNEXPECTED_RESPONSE") message = error.message;
     if (error.isServerError) requestId = error.requestId;
   }
 
   return (
-    <Alert variant="destructive" className="flex flex-wrap items-center justify-between gap-3">
+    <Alert
+      variant="destructive"
+      aria-live="assertive"
+      className="flex flex-wrap items-center justify-between gap-3"
+    >
       <div className="space-y-1">
         <p>{message}</p>
         {requestId ? (
