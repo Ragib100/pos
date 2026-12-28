@@ -15,7 +15,10 @@ import {
 import { formatShortcut } from "@/lib/shortcuts/keys";
 import { useRegisteredShortcuts, useShortcut } from "@/lib/shortcuts/shortcut-provider";
 
-/** Help button and overlay (Ctrl + /) listing the shortcuts of the current screen. */
+/**
+ * Help & quick-start overlay (`Ctrl + /`): lists active page keyboard shortcuts and a concise
+ * 4-step cashier counter training guide in Bangla and English (F2-14).
+ */
 export function ShortcutHelp({ size = "sm" }: { size?: ButtonProps["size"] }) {
   const t = useTranslations("shortcuts");
   const [open, setOpen] = useState(false);
@@ -36,7 +39,7 @@ export function ShortcutHelp({ size = "sm" }: { size?: ButtonProps["size"] }) {
         <KeyboardIcon />
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent closeLabel={t("close")}>
+        <DialogContent closeLabel={t("close")} className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>{t("title")}</DialogTitle>
             <DialogDescription>{t("description")}</DialogDescription>
@@ -60,6 +63,23 @@ export function ShortcutHelp({ size = "sm" }: { size?: ButtonProps["size"] }) {
           ) : (
             <p className="text-sm text-muted-foreground">{t("none")}</p>
           )}
+
+          {/* 30-minute cashier onboarding quick guide (F2-14) */}
+          <section
+            aria-labelledby="quick-guide-heading"
+            className="space-y-2 rounded-lg border border-border bg-secondary/30 p-3"
+            data-testid="cashier-quick-guide"
+          >
+            <h3 id="quick-guide-heading" className="text-sm font-semibold">
+              {t("quickGuideTitle")}
+            </h3>
+            <ol className="list-decimal space-y-1 pl-5 text-xs text-muted-foreground">
+              <li>{t("quickGuideStep1")}</li>
+              <li>{t("quickGuideStep2")}</li>
+              <li>{t("quickGuideStep3")}</li>
+              <li>{t("quickGuideStep4")}</li>
+            </ol>
+          </section>
         </DialogContent>
       </Dialog>
     </>

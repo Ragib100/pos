@@ -22,7 +22,8 @@
     "shortcuts": "Keyboard shortcuts",
     "register": "Register",
     "branch": "Branch",
-    "bin": "BIN"
+    "bin": "BIN",
+    "skipToContent": "Skip to main content"
   },
   "nav": {
     "pos": "Sales counter",
@@ -69,7 +70,9 @@
     "generic": "Something went wrong.",
     "requestId": "Reference for support: {id}",
     "throttled": "Too many tries. Try again shortly.",
-    "network": "Can't reach the server. Check the internet connection."
+    "network": "Can't reach the server. Check the internet connection.",
+    "permissionDenied": "You do not have permission for this action.",
+    "notFound": "The requested record could not be found."
   },
   "designSystem": {
     "title": "Design system",
@@ -98,7 +101,12 @@
     "description": "These keys work anywhere on this screen.",
     "none": "No shortcuts on this screen.",
     "help": "Show keyboard shortcuts",
-    "close": "Close"
+    "close": "Close",
+    "quickGuideTitle": "Quick counter guide",
+    "quickGuideStep1": "Open your shift on this register and enter opening cash before the first bill.",
+    "quickGuideStep2": "Press F3 to focus the scan box, scan a barcode or type a name, and adjust quantity or unit.",
+    "quickGuideStep3": "Press F9 to take payment (cash, card or MFS with TrxID) and print or hand over the receipt.",
+    "quickGuideStep4": "At shift end, open Close shift, count your drawer notes and coins, and print the Z-report."
   },
   "terminal": {
     "setupTitle": "Set up this device",
@@ -304,6 +312,7 @@
     "tabRoles": "Roles",
     "tabMembers": "Members",
     "tabAudit": "Audit log",
+    "tabDataExport": "Data export",
     "sectionLabel": "Shop administration",
     "shopTitle": "Shop details",
     "shopSubtitle": "Name and tax details printed on receipts.",
@@ -2001,5 +2010,37 @@
     "shiftExpensesTitle": "Expenses in this shift",
     "shiftExpensesHint": "Drawer expenses recorded today for your open shift.",
     "noShiftExpenses": "No drawer expenses recorded in this shift yet."
+  },
+  "dataExport": {
+    "title": "Export shop data",
+    "subtitle": "Download a complete archive of this shop's records for backup or migration.",
+    "scopeTitle": "Choose what to include",
+    "scopeHint": "Leave everything unticked to export all records of this shop.",
+    "selectAll": "Select all",
+    "clearSelection": "Clear",
+    "exportingEverything": "Everything will be exported.",
+    "selectedCount": "{count} section(s) selected",
+    "scope_products": "Products & prices",
+    "scope_customers": "Customers & dues",
+    "scope_suppliers": "Suppliers & purchasing",
+    "scope_sales": "Sales & bills",
+    "scope_returns": "Returns & credit notes",
+    "scope_stock": "Stock & batches",
+    "scope_shifts": "Shifts & Z-reports",
+    "scope_expenses": "Expenses",
+    "tenantIsolationNote": "The archive includes only this shop's data. Other shops are never included.",
+    "startExport": "Start export",
+    "exportInProgress": "Preparing export...",
+    "jobTitle": "Export progress",
+    "progressLabel": "Archive build progress",
+    "status_queued": "Queued",
+    "status_running": "Building archive",
+    "status_done": "Ready to download",
+    "status_failed": "Export failed",
+    "readyMessage": "Your shop archive is ready to download.",
+    "downloadArchive": "Download archive",
+    "finishedAt": "Finished {time}",
+    "signedUrlNote": "For security, this download link expires shortly. Start a new export if it expires.",
+    "failedMessage": "The export job failed. Try starting the export again."
   }
 }
