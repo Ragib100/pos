@@ -80,6 +80,113 @@ export function parseOptionNames(text: string): string[] {
   return [...seen.values()];
 }
 
+/** Splits comma- or newline-separated option values (e.g. "S, M, L") without repeats. */
+export function parseOptionValuesList(text: string): string[] {
+  const seen = new Map<string, string>();
+  for (const part of text.split(/[,\n]/)) {
+    const val = part.trim();
+    if (val && !seen.has(val.toLowerCase())) seen.set(val.toLowerCase(), val);
+  }
+  return [...seen.values()];
+}
+
+/** Uppercase alphanumeric SKU token from an option value or product prefix. */
+export function skuToken(value: string): string {
+  return value
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, "")
+    .slice(0, 12);
+}
+
+function optionSignature(optionNames: readonly string[], options: Record<string, string>): string {
+  return optionNames.map((name) => (options[name] ?? "").trim().toLowerCase()).join("|");
+}
+
+function isBlankVariantRow(row: VariantRow): boolean {
+  const hasOptions = Object.values(row.options ?? {}).some((v) => Boolean(v?.trim()));
+  return (
+    row.variant_id === null &&
+    !row.sku.trim() &&
+    !row.name.trim() &&
+    !row.sale_price &&
+    !row.cost_price &&
+    !hasOptions
+  );
+}
+
+/**
+ * Generates a Cartesian-product variant matrix (e.g. Size × Colour for clothing, or any custom
+ * option dimensions — D-007, PG-23). Preserves existing saved or filled rows and appends only
+ * combinations not yet present.
+ */
+export function generateVariantMatrix(input: {
+  optionNames: readonly string[];
+  valuesByOption: Record<string, readonly string[]>;
+  skuPrefix?: string;
+  costPrice?: string | null;
+  salePrice?: string | null;
+  existingRows: readonly VariantRow[];
+}): VariantRow[] {
+  const names = input.optionNames.filter((n) => n.trim().length > 0);
+  if (names.length === 0) return [...input.existingRows];
+
+  const lists = names.map((name) =>
+    (input.valuesByOption[name] ?? []).map((v) => v.trim()).filter(Boolean),
+  );
+  if (lists.some((list) => list.length === 0)) return [...input.existingRows];
+
+  let combos: string[][] = [[]];
+  for (const list of lists) {
+    const next: string[][] = [];
+    for (const acc of combos) {
+      for (const value of list) {
+        next.push([...acc, value]);
+      }
+    }
+    combos = next;
+  }
+
+  const baseRows =
+    input.existingRows.length === 1 && isBlankVariantRow(input.existingRows[0])
+      ? []
+      : [...input.existingRows];
+  const seenSignatures = new Set(baseRows.map((row) => optionSignature(names, row.options)));
+  const seenSkus = new Set(baseRows.map((row) => row.sku.trim().toLowerCase()).filter(Boolean));
+  const prefix = skuToken(input.skuPrefix ?? "");
+
+  const appended: VariantRow[] = [];
+  for (const values of combos) {
+    const options: Record<string, string> = {};
+    names.forEach((name, index) => {
+      options[name] = values[index];
+    });
+    const sig = optionSignature(names, options);
+    if (seenSignatures.has(sig)) continue;
+    seenSignatures.add(sig);
+
+    const tokens = values.map(skuToken).filter(Boolean);
+    const rawSku = [prefix, ...tokens].filter(Boolean).join("-");
+    let sku = rawSku;
+    let suffix = 2;
+    while (sku && seenSkus.has(sku.toLowerCase())) {
+      sku = `${rawSku}-${suffix++}`;
+    }
+    if (sku) seenSkus.add(sku.toLowerCase());
+
+    appended.push({
+      ...emptyVariantRow(),
+      sku,
+      name: values.join(" / "),
+      options,
+      cost_price: input.costPrice ?? null,
+      sale_price: input.salePrice ?? null,
+    });
+  }
+
+  return [...baseRows, ...appended];
+}
+
 /** Option names used by existing variants, in first-seen order. */
 export function optionNamesOf(variants: Pick<Variant, "option_values">[]): string[] {
   const names: string[] = [];

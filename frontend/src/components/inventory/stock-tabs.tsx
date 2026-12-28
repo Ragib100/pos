@@ -6,13 +6,26 @@ import { useTranslations, type Messages } from "next-intl";
 
 import { isActivePath } from "@/components/shell/nav-config";
 import { can, useMe } from "@/lib/session/me";
+import { isModuleEnabled, type ModuleName } from "@/lib/session/modules";
 import { cn } from "@/lib/utils";
 
 type TabKey = keyof Messages["stock"];
 
-/** Inventory pages (PG-26 to PG-30); each tab needs its own permission. */
-export const STOCK_TABS: { key: TabKey; href: string; permission: string; exact?: boolean }[] = [
+/** Inventory pages (PG-26 to PG-32); each tab needs its own permission and optional module. */
+export const STOCK_TABS: {
+  key: TabKey;
+  href: string;
+  permission: string;
+  module?: ModuleName;
+  exact?: boolean;
+}[] = [
   { key: "tabLevels", href: "/admin/stock", permission: "stock.view", exact: true },
+  {
+    key: "tabExpiring",
+    href: "/admin/stock/expiring",
+    permission: "stock.view",
+    module: "batch_expiry",
+  },
   { key: "tabOpening", href: "/admin/stock/opening", permission: "stock.opening" },
   { key: "tabAdjustments", href: "/admin/stock/adjustments", permission: "stock.adjust" },
   { key: "tabCounts", href: "/admin/stock/counts", permission: "stock.count" },
@@ -27,7 +40,11 @@ export function StockTabs() {
       aria-label={t("sectionLabel")}
       className="mb-5 flex gap-1 overflow-x-auto border-b border-border"
     >
-      {STOCK_TABS.filter((tab) => can(me, tab.permission)).map((tab) => {
+      {STOCK_TABS.filter(
+        (tab) =>
+          can(me, tab.permission) &&
+          (!tab.module || isModuleEnabled(me?.context?.shop.enabled_modules, tab.module, false)),
+      ).map((tab) => {
         const active = tab.exact
           ? pathname === tab.href ||
             (pathname.startsWith(`${tab.href}/`) &&

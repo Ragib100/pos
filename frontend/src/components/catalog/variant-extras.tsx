@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
-import { PlusIcon, Trash2Icon, WandSparklesIcon } from "lucide-react";
+import { CheckIcon, PencilIcon, PlusIcon, Trash2Icon, WandSparklesIcon, XIcon } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 
@@ -242,6 +242,27 @@ function PackSizes({ product, variant }: { product: Product; variant: Variant })
       await refresh();
     },
   });
+  const [editing, setEditing] = useState<{
+    id: string;
+    factor: string | null;
+    price: string | null;
+  } | null>(null);
+  const update = useMutation({
+    mutationFn: () =>
+      call(
+        api.PATCH("/api/v1/conversions/{conversion_id}", {
+          params: { path: { conversion_id: editing!.id } },
+          body: {
+            factor_to_base: editing!.factor ?? undefined,
+            sale_price: editing!.price,
+          },
+        }),
+      ),
+    onSuccess: async () => {
+      setEditing(null);
+      await refresh();
+    },
+  });
   const remove = useMutation({
     mutationFn: (id: string) =>
       call(
@@ -252,6 +273,7 @@ function PackSizes({ product, variant }: { product: Product; variant: Variant })
     onSuccess: () => refresh(),
   });
   const canAdd = draft.unit_id && draft.factor && Number(draft.factor) > 0;
+  const canUpdate = editing && editing.factor && Number(editing.factor) > 0;
 
   return (
     <section aria-labelledby="packs-heading" className="space-y-3">
@@ -265,29 +287,101 @@ function PackSizes({ product, variant }: { product: Product; variant: Variant })
         <p className="text-sm text-muted-foreground">{t("noPackSizes")}</p>
       ) : (
         <ul className="divide-y rounded-md border" data-testid="pack-list">
-          {variant.conversions.map((c) => (
-            <li key={c.id} className="flex items-center justify-between gap-2 px-3 py-2 text-sm">
-              <span>
-                <span className="font-semibold">1 {c.unit.code}</span> ={" "}
-                {format.quantity(c.factor_to_base)} {product.base_unit.code}
-              </span>
-              <span className="flex items-center gap-2">
-                <span className="tabular">
-                  {c.sale_price ? format.money(c.sale_price) : t("pricePerBase")}
+          {variant.conversions.map((c) => {
+            const isEditing = editing?.id === c.id;
+            if (isEditing && editing) {
+              return (
+                <li
+                  key={c.id}
+                  className="space-y-2 p-3 text-sm"
+                  data-testid={`pack-edit-${c.unit.code}`}
+                >
+                  <div className="font-semibold">1 {c.unit.code}</div>
+                  <div className="grid gap-2 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+                    <Field label={t("factor", { unit: product.base_unit.code })}>
+                      {(props) => (
+                        <QuantityInput
+                          {...props}
+                          value={editing.factor}
+                          onValueChange={(factor) => setEditing({ ...editing, factor })}
+                        />
+                      )}
+                    </Field>
+                    <Field label={t("packPrice")}>
+                      {(props) => (
+                        <MoneyInput
+                          {...props}
+                          value={editing.price}
+                          onValueChange={(price) => setEditing({ ...editing, price })}
+                        />
+                      )}
+                    </Field>
+                    <div className="flex items-center gap-1">
+                      <Button
+                        type="button"
+                        size="sm"
+                        disabled={!canUpdate || update.isPending}
+                        aria-label={`${common("save")} ${c.unit.code}`}
+                        onClick={() => update.mutate()}
+                      >
+                        <CheckIcon className="size-4" />
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        aria-label={common("cancel")}
+                        onClick={() => setEditing(null)}
+                      >
+                        <XIcon className="size-4" />
+                      </Button>
+                    </div>
+                  </div>
+                </li>
+              );
+            }
+            return (
+              <li key={c.id} className="flex items-center justify-between gap-2 px-3 py-2 text-sm">
+                <span>
+                  <span className="font-semibold">1 {c.unit.code}</span> ={" "}
+                  {format.quantity(c.factor_to_base)} {product.base_unit.code}
                 </span>
-                {manage ? (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    aria-label={`${common("delete")} ${c.unit.code}`}
-                    onClick={() => remove.mutate(c.id)}
-                  >
-                    <Trash2Icon />
-                  </Button>
-                ) : null}
-              </span>
-            </li>
-          ))}
+                <span className="flex items-center gap-1">
+                  <span className="mr-1 tabular">
+                    {c.sale_price ? format.money(c.sale_price) : t("pricePerBase")}
+                  </span>
+                  {manage ? (
+                    <>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        aria-label={`${common("edit")} ${c.unit.code}`}
+                        onClick={() =>
+                          setEditing({
+                            id: c.id,
+                            factor: c.factor_to_base,
+                            price: c.sale_price,
+                          })
+                        }
+                      >
+                        <PencilIcon className="size-4" />
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        aria-label={`${common("delete")} ${c.unit.code}`}
+                        onClick={() => remove.mutate(c.id)}
+                      >
+                        <Trash2Icon className="size-4" />
+                      </Button>
+                    </>
+                  ) : null}
+                </span>
+              </li>
+            );
+          })}
         </ul>
       )}
       {manage && free.length > 0 ? (
@@ -338,7 +432,9 @@ function PackSizes({ product, variant }: { product: Product; variant: Variant })
           </Button>
         </form>
       ) : null}
-      {add.error || remove.error ? <ErrorAlert error={add.error ?? remove.error} /> : null}
+      {add.error || update.error || remove.error ? (
+        <ErrorAlert error={add.error ?? update.error ?? remove.error} />
+      ) : null}
     </section>
   );
 }
