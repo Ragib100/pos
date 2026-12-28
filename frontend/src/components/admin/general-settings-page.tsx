@@ -12,6 +12,7 @@ import { ErrorAlert } from "@/components/shared/error-state";
 import { FormField } from "@/components/shared/field";
 import { PageHeader } from "@/components/shared/page-header";
 import { Alert } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -59,6 +60,12 @@ export function GeneralSettingsPage() {
               <Button asChild variant="outline" size="sm">
                 <Link href="/admin/settings/receipt">{t("receiptFormatLink")}</Link>
               </Button>
+              <Button asChild variant="outline" size="sm">
+                <Link href="/admin/catalog/attributes">{t("customFieldsLink")}</Link>
+              </Button>
+              <Button asChild variant="outline" size="sm">
+                <Link href="/admin/catalog/units">{t("unitsLink")}</Link>
+              </Button>
             </>
           }
         />
@@ -68,23 +75,43 @@ export function GeneralSettingsPage() {
       ) : settings.isError ? (
         <ErrorAlert error={settings.error} onRetry={() => settings.refetch()} />
       ) : (
-        <SettingsFormCard settings={settings.data} />
+        <SettingsFormCard
+          settings={settings.data}
+          enabledModules={shop.data?.enabled_modules as Modules | undefined}
+        />
       )}
       {shop.data ? <ModulesCard modules={shop.data.enabled_modules as Modules} /> : null}
     </div>
   );
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+function Section({
+  title,
+  badge,
+  children,
+}: {
+  title: string;
+  badge?: ReactNode;
+  children: ReactNode;
+}) {
   return (
     <fieldset className="space-y-4 border-t border-border pt-4 first:border-t-0 first:pt-0">
-      <legend className="mb-3 text-sm font-bold">{title}</legend>
+      <legend className="mb-3 flex items-center gap-2 text-sm font-bold">
+        <span>{title}</span>
+        {badge}
+      </legend>
       <div className="grid gap-4 sm:grid-cols-2">{children}</div>
     </fieldset>
   );
 }
 
-function SettingsFormCard({ settings }: { settings: ShopSettings }) {
+function SettingsFormCard({
+  settings,
+  enabledModules,
+}: {
+  settings: ShopSettings;
+  enabledModules?: Modules;
+}) {
   const t = useTranslations("admin");
   const common = useTranslations("common");
   const form = useTranslations("form");
@@ -210,12 +237,26 @@ function SettingsFormCard({ settings }: { settings: ShopSettings }) {
             ])}
           </Section>
 
-          <Section title={t("loyalty")}>
+          <Section
+            title={t("loyalty")}
+            badge={
+              enabledModules && enabledModules.loyalty === false ? (
+                <Badge variant="default">{t("moduleDisabledBadge")}</Badge>
+              ) : null
+            }
+          >
             {decimal("points_per_amount", t("pointsPerAmount"))}
             {decimal("point_value", t("pointValue"))}
           </Section>
 
-          <Section title={t("scale")}>
+          <Section
+            title={t("scale")}
+            badge={
+              enabledModules && enabledModules.weighted === false ? (
+                <Badge variant="default">{t("moduleDisabledBadge")}</Badge>
+              ) : null
+            }
+          >
             <ScaleToggle control={control} label={t("scaleEnabled")} />
             {scaleOn ? (
               <>

@@ -9,6 +9,12 @@ import {
   type AdjustmentRow,
 } from "./adjustment-logic";
 import {
+  expiringBatchQuery,
+  parseWriteOffParams,
+  pickWriteOffReasonId,
+  writeOffHref,
+} from "./expiring-logic";
+import {
   countDifference,
   countProgress,
   daysUntil,
@@ -229,5 +235,61 @@ describe("adjustments", () => {
         { variant_id: "v-napa", batch_id: "bt1", quantity_delta: "3" },
       ],
     });
+  });
+});
+
+describe("expiring stock & write-off prefill (PG-32)", () => {
+  it("maps PG-32 filters to stock.batches query", () => {
+    expect(expiringBatchQuery({ days: "45", expired_only: "", branch_id: "b1" })).toEqual({
+      branch_id: "b1",
+      expired: undefined,
+      expiring_within_days: 45,
+    });
+    expect(expiringBatchQuery({ days: "45", expired_only: "true", branch_id: "" })).toEqual({
+      branch_id: undefined,
+      expired: true,
+      expiring_within_days: undefined,
+    });
+  });
+
+  it("round-trips a batch write-off URL and picks the Expired reason", () => {
+    const href = writeOffHref(
+      {
+        batch_id: "bt-exp",
+        batch_no: "B-001",
+        expiry_date: "2026-12-01",
+        quantity: "12.000",
+        days_to_expiry: -10,
+        variant: {
+          id: "v-napa",
+          product_id: "p-napa",
+          sku: "NAPA",
+          name: "",
+          product_name: "Napa 500",
+          product_name_bn: "নাপা ৫০০",
+          unit_code: "pcs",
+        },
+      },
+      "b1",
+    );
+    const url = new URL(`http://localhost${href}`);
+    expect(url.pathname).toBe("/admin/stock/adjustments");
+    expect(parseWriteOffParams(url.searchParams)).toEqual({
+      branchId: "b1",
+      variantId: "v-napa",
+      sku: "NAPA",
+      name: "Napa 500",
+      unitCode: "pcs",
+      batchId: "bt-exp",
+      batchNo: "B-001",
+      quantity: "12.000",
+    });
+
+    expect(
+      pickWriteOffReasonId([
+        { id: "r1", name: "Shrinkage", name_bn: "" },
+        { id: "r2", name: "Expired stock", name_bn: "মেয়াদোত্তীর্ণ" },
+      ]),
+    ).toBe("r2");
   });
 });

@@ -2,8 +2,9 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { PencilIcon, PlusIcon, SettingsIcon, Trash2Icon } from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
 import { isApprovalCancelled, useApproval } from "@/components/approvals/approval-dialog";
 import { ProductLookup } from "@/components/catalog/product-lookup";
@@ -41,6 +42,7 @@ import {
   type AdjustmentRow,
 } from "./adjustment-logic";
 import { BranchSelect, useCurrentBranchId } from "./branch-select";
+import { parseWriteOffParams, pickWriteOffReasonId, type WriteOffPrefill } from "./expiring-logic";
 import { itemName, stockKeys, useReasons, type Adjustment, type Reason } from "./inventory-api";
 import { StockTabs } from "./stock-tabs";
 
@@ -52,6 +54,9 @@ export function AdjustmentsPage() {
   const common = useTranslations("common");
   const dates = useFormatter();
   const locale = useLocale();
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const writeOffPrefill = useMemo(() => parseWriteOffParams(searchParams), [searchParams]);
   const [filters, setFilters] = useUrlFilters(FILTERS);
   const query = {
     status: (filters.status || undefined) as "draft" | "posted" | undefined,
@@ -66,7 +71,17 @@ export function AdjustmentsPage() {
   });
   const [openId, setOpenId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  const [dismissedPrefill, setDismissedPrefill] = useState(false);
   const [reasonsOpen, setReasonsOpen] = useState(false);
+
+  const showCreateDialog = creating || (Boolean(writeOffPrefill) && !dismissedPrefill);
+  const closeCreateDialog = () => {
+    setCreating(false);
+    if (writeOffPrefill) {
+      setDismissedPrefill(true);
+      router.replace("/admin/stock/adjustments");
+    }
+  };
 
   const columns: DataTableColumn<Adjustment>[] = [
     {
@@ -167,11 +182,13 @@ export function AdjustmentsPage() {
         />
       )}
       {openId ? <AdjustmentDialog id={openId} onClose={() => setOpenId(null)} /> : null}
-      {creating ? (
+      {showCreateDialog ? (
         <NewAdjustmentDialog
-          onClose={() => setCreating(false)}
+          key={writeOffPrefill ? `writeoff-${writeOffPrefill.batchId}` : "new"}
+          prefill={creating ? null : writeOffPrefill}
+          onClose={closeCreateDialog}
           onCreated={(id) => {
-            setCreating(false);
+            closeCreateDialog();
             setOpenId(id);
           }}
         />
@@ -298,9 +315,11 @@ function AdjustmentDialog({ id, onClose }: { id: string; onClose: () => void }) 
 }
 
 function NewAdjustmentDialog({
+  prefill,
   onClose,
   onCreated,
 }: {
+  prefill?: WriteOffPrefill | null;
   onClose: () => void;
   onCreated: (id: string) => void;
 }) {
@@ -311,10 +330,41 @@ function NewAdjustmentDialog({
   const queryClient = useQueryClient();
   const reasons = useReasons();
   const current = useCurrentBranchId();
-  const [branchId, setBranchId] = useState("");
-  const [reasonId, setReasonId] = useState("");
-  const [note, setNote] = useState("");
-  const [rows, setRows] = useState<AdjustmentRow[]>([]);
+  const [branchId, setBranchId] = useState(prefill?.branchId ?? "");
+  const [reasonOverride, setReasonOverride] = useState<string | null>(null);
+  const defaultReasonId = prefill ? pickWriteOffReasonId(reasons.data ?? []) : "";
+  const reasonId = reasonOverride ?? defaultReasonId;
+  const setReasonId = (value: string) => setReasonOverride(value);
+  const [note, setNote] = useState(prefill ? t("writeOffNote", { batch: prefill.batchNo }) : "");
+  const [rows, setRows] = useState<AdjustmentRow[]>(() =>
+    prefill
+      ? [
+          {
+            key: `writeoff-${prefill.batchId}`,
+            item: {
+              variant_id: prefill.variantId,
+              product_id: "",
+              name: prefill.name,
+              name_bn: "",
+              sku: prefill.sku,
+              option_values: {},
+              unit: { id: "", code: prefill.unitCode, allows_decimal: true },
+              units: [],
+              price: "0.00",
+              price_source: "default",
+              tax: { rate_percent: "0.00", is_inclusive: false },
+              is_weighted: false,
+              track_batches: true,
+              has_expiry: true,
+              stock_on_hand: prefill.quantity,
+              image_url: null,
+            },
+            batch_id: prefill.batchId,
+            quantity_delta: prefill.quantity ? `-${prefill.quantity.replace(/^-/, "")}` : null,
+          },
+        ]
+      : [],
+  );
   const [errors, setErrors] = useState<AdjustmentErrors | null>(null);
   const create = useMutation({
     mutationFn: () =>

@@ -8,9 +8,11 @@ import {
   attributesBody,
   buildProductSchema,
   emptyVariantRow,
+  generateVariantMatrix,
   optionNamesOf,
   parseBarcodes,
   parseOptionNames,
+  parseOptionValuesList,
   toCreateBody,
   toFormValues,
   toProductPatch,
@@ -262,5 +264,38 @@ describe("request bodies", () => {
     ).toEqual({
       status: "inactive",
     });
+  });
+});
+
+describe("variant matrix generator (PG-23)", () => {
+  it("generates a Cartesian size × colour matrix and skips already-existing combinations", () => {
+    expect(parseOptionValuesList("S, M, m, L\n")).toEqual(["S", "M", "L"]);
+
+    const generated = generateVariantMatrix({
+      optionNames: ["Size", "Colour"],
+      valuesByOption: { Size: ["S", "M"], Colour: ["Red", "Blue"] },
+      skuPrefix: "PANJ",
+      costPrice: "700.00",
+      salePrice: "1200.00",
+      existingRows: [emptyVariantRow()],
+    });
+    expect(generated.map((r) => [r.sku, r.name, r.sale_price, r.cost_price])).toEqual([
+      ["PANJ-S-RED", "S / Red", "1200.00", "700.00"],
+      ["PANJ-S-BLUE", "S / Blue", "1200.00", "700.00"],
+      ["PANJ-M-RED", "M / Red", "1200.00", "700.00"],
+      ["PANJ-M-BLUE", "M / Blue", "1200.00", "700.00"],
+    ]);
+
+    // Adding size L preserves existing 4 rows (including custom prices) and appends only L rows
+    const updated = generateVariantMatrix({
+      optionNames: ["Size", "Colour"],
+      valuesByOption: { Size: ["S", "M", "L"], Colour: ["Red", "Blue"] },
+      skuPrefix: "PANJ",
+      salePrice: "1300.00",
+      existingRows: generated,
+    });
+    expect(updated).toHaveLength(6);
+    expect(updated[0].sale_price).toBe("1200.00");
+    expect(updated.slice(4).map((r) => r.sku)).toEqual(["PANJ-L-RED", "PANJ-L-BLUE"]);
   });
 });

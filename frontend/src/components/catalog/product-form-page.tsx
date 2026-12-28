@@ -2,7 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeftIcon, PlusIcon, Trash2Icon } from "lucide-react";
+import { ArrowLeftIcon, Grid3x3Icon, PlusIcon, Trash2Icon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
@@ -21,7 +21,7 @@ import {
 import { AttributeFields } from "@/components/shared/attribute-fields";
 import { MoneyInput } from "@/components/shared/decimal-input";
 import { ErrorAlert } from "@/components/shared/error-state";
-import { FormField } from "@/components/shared/field";
+import { Field, FormField } from "@/components/shared/field";
 import { PageHeader } from "@/components/shared/page-header";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -55,7 +55,9 @@ import {
   allowedProductTypes,
   buildProductSchema,
   emptyVariantRow,
+  generateVariantMatrix,
   parseOptionNames,
+  parseOptionValuesList,
   toCreateBody,
   toFormValues,
   toProductPatch,
@@ -444,9 +446,28 @@ function ProductForm({
           </CardHeader>
           <CardContent className="space-y-4">
             {variable ? (
-              <div className="max-w-md">
-                {textField("option_names", t("optionNames"), true)}
-                <p className="mt-1 text-xs text-muted-foreground">{t("optionNamesHint")}</p>
+              <div className="space-y-4">
+                <div className="max-w-md">
+                  {textField("option_names", t("optionNames"), true)}
+                  <p className="mt-1 text-xs text-muted-foreground">{t("optionNamesHint")}</p>
+                </div>
+                {manage && optionNames.length > 0 ? (
+                  <VariantMatrixBuilder
+                    optionNames={optionNames}
+                    canSeeCost={canSeeCost}
+                    onGenerate={(input) => {
+                      const nextRows = generateVariantMatrix({
+                        optionNames,
+                        valuesByOption: input.valuesByOption,
+                        skuPrefix: input.skuPrefix,
+                        costPrice: input.costPrice,
+                        salePrice: input.salePrice,
+                        existingRows: methods.getValues("variants"),
+                      });
+                      variants.replace(nextRows);
+                    }}
+                  />
+                ) : null}
               </div>
             ) : null}
             {formState.errors.variants?.root?.message || formState.errors.variants?.message ? (
@@ -623,6 +644,114 @@ function OptionInput({
         disabled={disabled}
         onChange={(event) => field.onChange({ ...options, [name]: event.target.value })}
       />
+    </div>
+  );
+}
+
+/**
+ * Data-driven variant combination matrix (PG-23, F2-13):
+ * Works for any option names (e.g. Size × Colour for clothing) with zero shop-type hardcoding.
+ */
+function VariantMatrixBuilder({
+  optionNames,
+  canSeeCost,
+  onGenerate,
+}: {
+  optionNames: string[];
+  canSeeCost: boolean;
+  onGenerate: (input: {
+    valuesByOption: Record<string, string[]>;
+    skuPrefix: string;
+    costPrice: string | null;
+    salePrice: string | null;
+  }) => void;
+}) {
+  const t = useTranslations("catalog");
+  const [rawValues, setRawValues] = useState<Record<string, string>>({});
+  const [skuPrefix, setSkuPrefix] = useState("");
+  const [costPrice, setCostPrice] = useState<string | null>(null);
+  const [salePrice, setSalePrice] = useState<string | null>(null);
+
+  const parsed = Object.fromEntries(
+    optionNames.map((name) => [name, parseOptionValuesList(rawValues[name] ?? "")]),
+  );
+  const comboCount = optionNames.reduce((acc, name) => acc * (parsed[name]?.length ?? 0), 1);
+
+  return (
+    <div
+      className="space-y-3 rounded-lg border border-border bg-secondary/30 p-3"
+      data-testid="variant-matrix-builder"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5 text-sm font-semibold">
+          <Grid3x3Icon className="size-4" />
+          <span>{t("matrixTitle")}</span>
+        </div>
+        <span className="text-xs text-muted-foreground">
+          {comboCount > 0 ? t("matrixCount", { count: comboCount }) : t("matrixHint")}
+        </span>
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {optionNames.map((name) => (
+          <Field
+            key={name}
+            label={t("matrixOptionValues", { name })}
+            description={t("matrixOptionHint")}
+          >
+            {(props) => (
+              <Input
+                {...props}
+                value={rawValues[name] ?? ""}
+                placeholder="S, M, L"
+                onChange={(e) => setRawValues((prev) => ({ ...prev, [name]: e.target.value }))}
+              />
+            )}
+          </Field>
+        ))}
+
+        <Field label={t("matrixSkuPrefix")}>
+          {(props) => (
+            <Input
+              {...props}
+              value={skuPrefix}
+              placeholder="SHIRT"
+              onChange={(e) => setSkuPrefix(e.target.value)}
+            />
+          )}
+        </Field>
+
+        {canSeeCost ? (
+          <Field label={t("matrixDefaultCost")}>
+            {(props) => <MoneyInput {...props} value={costPrice} onValueChange={setCostPrice} />}
+          </Field>
+        ) : null}
+
+        <Field label={t("matrixDefaultPrice")}>
+          {(props) => <MoneyInput {...props} value={salePrice} onValueChange={setSalePrice} />}
+        </Field>
+      </div>
+
+      <div className="flex justify-end">
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={comboCount === 0}
+          data-testid="generate-matrix-btn"
+          onClick={() =>
+            onGenerate({
+              valuesByOption: parsed,
+              skuPrefix,
+              costPrice,
+              salePrice,
+            })
+          }
+        >
+          <Grid3x3Icon className="size-4" />
+          {t("matrixGenerate")}
+        </Button>
+      </div>
     </div>
   );
 }
