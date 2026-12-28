@@ -658,7 +658,7 @@ export function PosSaleScreen() {
                           <Button
                             type="button"
                             variant="outline"
-                            size="icon"
+                            size="icon-touch"
                             aria-label={t("decreaseQty")}
                             onClick={(e) => {
                               e.stopPropagation();
@@ -677,7 +677,7 @@ export function PosSaleScreen() {
                           <DecimalInput
                             aria-label={t("quantity")}
                             places={unit.allowsDecimal ? QUANTITY_PLACES : 0}
-                            className="h-10 w-24 text-base"
+                            className="h-touch w-24 text-base"
                             value={line.quantity}
                             onClick={(e) => e.stopPropagation()}
                             onValueChange={(val) => {
@@ -691,7 +691,7 @@ export function PosSaleScreen() {
                           <Button
                             type="button"
                             variant="outline"
-                            size="icon"
+                            size="icon-touch"
                             aria-label={t("increaseQty")}
                             onClick={(e) => {
                               e.stopPropagation();
@@ -746,7 +746,7 @@ export function PosSaleScreen() {
                           <Button
                             type="button"
                             variant="outline"
-                            size="icon"
+                            size="icon-touch"
                             aria-label={t("removeLine")}
                             onClick={(e) => {
                               e.stopPropagation();

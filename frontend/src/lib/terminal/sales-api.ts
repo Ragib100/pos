@@ -60,16 +60,22 @@ export function useHeldSales(mine: boolean, enabled = true) {
   });
 }
 
-/** Debounced live bill pricing (`sales.preview`). */
-export function useSalePreview(body: PreviewIn, enabled: boolean, delayMs = 150) {
+/**
+ * Debounced live bill pricing (`sales.preview`).
+ * Fires immediately when the first item enters an empty cart (for < 1 s scan latency, F1-14)
+ * and debounces rapid subsequent edits at `delayMs`.
+ */
+export function useSalePreview(body: PreviewIn, enabled: boolean, delayMs = 100) {
   const serialized = JSON.stringify(body);
   const [debounced, setDebounced] = useState(serialized);
 
   useEffect(() => {
     if (!enabled) return;
-    const handle = window.setTimeout(() => setDebounced(serialized), delayMs);
+    const prev = JSON.parse(debounced) as PreviewIn;
+    const immediate = prev.lines.length === 0 && body.lines.length > 0;
+    const handle = window.setTimeout(() => setDebounced(serialized), immediate ? 0 : delayMs);
     return () => window.clearTimeout(handle);
-  }, [serialized, enabled, delayMs]);
+  }, [serialized, debounced, body.lines.length, enabled, delayMs]);
 
   const parsed = JSON.parse(debounced) as PreviewIn;
 
